@@ -190,6 +190,73 @@ async def test_mid_poll_refreshes_temperature_encoding_and_controls(mid, cipher_
             await asyncio.wait_for(device._transport_closed.wait(), 2)
 
 
+# Full status reply captured from three RV units (mid 15000); every column answered r=200.
+RV_FULL_COLUMNS = (
+    "Pow", "Mod", "SetTem", "WdSpd", "Air", "Blo", "Health", "SwhSlp", "Lig", "SwingLfRig",
+    "SwUpDn", "Quiet", "Tur", "StHt", "TemUn", "HeatCoolType", "TemRec", "SvSt", "SlpMod",
+    "TemSen", "Buzzer_ON_OFF", "AntiDirectBlow", "LigSen", "AllErr", "Add0.1", "DwatSen",
+    "Dmod", "NoiseSet",
+)
+RV_FRONT = (1, 3, 22, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 63, 0, 0, 0, 0, 0, 0, 0, 0)
+RV_MIDDLE = (0, 4, 21, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 62, 0, 0, 0, 0, 0, 0, 0, 0)
+RV_REAR = (1, 3, 24, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 63, 0, 0, 0, 0, 0, 0, 0, 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("values,units,current,target,fan", [
+    (RV_FRONT, 1, 74, 72, 1),
+    (RV_FRONT, 0, 23, 22, 1),
+    (RV_MIDDLE, 1, 72, 70, 0),
+    (RV_REAR, 1, 74, 76, 0),
+])
+async def test_rv_mid_15000_reports_current_temperature_fan_and_swing(
+    values, units, current, target, fan,
+):
+    from tests.test_device import RECOVERY_MAC, recovery_negotiate
+
+    async with udp_peer() as (peer, queue):
+        host, port = peer.get_extra_info("sockname")
+        device = create_device(DeviceInfo(host, port, RECOVERY_MAC, "rv", mid="15000"))
+        assert type(device) is AirConditionerDevice
+        events = asyncio.Queue()
+        device.add_handler(Response.DATA, events.put_nowait)
+        state = {
+            **dict(zip(RV_FULL_COLUMNS, values)),
+            "TemUn": units, "hid": "362001065280+U-WB05RT11V1.44.bin",
+        }
+        try:
+            addr = await recovery_negotiate(device, peer, queue)
+            request, _ = await recovery_receive(queue, device.device_cipher)
+            assert request["t"] == "status"
+            assert {"TemSen", "WdSpd", "SwUpDn", "SwingLfRig", "hid"}.issubset(request["cols"])
+            reply = {name: state[name] for name in request["cols"] if name in state}
+            peer.sendto(recovery_packet({
+                "t": "dat", "cols": list(reply), "dat": list(reply.values()),
+            }, device.device_cipher), addr)
+            await asyncio.wait_for(events.get(), 2)
+
+            assert device.temperature_units == units
+            assert device.current_temperature == current
+            assert device.target_temperature == target
+            assert device.fan_speed == fan
+            assert device.horizontal_swing == 0
+            assert device.vertical_swing == 0
+            assert device.light is True
+            capabilities = device.capabilities
+            for name in ("current_temperature", "fan_speed", "horizontal_swing",
+                         "vertical_swing", "light", "buzzer_control"):
+                assert capabilities[name] is True
+            # Answered, but only as zeros: no evidence these controls exist on the unit.
+            for name in ("fresh_air", "xfan", "anion", "sleep", "quiet", "turbo",
+                         "steady_heat", "power_save"):
+                assert capabilities[name] is None
+            assert not {"Air", "Blo", "Health", "SwhSlp", "SlpMod", "Quiet", "Tur", "StHt",
+                        "SvSt", "Buzzer_ON_OFF", "AllErr"}.intersection(request["cols"])
+        finally:
+            device.close()
+            await asyncio.wait_for(device._transport_closed.wait(), 2)
+
+
 @pytest.mark.asyncio
 async def test_issue_251_buzzer_commands_follow_reported_firmware_version():
     async with recovery_session(device_type=AirConditionerDevice) as (device, peer, queue, addr):
