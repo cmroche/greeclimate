@@ -6,13 +6,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from greeclimate import device_profile
 from greeclimate.cipher import CipherV1, CipherV2
 from greeclimate.air_conditioner import AirConditionerDevice
 from greeclimate.dehumidifier import DehumidifierDevice
 from greeclimate.device import Device, Props, TemperatureUnits
 from greeclimate.deviceinfo import DeviceInfo
-from greeclimate.device_profile import DeviceProfile
 from greeclimate.exceptions import DeviceNotBoundError, DeviceTimeoutError
 from greeclimate.mid_profile import match_mid_profile
 from greeclimate.network import Response
@@ -1400,6 +1398,11 @@ def test_device_key_set_get():
     ("362001064973+U-W04NV17.bin", ("Buzzer_ON_OFF",)),
     ("362001064973+U-W04NV19.bin", ("Buzzer_ON_OFF",)),
     ("362001065016+U-W04HMV1.05.bin", ("Buzzer_ON_OFF",)),
+    ("362001065279+U-WB05RT13V1.28.bin", ("Buzzer_ON_OFF",)),
+    ("362001065279+U-WB05RT13V1.44.1.bin", ("Buzzer_ON_OFF",)),
+    ("362001065279+U-WB05RT13V1.45.bin", ("BuzzerCtrl",)),
+    ("362001065279+U-WB05RT13V1.45.0.bin", ("BuzzerCtrl",)),
+    ("362001065279+U-WB05RT13V2.00.bin", ("BuzzerCtrl",)),
     ("362001065634+U-WB04BRT13V1.50.bin", ("Buzzer_ON_OFF",)),
     ("362001066763+U-W06A(P3)V6.04.bin", ()),
     ("362001000762+U-CS532AE(LT)V3.33.bin", ()),
@@ -1418,14 +1421,16 @@ def test_device_key_set_get():
     (None, ()),
 ])
 @pytest.mark.parametrize("enabled", [False, True])
-async def test_buzzer_fields_follow_firmware_code_on_every_command(hid, properties, enabled, cipher, send):
+async def test_buzzer_fields_follow_firmware_profile_on_every_command(hid, properties, enabled, cipher, send):
     device = await generate_device_mock_async()
     device.handle_state_update(hid=hid)
     device.buzzer = enabled
     assert send.call_count == 0
     expected = {}
-    if not enabled and properties and "Buzzer_ON_OFF" in properties:
+    if not enabled and "Buzzer_ON_OFF" in properties:
         expected["Buzzer_ON_OFF"] = 1
+    if "BuzzerCtrl" in properties:
+        expected["BuzzerCtrl"] = int(enabled)
 
     for index, power in enumerate([True, False], start=1):
         device.power = power
@@ -1435,23 +1440,6 @@ async def test_buzzer_fields_follow_firmware_code_on_every_command(hid, properti
         assert dict(zip(pack["opt"], pack["p"])) == {"Pow": int(power), **expected}
         assert send.call_count == index
         assert device.buzzer is enabled
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("enabled", [False, True])
-async def test_buzzer_ctrl_only_profile_does_not_send_on_off(monkeypatch, enabled, cipher, send):
-    hid = "999999999999+U-SYNTHETICV1.bin"
-    monkeypatch.setattr(device_profile, "KNOWN_PROFILES", (
-        DeviceProfile("999999999999", buzzer_properties=("BuzzerCtrl",)),
-    ))
-    device = await generate_device_mock_async()
-    device.handle_state_update(hid=hid)
-    device.buzzer = enabled
-    device.power = True
-    await device.push_state_update()
-    pack = send.call_args.args[0]["pack"]
-    assert dict(zip(pack["opt"], pack["p"])) == {"Pow": 1, "BuzzerCtrl": int(enabled)}
-    assert pack["opt"].count("BuzzerCtrl") == 1
 
 
 @pytest.mark.asyncio
