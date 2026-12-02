@@ -1,3 +1,10 @@
+## [4.3.3](https://github.com/cmroche/greeclimate/compare/v4.3.2...v4.3.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **device:** restore buzzer control on newer WB05RT13 firmware ([#289](https://github.com/cmroche/greeclimate/issues/289)) ([55fca0d](https://github.com/cmroche/greeclimate/commit/55fca0dfd0f25c1c6f24a17ecf9fa34bd51b7471)), closes [#277](https://github.com/cmroche/greeclimate/issues/277)
+
 ## [4.3.2](https://github.com/cmroche/greeclimate/compare/v4.3.1...v4.3.2) (2026-11-16)
 
 
