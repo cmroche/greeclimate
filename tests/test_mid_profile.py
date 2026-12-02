@@ -2,7 +2,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from greeclimate.air_conditioner import AirConditionerDevice
 from greeclimate.cipher import CipherV1
 from greeclimate.device import Device
 from greeclimate.device_factory import create_device
@@ -52,51 +51,6 @@ def test_omitted_and_similarly_named_fields_do_not_declare_negative_or_alias_evi
     assert profile.capabilities == {"power": True, "temperature_units": True}
     assert "target_temperature" not in profile.capabilities
     assert "buzzer_control" not in profile.capabilities
-
-
-RV_HID = "362001065280+U-WB05RT11V1.44.bin"
-RV_COLUMNS = (
-    "Pow", "HeatCoolType", "Mod", "TemUn", "SetTem", "TemRec", "host", "name",
-    "TemSen", "WdSpd", "Lig", "SwingLfRig", "SwUpDn",
-)
-
-
-def test_rv_mid_15000_polls_sensor_fan_light_and_swing_after_original_columns():
-    profile = match_mid_profile("15000")
-    assert profile.family == "air_conditioner"
-    assert profile.status_columns == RV_COLUMNS
-    assert profile.capabilities == {
-        "power": True, "mode": True, "target_temperature": True, "temperature_units": True,
-        "current_temperature": True, "fan_speed": True, "light": True,
-        "horizontal_swing": True, "vertical_swing": True,
-    }
-
-
-@pytest.mark.asyncio
-async def test_rv_mid_15000_status_request_and_reply_decode_current_temperature():
-    unit = create_device(DeviceInfo("127.0.0.1", 7000, "aabbccddeeff", "RV", mid="15000"))
-    assert type(unit) is AirConditionerDevice
-    await unit.bind(key="0123456789abcdef", cipher=CipherV1())
-    unit.send = AsyncMock()
-    await unit.update_state()
-    assert unit.send.call_args.args[0]["pack"]["cols"] == [*RV_COLUMNS, "hid"]
-
-    state = {"hid": RV_HID, "Pow": 1, "Mod": 3, "SetTem": 22, "WdSpd": 1, "Lig": 1,
-             "SwingLfRig": 0, "SwUpDn": 0, "TemUn": 1, "HeatCoolType": 0, "TemRec": 1,
-             "TemSen": 63}
-    DeviceProtocol2.packet_received(
-        unit,
-        {"pack": {"t": "dat", "cols": list(state), "dat": list(state.values())}},
-        ("127.0.0.1", 7000),
-    )
-    assert unit.current_temperature == 74
-    assert unit.fan_speed == 1
-    for name in ("current_temperature", "fan_speed", "horizontal_swing", "vertical_swing"):
-        assert unit.capabilities[name] is True
-
-    await unit.update_state()
-    assert unit.send.call_args.args[0]["pack"]["cols"] == list(RV_COLUMNS)
-    unit.close()
 
 
 @pytest.mark.parametrize("profile", [

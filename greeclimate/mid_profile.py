@@ -370,8 +370,7 @@ KNOWN_MID_PROFILES: Tuple[MidProfile, ...] = (
     # RV air conditioner.
     MidProfile("15000", (
         "Pow", "HeatCoolType", "Mod", "TemUn", "SetTem", "TemRec", "host", "name",
-        "TemSen", "WdSpd", "Lig",
-        "SwingLfRig", "SwUpDn",
+        "TemSen", "WdSpd", "Lig", "SwingLfRig", "SwUpDn",
     ), family="air_conditioner"),
     # Unknown device type.
     MidProfile("82000", (
