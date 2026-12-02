@@ -17,6 +17,7 @@ class DeviceProfile:
     capabilities: Tuple[Tuple[str, str, Optional[bool]], ...] = ()
     gateway_dialect: Optional[str] = None
     max_version: Optional[str] = None
+    min_version: Optional[str] = None
 
 
 KNOWN_PROFILES: Tuple[DeviceProfile, ...] = (
@@ -86,6 +87,8 @@ KNOWN_PROFILES: Tuple[DeviceProfile, ...] = (
     DeviceProfile("362001065016", 40, buzzer_properties=("Buzzer_ON_OFF",)),
     DeviceProfile("362001065029", 40, buzzer_properties=("Buzzer_ON_OFF",)),
     DeviceProfile("362001065130", 40, buzzer_properties=("Buzzer_ON_OFF",)),
+    # V1.45 is the first build confirmed to require BuzzerCtrl (issue #276).
+    DeviceProfile("362001065279", 40, buzzer_properties=("BuzzerCtrl",), min_version="1.45"),
     DeviceProfile("362001065279", 40, buzzer_properties=("Buzzer_ON_OFF",)),
     DeviceProfile(
         "362001065280", 40, buzzer_properties=("Buzzer_ON_OFF",),
@@ -325,7 +328,7 @@ def _version_key(version: str) -> Tuple[int, ...]:
 
 
 def match_device_profile(hid: Optional[str]) -> Optional[DeviceProfile]:
-    """Prefer the tightest inclusive bound, then the firmware-code default.
+    """Prefer the tightest upper bound, then the highest floor, then the code default.
 
     Missing or malformed HID versions suppress only automatic buzzer fields
     for codes with bounded profiles; the default's other traits remain intact.
@@ -334,11 +337,12 @@ def match_device_profile(hid: Optional[str]) -> Optional[DeviceProfile]:
         return None
     code, _, suffix = hid.partition("+")
     default = selected = selected_limit = version = None
+    floor_profile = floor_limit = None
     has_bounds = False
     for profile in KNOWN_PROFILES:
         if profile.firmware_code != code:
             continue
-        if profile.max_version is None:
+        if profile.max_version is None and profile.min_version is None:
             default = profile
             continue
         if not has_bounds:
@@ -350,11 +354,20 @@ def match_device_profile(hid: Optional[str]) -> Optional[DeviceProfile]:
                 version = None
         if version is None:
             continue
+        floor = _version_key(profile.min_version) if profile.min_version is not None else None
+        if floor is not None and version < floor:
+            continue
+        if profile.max_version is None:
+            if floor is not None and (floor_limit is None or floor > floor_limit):
+                floor_profile, floor_limit = profile, floor
+            continue
         limit = _version_key(profile.max_version)
         if version <= limit and (selected_limit is None or limit < selected_limit):
             selected, selected_limit = profile, limit
     if selected is not None:
         return selected
+    if floor_profile is not None:
+        return floor_profile
     if has_bounds and version is None and default is not None:
         return replace(default, buzzer_properties=())
     return default

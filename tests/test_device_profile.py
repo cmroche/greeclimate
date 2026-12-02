@@ -100,7 +100,6 @@ async def test_profile_without_temperature_default_preserves_guessed_and_learned
     ("362001064270", ("Buzzer_ON_OFF",), 40, True, None),
     ("362001064973", ("Buzzer_ON_OFF",), 40, True, None),
     ("362001065016", ("Buzzer_ON_OFF",), 40, False, None),
-    ("362001065279", ("Buzzer_ON_OFF",), 40, False, None),
     ("362001065634", ("Buzzer_ON_OFF",), None, False, "commercial"),
     ("362001067427", (), 40, False, None),
     ("362001066763", (), None, False, None),
@@ -130,6 +129,13 @@ def test_code_traits_apply_independently_of_module_and_version(code, buzzer, off
     assert profile.temperature_offset == offset
     assert profile.relearn_temperature_offset is relearn
     assert profile.gateway_dialect == dialect
+
+
+@pytest.mark.parametrize("suffix", ["", "+incomplete", "+U-WB05RT13V1..45.bin"])
+def test_rt13_unknown_version_keeps_temperature_calibration_without_buzzer(suffix):
+    profile = match_device_profile("362001065279" + suffix)
+    assert profile.temperature_offset == 40
+    assert profile.buzzer_properties == ()
 
 
 @pytest.mark.parametrize("reverse", [False, True])

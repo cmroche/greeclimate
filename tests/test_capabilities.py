@@ -666,12 +666,12 @@ async def test_wb_gateway_identity_keeps_other_traits_unknown_without_buzzer_opt
 
 
 @pytest.mark.parametrize("hid,buzzer", [
-    ("362001061433+U-W06AV7.bin", False),
-    ("362001067012+U-W06AV16.bin", False),
-    ("362001066326+U-WB05BRV1.18.bin", False),
-    ("362001066380+U-WB05BRV1.38.bin", False),
-    ("362001065279+U-WB05RT13V1.54.bin", True),
-    ("362001065279+U-WB05RT13V1.64.bin", True),
+    ("362001061433+U-W06AV7.bin", None),
+    ("362001067012+U-W06AV16.bin", None),
+    ("362001066326+U-WB05BRV1.18.bin", None),
+    ("362001066380+U-WB05BRV1.38.bin", None),
+    ("362001065279+U-WB05RT13V1.54.bin", {"BuzzerCtrl": 0}),
+    ("362001065279+U-WB05RT13V1.64.bin", {"BuzzerCtrl": 0}),
 ])
 async def test_firmware_namespace_only_adds_evidenced_buzzer_command(info, hid, buzzer):
     info.mid = "10001"
@@ -683,10 +683,7 @@ async def test_firmware_namespace_only_adds_evidenced_buzzer_command(info, hid, 
         unit.buzzer = False
         unit.power = True
         await unit.push_state_update()
-        expected = {"Pow": 1}
-        if buzzer is True:
-            expected["Buzzer_ON_OFF"] = 1
-        assert sent_properties(unit) == expected
+        assert sent_properties(unit) == {"Pow": 1, **(buzzer or {})}
         assert unit.capabilities["buzzer_control"] is (True if buzzer else None)
         assert unit.capabilities["power"] is True
     finally:
