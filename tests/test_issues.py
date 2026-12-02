@@ -22,6 +22,43 @@ from tests.test_emulator import peer_packet
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("initial", [{}, {"hid": "362001065279+U-WB05RT13V1.20.bin"}],
+                         ids=["no-status", "hid-only"])
+async def test_issue_120_unknown_units_leave_other_commands_intact(initial):
+    async with recovery_session(device_type=AirConditionerDevice) as (device, _, queue, _):
+        await recovery_receive(queue, device.device_cipher)  # Initial status request.
+        if initial:
+            device.handle_state_update(**initial)
+        device.power = True
+        with pytest.raises(ValueError):
+            device.target_temperature = 20
+        await device.push_state_update()
+        command, _ = await recovery_receive(queue, device.device_cipher)
+        assert dict(zip(command["opt"], command["p"])) == {"Pow": 1}
+
+        device.handle_state_update(TemUn=0, TemRec=1)
+        device.target_temperature = 20
+        await device.push_state_update()
+        command, _ = await recovery_receive(queue, device.device_cipher)
+        assert dict(zip(command["opt"], command["p"])) == {"SetTem": 20, "TemRec": 1, "TemUn": 0}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("units,target,expected", [
+    (0, 20, {"SetTem": 20, "TemRec": 0, "TemUn": 0}),
+    (1, 72, {"SetTem": 22, "TemRec": 1, "TemUn": 1}),
+])
+async def test_issue_120_explicit_units_allow_setpoint_before_status(units, target, expected):
+    async with recovery_session(device_type=AirConditionerDevice) as (device, _, queue, _):
+        await recovery_receive(queue, device.device_cipher)
+        device.temperature_units = units
+        device.target_temperature = target
+        await device.push_state_update()
+        command, _ = await recovery_receive(queue, device.device_cipher)
+        assert dict(zip(command["opt"], command["p"])) == expected
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("mid", [
     "3019", "10001", "10002", "11000", "11001", "11010", "13000", "13806", "828214",
     "10014", "10015", "10016", "10017", "11f00", "11f01", "11f02", "11f03",

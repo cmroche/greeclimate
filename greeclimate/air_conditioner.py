@@ -83,6 +83,7 @@ class AirConditionerDevice(Device):
 
     @property
     def target_temperature(self) -> Optional[int]:
+        """Target in device units; setting it requires reported or explicitly selected units."""
         temset = self.get_property(Props.TEMP_SET)
         temrec = self.get_property(Props.TEMP_BIT)
         if temset is None or temrec is None:
@@ -95,7 +96,14 @@ class AirConditionerDevice(Device):
             if val > TEMP_MAX or val < TEMP_MIN:
                 raise ValueError(f"Specified temperature {val} is out of range.")
 
-        if self.temperature_units == 1:
+        units = self.temperature_units
+        if units not in (0, 1):
+            raise ValueError(
+                "Temperature units are unknown; wait for a TemUn status reply "
+                "or set temperature_units before setting target_temperature."
+            )
+
+        if units == 1:
             rec = generate_temperature_record(value)
             validate(rec["temSet"])
             self.set_property(Props.TEMP_SET, rec["temSet"])
@@ -103,12 +111,14 @@ class AirConditionerDevice(Device):
         else:
             validate(value)
             self.set_property(Props.TEMP_SET, int(value))
+            if self.get_property(Props.TEMP_BIT) is None:
+                self.set_property(Props.TEMP_BIT, 0)
 
         if Props.TEMP_SET.value in self._dirty or Props.TEMP_BIT.value in self._dirty:
             # A target and its encoding must survive reports and sends as one command.
             for name in _TEMPERATURE_PROPERTIES:
                 self._dirty.setdefault(name, self._properties.get(name))
-            self._dirty[Props.TEMP_UNIT.value] = self.temperature_units
+            self._dirty[Props.TEMP_UNIT.value] = units
 
     @property
     def temperature_units(self) -> Optional[int]:
