@@ -1,3 +1,10 @@
+## [4.3.4](https://github.com/cmroche/greeclimate/compare/v4.3.3...v4.3.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* **device:** require known units for AC temperature writes ([#290](https://github.com/cmroche/greeclimate/issues/290)) ([6ad68a1](https://github.com/cmroche/greeclimate/commit/6ad68a195a1761810eaad2e677aa987b76b317e2)), closes [#120](https://github.com/cmroche/greeclimate/issues/120)
+
 ## [4.3.3](https://github.com/cmroche/greeclimate/compare/v4.3.2...v4.3.3) (2026-12-02)
 
 
