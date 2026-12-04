@@ -1,3 +1,10 @@
+## [4.3.5](https://github.com/cmroche/greeclimate/compare/v4.3.4...v4.3.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* restore status polling for MID 15000 RV air conditioners ([e9a7e92](https://github.com/cmroche/greeclimate/commit/e9a7e92008f79a315185f105374ca70b3d16a034)), closes [#279](https://github.com/cmroche/greeclimate/issues/279)
+
 ## [4.3.4](https://github.com/cmroche/greeclimate/compare/v4.3.3...v4.3.4) (2026-12-03)
 
 
