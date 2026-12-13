@@ -9,7 +9,8 @@ from datetime import datetime
 from ..wire import InvalidPacket
 
 
-_BASE = frozenset("""
+_BASE = frozenset(
+    """
 Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
 SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor CurTmMin
 TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt SwhFreAir AllErr
@@ -37,18 +38,64 @@ datDump datRep datFailRe datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer
 SaveGuid NoiseSet RoomLen RoomWid RoomHigh CoolNoise HeatNoise ElcErg ElcGear Elc1Kwh AutoUpdate
 AutoComnCloud lock apssid appsw host name time lat lon vender bc mid model series brand catalog
 country hid mac ver HidSvrVer InHid InHidSvrVer OEEPHid OEEPHidSvrVer
-""".split())
+""".split()
+)
 
 EARLY_FIELDS = _BASE
-WB04_FIELDS = _BASE | frozenset(('CpsTem', 'DFPoint', 'EnergyFlow', 'EnvTem', 'FaultDisplay', 'TemsSenOut', 'UvcControl'))
-RT11_FIELDS = _BASE | frozenset(('CompressorFqy', 'CompressorTem', 'CpsTem', 'DFPoint', 'EnergyFlow', 'EnvTem', 'FaultDisplay', 'InEvaTem', 'OutEnvTem', 'TemsSenOut', 'UvcControl'))
-RT13_FIELDS = _BASE | frozenset(('CompressorFqy', 'CompressorTem', 'CpsTem', 'DFPoint', 'EnergyFlow', 'EnvTem', 'FaultDisplay', 'InEvaTem', 'OutEnvTem', 'TemsSenOut', 'UvcControl'))
-RT13_110_FIELDS = _BASE | frozenset(('CpsTem', 'DFPoint', 'EnergyFlow', 'EnvTem', 'FaultDisplay', 'TemsSenOut'))
+WB04_FIELDS = _BASE | frozenset(("CpsTem", "DFPoint", "EnergyFlow", "EnvTem", "FaultDisplay", "TemsSenOut", "UvcControl"))
+RT11_FIELDS = _BASE | frozenset(
+    (
+        "CompressorFqy",
+        "CompressorTem",
+        "CpsTem",
+        "DFPoint",
+        "EnergyFlow",
+        "EnvTem",
+        "FaultDisplay",
+        "InEvaTem",
+        "OutEnvTem",
+        "TemsSenOut",
+        "UvcControl",
+    )
+)
+RT13_FIELDS = _BASE | frozenset(
+    (
+        "CompressorFqy",
+        "CompressorTem",
+        "CpsTem",
+        "DFPoint",
+        "EnergyFlow",
+        "EnvTem",
+        "FaultDisplay",
+        "InEvaTem",
+        "OutEnvTem",
+        "TemsSenOut",
+        "UvcControl",
+    )
+)
+RT13_110_FIELDS = _BASE | frozenset(("CpsTem", "DFPoint", "EnergyFlow", "EnvTem", "FaultDisplay", "TemsSenOut"))
 
 # These names are consumed by the local callback, not the halfword cache loop.
-LOCAL_FIELDS = frozenset(("name", "lock", "AutoUpdate", "time", "host", "hid",
-                          "mid", "bc", "DevID", "MafIdf", "AppTimer", "MidType",
-                          "ver", "vender", "rssi", "ModelType"))
+LOCAL_FIELDS = frozenset(
+    (
+        "name",
+        "lock",
+        "AutoUpdate",
+        "time",
+        "host",
+        "hid",
+        "mid",
+        "bc",
+        "DevID",
+        "MafIdf",
+        "AppTimer",
+        "MidType",
+        "ver",
+        "vender",
+        "rssi",
+        "ModelType",
+    )
+)
 EMPTY_FIELDS = frozenset(("DevID", "MafIdf"))
 # The parser's local selector is narrower than the getter callback.
 LOCAL_COMMAND_FIELDS = LOCAL_FIELDS - {"ver", "vender", "rssi"} | {"ReportClientID"}
@@ -63,9 +110,15 @@ def validate_state(state, fields):
 def status(device, names, metadata, fields, staged=None, *, empty=EMPTY_FIELDS):
     # Native successful callbacks can append no dat member but retain the column.
     selected = [name for name in names if name in metadata or name in empty or name in fields]
-    values = [metadata[name] if name in metadata else
-              staged[name] if staged is not None and name in staged else device.state.get(name, 0)
-              for name in selected if name not in empty]
+    values = [
+        metadata[name]
+        if name in metadata
+        else staged[name]
+        if staged is not None and name in staged
+        else device.state.get(name, 0)
+        for name in selected
+        if name not in empty
+    ]
     return selected, values
 
 
@@ -98,27 +151,45 @@ def stage_command(device, names, values, fields, *, clock=False, local_fields=LO
     return staged
 
 
-def command_response(device, names, values, staged, *, fault_display=False, model_type_string=True,
-                     local_fields=LOCAL_COMMAND_FIELDS, current=None):
-    local = [(name, value) for name, value in zip(names, values)
-             if name in local_fields]
-    raw = [(name, value) for name, value in zip(names, values)
-           if name not in local_fields]
+def command_response(
+    device,
+    names,
+    values,
+    staged,
+    *,
+    fault_display=False,
+    model_type_string=True,
+    local_fields=LOCAL_COMMAND_FIELDS,
+    current=None,
+):
+    local = [(name, value) for name, value in zip(names, values) if name in local_fields]
+    raw = [(name, value) for name, value in zip(names, values) if name not in local_fields]
     if current is None:
         current = metadata(device, fault_display=fault_display, model_type_string=model_type_string)
     current["time"] = staged.get("_wb_time", current["time"])
-    return ([name for name, value in local + raw],
-            [current[name] for name, value in local if name in current]
-            + [value for name, value in raw])
+    return (
+        [name for name, value in local + raw],
+        [current[name] for name, value in local if name in current] + [value for name, value in raw],
+    )
 
 
 def metadata(device, *, fault_display=False, model_type_string=True):
     # Explicit synthetic backing for source mainboard/platform buffers, not scan literals.
-    values = {"name": device.name, "lock": 0, "AutoUpdate": 0,
-              "time": device.state.get("_wb_time", "2000-01-01 00:00:00"),
-              "host": "", "hid": device.profile.hid, "mid": device.mid,
-              "bc": "", "AppTimer": 0, "MidType": 0, "ver": "", "vender": "",
-              "rssi": -50}
+    values = {
+        "name": device.name,
+        "lock": 0,
+        "AutoUpdate": 0,
+        "time": device.state.get("_wb_time", "2000-01-01 00:00:00"),
+        "host": "",
+        "hid": device.profile.hid,
+        "mid": device.mid,
+        "bc": "",
+        "AppTimer": 0,
+        "MidType": 0,
+        "ver": "",
+        "vender": "",
+        "rssi": -50,
+    }
     if model_type_string:
         values["ModelType"] = ""
     if fault_display:

@@ -13,17 +13,14 @@ GENERIC_KEY = b"a3K8Bx%2r8Y7#xDh"
 CODEC = "aes-ecb-pkcs7-nul-input"
 # Complete495-row native table; local callbacks take precedence over raw fields.
 CONTROLS = wb_raw.WB04_FIELDS - wb_raw.LOCAL_FIELDS
-INITIAL_STATE = {name: value for name, value in simulated.INITIAL_STATE.items()
-                 if name in CONTROLS}
+INITIAL_STATE = {name: value for name, value in simulated.INITIAL_STATE.items() if name in CONTROLS}
 
 
 def _reply(device, inner, index, uid=0, peer="", *, scan=False):
-    outer = {"t": "pack", "i": index, "uid": uid,
-             "cid": "" if scan else device.mac, "tcid": peer}
+    outer = {"t": "pack", "i": index, "uid": uid, "cid": "" if scan else device.mac, "tcid": peer}
     plain_size = len(json.dumps(inner, ensure_ascii=False, separators=(",", ":")).encode())
     cipher_size = 16 * (plain_size // 16 + 1)
-    outer_size = len(json.dumps({**outer, "pack": ""}, ensure_ascii=False,
-                                separators=(",", ":")).encode())
+    outer_size = len(json.dumps({**outer, "pack": ""}, ensure_ascii=False, separators=(",", ":")).encode())
     if outer_size + 4 * ((cipher_size + 2) // 3) >= 1460:
         raise InvalidPacket("WB reply exceeds the firmware packet buffer")
     return Reply(outer, inner, GENERIC_KEY if index else device.key, CODEC)
@@ -40,10 +37,22 @@ class WB04A:
         simulated.encode_room(device, 40, 255)
 
     def advertise(self, device, outer):
-        inner = {"t": "dev", "cid": "", "bc": "00000", "brand": "gree",
-                 "catalog": "gree", "mac": device.mac, "mid": device.mid,
-                 "model": "gree", "name": device.name, "lock": 0,
-                 "series": "gree", "vender": "2", "ver": "V3.0.0", "hid": HID}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "00000",
+            "brand": "gree",
+            "catalog": "gree",
+            "mac": device.mac,
+            "mid": device.mid,
+            "model": "gree",
+            "name": device.name,
+            "lock": 0,
+            "series": "gree",
+            "vender": "2",
+            "ver": "V3.0.0",
+            "hid": HID,
+        }
         return [_reply(device, inner, 1, scan=True)]
 
     def handle(self, device, outer):
@@ -65,22 +74,27 @@ class WB04A:
         if kind == "bind":
             if inner.get("mac") != device.mac:
                 raise InvalidPacket("missing WB bind identity")
-            return [_reply(device, {"r": 200, "t": "bindok", "mac": device.mac,
-                                    "key": device.key.decode("ascii")}, 1, uid, peer)]
+            return [
+                _reply(device, {"r": 200, "t": "bindok", "mac": device.mac, "key": device.key.decode("ascii")}, 1, uid, peer)
+            ]
         if kind == "status":
             columns, read_mode = wb_operations._wb04_columns(inner)
-            if (not isinstance(columns, list) or len(columns) > 32
-                    or any(not isinstance(name, str) or not name
-                           or len(name.encode()) >= 32 for name in columns)):
+            if (
+                not isinstance(columns, list)
+                or len(columns) > 32
+                or any(not isinstance(name, str) or not name or len(name.encode()) >= 32 for name in columns)
+            ):
                 raise InvalidPacket("invalid WB status columns")
-            staged = ({} if read_mode else
-                      wb_raw.stage_command(device, columns, inner.get("p"), wb_raw.WB04_FIELDS))
+            staged = {} if read_mode else wb_raw.stage_command(device, columns, inner.get("p"), wb_raw.WB04_FIELDS)
             metadata = wb_raw.metadata(device, model_type_string=False)
-            selected, values = wb_raw.status(
-                device, columns, metadata, wb_raw.WB04_FIELDS, staged)
-            reply = _reply(device, {"t": "dat", "uid": 0, "mac": device.mac,
-                                    "cid": device.mac, "dat": values,
-                                    "cols": selected, "r": 200}, 0, uid, peer)
+            selected, values = wb_raw.status(device, columns, metadata, wb_raw.WB04_FIELDS, staged)
+            reply = _reply(
+                device,
+                {"t": "dat", "uid": 0, "mac": device.mac, "cid": device.mac, "dat": values, "cols": selected, "r": 200},
+                0,
+                uid,
+                peer,
+            )
             if staged:
                 device.advance(monotonic())
                 device.state.update(staged)
@@ -88,8 +102,11 @@ class WB04A:
         if kind == "cmd":
             options, read_mode = wb_operations._wb04_columns(inner)
             values = inner.get("p")
-            if (not isinstance(options, list) or len(options) > 32
-                    or any(not isinstance(name, str) or not name or "\0" in name for name in options)):
+            if (
+                not isinstance(options, list)
+                or len(options) > 32
+                or any(not isinstance(name, str) or not name or "\0" in name for name in options)
+            ):
                 raise InvalidPacket("invalid WB command fields")
             if read_mode:
                 if any(name not in wb_raw.WB04_FIELDS | wb_raw.LOCAL_FIELDS for name in options):
@@ -97,17 +114,13 @@ class WB04A:
                 staged, values = {}, [0] * len(options)
             else:
                 staged = wb_raw.stage_command(device, options, values, wb_raw.WB04_FIELDS)
-            options, values = wb_raw.command_response(device, options, values, staged,
-                                                      model_type_string=False)
-            reply = _reply(device, {"t": "res", "mac": device.mac,
-                                    "p": values, "opt": options, "r": 200}, 0, uid, peer)
+            options, values = wb_raw.command_response(device, options, values, staged, model_type_string=False)
+            reply = _reply(device, {"t": "res", "mac": device.mac, "p": values, "opt": options, "r": 200}, 0, uid, peer)
             device.advance(monotonic())
             device.state.update(staged)
             return [reply]
-        if (device.profile.source_sha256 == wb_operations.WB04_SOURCE_SHA256
-                and kind in wb_operations.WB04_OPERATIONS):
-            response, staged = wb_operations.operation(
-                device, inner, raw_fields=wb_raw.WB04_FIELDS, clock=False)
+        if device.profile.source_sha256 == wb_operations.WB04_SOURCE_SHA256 and kind in wb_operations.WB04_OPERATIONS:
+            response, staged = wb_operations.operation(device, inner, raw_fields=wb_raw.WB04_FIELDS, clock=False)
             reply = _reply(device, response, index, uid, peer) if response is not None else None
             if kind == "freqCount" and staged:
                 device.advance(monotonic())
@@ -117,6 +130,14 @@ class WB04A:
 
 
 HANDLER = WB04A()
-PROFILES = (Profile(id="sim-wb04a-v1.49", mids=("10f05", "10010", "10011", "11011", "11012"),
-                    hid=HID, source_sha256=SOURCE_SHA256,
-                    initial_state=INITIAL_STATE, handler=HANDLER, max_request_bytes=1460),)
+PROFILES = (
+    Profile(
+        id="sim-wb04a-v1.49",
+        mids=("10f05", "10010", "10011", "11011", "11012"),
+        hid=HID,
+        source_sha256=SOURCE_SHA256,
+        initial_state=INITIAL_STATE,
+        handler=HANDLER,
+        max_request_bytes=1460,
+    ),
+)

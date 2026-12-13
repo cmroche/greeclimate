@@ -24,14 +24,21 @@ DEFAULT_KEY = b"{yxAHAY_Lm6pbCtd"
 
 def device(mac=MAC, key=KEY):
     profile = central.PROFILES[0]
-    return EmulatedDevice(id=mac, mac=mac, name="Not a source metadata override", mid="80901",
-                          key=key, profile=profile, state=dict(profile.initial_state),
-                          room_c=None, ambient_c=None)
+    return EmulatedDevice(
+        id=mac,
+        mac=mac,
+        name="Not a source metadata override",
+        mid="80901",
+        key=key,
+        profile=profile,
+        state=dict(profile.initial_state),
+        room_c=None,
+        ambient_c=None,
+    )
 
 
 def packet(inner, *, root=MAC, key=KEY, index=0, uid=7, **outer):
-    return peer_packet({"t": "pack", "i": index, "uid": uid, "cid": "ignored-peer",
-                        "tcid": root, **outer}, inner, key)
+    return peer_packet({"t": "pack", "i": index, "uid": uid, "cid": "ignored-peer", "tcid": root, **outer}, inner, key)
 
 
 def handle(root, inner, **kwargs):
@@ -57,8 +64,9 @@ def test_exact_independent_native_vectors():
     assert root.room_c is None
 
 
-@pytest.mark.parametrize("host", [None, 1, True, [], {}, "", "x" * 256, "white space",
-                                  "line\nbreak", "null\0byte", "é", "\x7f"])
+@pytest.mark.parametrize(
+    "host", [None, 1, True, [], {}, "", "x" * 256, "white space", "line\nbreak", "null\0byte", "é", "\x7f"]
+)
 def test_mate_host_validation(host):
     with pytest.raises(InvalidPacket):
         decode_outer(json.dumps({"t": "mate", "host": host}).encode())
@@ -68,8 +76,11 @@ def test_mate_host_validation(host):
 
 def test_mate_ignores_all_identity_and_pack_selectors():
     root = device()
-    outer = decode_outer(json.dumps({"t": "mate", "host": "synthetic-host", "cid": [],
-                                     "tcid": {}, "mac": False, "i": True, "uid": "ignored"}).encode())
+    outer = decode_outer(
+        json.dumps(
+            {"t": "mate", "host": "synthetic-host", "cid": [], "tcid": {}, "mac": False, "i": True, "uid": "ignored"}
+        ).encode()
+    )
     reply = root.profile.handler.mate(root, outer)[0]
     assert reply.outer == {"t": "pack", "i": 1, "uid": 0, "cid": MAC, "tcid": "app"}
     assert reply.inner["private_key"] == KEY.decode()
@@ -78,8 +89,7 @@ def test_mate_ignores_all_identity_and_pack_selectors():
 
 def test_remate_preserves_key_uid_and_root_cache():
     root = device()
-    handle(root, {"t": "cmd", "mac": "ignored", "opt": ["Meshid", "Unbind", "Pow"],
-                  "p": ["ABCD", "020000000099", 0]}, uid=91)
+    handle(root, {"t": "cmd", "mac": "ignored", "opt": ["Meshid", "Unbind", "Pow"], "p": ["ABCD", "020000000099", 0]}, uid=91)
     for host in ("first-host", "replacement-host"):
         reply = root.profile.handler.mate(root, decode_outer(peer_packet({"t": "mate", "host": host})))[0]
         assert reply.outer["uid"] == 91
@@ -93,13 +103,32 @@ def test_remate_preserves_key_uid_and_root_cache():
 def test_getters_order_duplicates_and_unavailable_fields(monkeypatch):
     monkeypatch.setattr(central.time, "gmtime", lambda: (1970, 1, 1, 0, 0, 0, 3, 1, 0))
     root = device()
-    columns = ["Pow", "Meshid", "Pow", "BleON", "Reota", "Lpn", "time", "name",
-               "SetTem", "TemSen", "pow", 3, None, {}, "a" * 16, "SubOnline"]
+    columns = [
+        "Pow",
+        "Meshid",
+        "Pow",
+        "BleON",
+        "Reota",
+        "Lpn",
+        "time",
+        "name",
+        "SetTem",
+        "TemSen",
+        "pow",
+        3,
+        None,
+        {},
+        "a" * 16,
+        "SubOnline",
+    ]
     reply = handle(root, {"t": "status", "mac": MAC, "cols": columns})[0]
-    assert reply.inner == {"t": "dat", "mac": MAC, "r": 200,
-                           "cols": ["Pow", "Meshid", "Pow", "BleON", "Reota", "Lpn",
-                                    "time", "name", "SubOnline"],
-                           "dat": [1, "0000", 1, "1970-01-01 00:00:00", []]}
+    assert reply.inner == {
+        "t": "dat",
+        "mac": MAC,
+        "r": 200,
+        "cols": ["Pow", "Meshid", "Pow", "BleON", "Reota", "Lpn", "time", "name", "SubOnline"],
+        "dat": [1, "0000", 1, "1970-01-01 00:00:00", []],
+    }
 
 
 @pytest.mark.parametrize("value", [0, 1, 65535])
@@ -112,24 +141,27 @@ def test_pow_is_acknowledgment_not_appliance_power(value):
     assert root.room_c is None and root.profile.handler.thermal_target(root) is None
 
 
-@pytest.mark.parametrize("inner", [
-    {"t": "cmd", "opt": ["Meshid", "Unknown"], "p": ["abcd", 1]},
-    {"t": "cmd", "opt": ["Meshid", "Pow"], "p": ["abcd", True]},
-    {"t": "cmd", "opt": ["Meshid", "Pow"], "p": ["abcd", -1]},
-    {"t": "cmd", "opt": ["Meshid", "Pow"], "p": ["abcd", 65536]},
-    {"t": "cmd", "opt": ["Meshid"], "p": ["123"]},
-    {"t": "cmd", "opt": ["Meshid"], "p": ["gggg"]},
-    {"t": "cmd", "opt": ["Unbind"], "p": ["not-a-mac"]},
-    {"t": "cmd", "opt": ["Pow"], "p": [0.5]},
-    {"t": "cmd", "opt": ["Pow"], "p": []},
-    {"t": "cmd", "opt": [], "p": []},
-    {"t": "cmd", "opt": [{}], "p": [0]},
-    {"t": "cmd", "opt": ["name"], "p": ["new-name"]},
-    {"t": "status", "mac": "020000000099", "cols": ["Pow"]},
-    {"t": "status", "mac": MAC, "sub": MAC, "cols": ["Pow"]},
-    {"t": "subDev", "i": -1},
-    {"t": "subDev", "i": True},
-])
+@pytest.mark.parametrize(
+    "inner",
+    [
+        {"t": "cmd", "opt": ["Meshid", "Unknown"], "p": ["abcd", 1]},
+        {"t": "cmd", "opt": ["Meshid", "Pow"], "p": ["abcd", True]},
+        {"t": "cmd", "opt": ["Meshid", "Pow"], "p": ["abcd", -1]},
+        {"t": "cmd", "opt": ["Meshid", "Pow"], "p": ["abcd", 65536]},
+        {"t": "cmd", "opt": ["Meshid"], "p": ["123"]},
+        {"t": "cmd", "opt": ["Meshid"], "p": ["gggg"]},
+        {"t": "cmd", "opt": ["Unbind"], "p": ["not-a-mac"]},
+        {"t": "cmd", "opt": ["Pow"], "p": [0.5]},
+        {"t": "cmd", "opt": ["Pow"], "p": []},
+        {"t": "cmd", "opt": [], "p": []},
+        {"t": "cmd", "opt": [{}], "p": [0]},
+        {"t": "cmd", "opt": ["name"], "p": ["new-name"]},
+        {"t": "status", "mac": "020000000099", "cols": ["Pow"]},
+        {"t": "status", "mac": MAC, "sub": MAC, "cols": ["Pow"]},
+        {"t": "subDev", "i": -1},
+        {"t": "subDev", "i": True},
+    ],
+)
 def test_invalid_batches_and_routes_are_atomic(inner):
     root = device()
     before = copy.deepcopy(root.state), root.last_step
@@ -218,8 +250,9 @@ class Transport:
 
 async def test_original_receive_bytes_and_ordinary_routing_unchanged():
     root = device()
-    ordinary = load_config({"devices": [{"id": "ordinary", "profile": "sim-w04h-v3.55",
-                                         "mid": "10001", "mac": "020000000099"}]})[2][0]
+    ordinary = load_config(
+        {"devices": [{"id": "ordinary", "profile": "sim-w04h-v3.55", "mid": "10001", "mac": "020000000099"}]}
+    )[2][0]
     server = EmulatorServer([root, ordinary])
     transport = Transport()
     server.transport = transport
@@ -262,19 +295,25 @@ async def test_two_central_roots_mate_fanout_and_malformed_recovery():
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
             peer.settimeout(0.15)
             address = transport.get_extra_info("sockname")
-            for malformed in (b'{"t":"mate"}', b'{"t":"mate","host":null}',
-                              b'{"t":"mate","host":"bad\\nline"}',
-                              b'{"t":"mate","host":"a","host":"b"}'):
+            for malformed in (
+                b'{"t":"mate"}',
+                b'{"t":"mate","host":null}',
+                b'{"t":"mate","host":"bad\\nline"}',
+                b'{"t":"mate","host":"a","host":"b"}',
+            ):
                 peer.sendto(malformed, address)
                 with pytest.raises(socket.timeout):
                     await asyncio.to_thread(receive, peer)
             assert all("_host" not in root.state for root in roots)
             for host in ("synthetic-host", "replacement-host"):
-                peer.sendto(peer_packet({"t": "mate", "host": host, "tcid": "ignored",
-                                         "cid": "ignored", "mac": "ignored"}), address)
+                peer.sendto(
+                    peer_packet({"t": "mate", "host": host, "tcid": "ignored", "cid": "ignored", "mac": "ignored"}), address
+                )
                 replies = [peer_reply(await asyncio.to_thread(receive, peer), DEFAULT_KEY) for _ in roots]
                 assert {reply["outer"]["cid"]: reply["inner"]["private_key"] for reply in replies} == {
-                    MAC: "0123456789abcdef", "020000000002": "fedcba9876543210"}
+                    MAC: "0123456789abcdef",
+                    "020000000002": "fedcba9876543210",
+                }
                 assert all(root.state["_host"] == host for root in roots)
                 assert "_host" not in ordinary[0].state
                 with pytest.raises(socket.timeout):
@@ -346,7 +385,12 @@ def test_timer_atomic_errors_isolation_restart_and_recovery():
 @pytest.mark.parametrize("page, expected", [(0, 0), (256, 0), (-1, 255), (511, 255)])
 def test_lowercase_mesh_enumeration(page, expected):
     assert handle(device(), {"t": "subdev", "i": page})[0].inner == {
-        "t": "sublist", "r": 200, "c": 0, "i": expected, "list": []}
+        "t": "sublist",
+        "r": 200,
+        "c": 0,
+        "i": expected,
+        "list": [],
+    }
 
 
 def test_mesh_ack_normalizes_and_time_command_is_readout(monkeypatch):
@@ -355,19 +399,25 @@ def test_mesh_ack_normalizes_and_time_command_is_readout(monkeypatch):
     monkeypatch.setattr(central, "_clock", lambda: "1970-01-01 00:00:00")
     assert handle(root, {"t": "cmd", "opt": ["time"], "p": ["2099-12-31 12:00:00"]})[0].inner["p"] == ["1970-01-01 00:00:00"]
     assert handle(root, {"t": "status", "mac": MAC, "cols": ["No", "time"]})[0].inner == {
-        "t": "dat", "mac": MAC, "r": 200, "cols": ["No"] * 21 + ["time"],
-        "dat": ["1970-01-01 00:00:00"]}
+        "t": "dat",
+        "mac": MAC,
+        "r": 200,
+        "cols": ["No"] * 21 + ["time"],
+        "dat": ["1970-01-01 00:00:00"],
+    }
 
 
 def test_numeric_parameter_acks_are_not_balanced_getter_values():
     root = device()
-    result = handle(root, {"t": "cmd", "opt": ["brand", "brand", "Meshid", "Unbind"],
-                           "p": [65536, -1, 42, 7]})[0].inner
+    result = handle(root, {"t": "cmd", "opt": ["brand", "brand", "Meshid", "Unbind"], "p": [65536, -1, 42, 7]})[0].inner
     assert result["p"] == [0, 65535, 42, 7]
-    assert handle(root, {"t": "status", "mac": MAC,
-                         "cols": ["brand", "Meshid", "Unbind"]})[0].inner == {
-        "t": "dat", "mac": MAC, "r": 200, "cols": ["brand", "Meshid", "Unbind"],
-        "dat": ["0000", ""]}
+    assert handle(root, {"t": "status", "mac": MAC, "cols": ["brand", "Meshid", "Unbind"]})[0].inner == {
+        "t": "dat",
+        "mac": MAC,
+        "r": 200,
+        "cols": ["brand", "Meshid", "Unbind"],
+        "dat": ["0000", ""],
+    }
     assert root.profile.handler.advertise(root, {})[0].inner["brand"] == "gree"
 
 
@@ -375,8 +425,10 @@ def test_timer_reply_preflight_precedes_state_and_uid_mutation(monkeypatch):
     fixture = json.loads((Path(__file__).parent / "fixtures/emulator/session-central-timers_research.json").read_text())
     root = device()
     before = copy.deepcopy(root.state)
+
     def oversized(*args):
         raise InvalidPacket("synthetic preflight failure")
+
     monkeypatch.setattr(central, "_reply", oversized)
     with pytest.raises(InvalidPacket):
         handle(root, fixture["vectors"][0]["request"], uid=999)
@@ -393,33 +445,66 @@ def test_mesh_provisioning_state_only_changes_for_first_selector():
 
 def test_multiple_timer_ids_replace_order_pagination_and_delete():
     root = device()
-    first = {"t": "setT", "id": 7, "name": "wake", "enable": 1, "hr": 6, "min": 30,
-             "week": [1, 0, 0, 0, 0, 0, 0],
-             "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [1]}]}
-    second = {"t": "updateT", "id": 8, "name": "sleep", "enable": 0, "hr": 22, "min": 45,
-              "week": [0, 1, 0, 0, 0, 0, 0],
-              "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [0]}]}
-    first_row = {"id": 7, "name": "wake", "enable": 1, "tz": 8, "sec": 0,
-                 "hr": 6, "min": 30, "week": [1, 0, 0, 0, 0, 0, 0],
-                 "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [1]}]}
-    second_row = {"id": 8, "name": "sleep", "enable": 0, "tz": 8, "sec": 0,
-                  "hr": 22, "min": 45, "week": [0, 1, 0, 0, 0, 0, 0],
-                  "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [0]}]}
+    first = {
+        "t": "setT",
+        "id": 7,
+        "name": "wake",
+        "enable": 1,
+        "hr": 6,
+        "min": 30,
+        "week": [1, 0, 0, 0, 0, 0, 0],
+        "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [1]}],
+    }
+    second = {
+        "t": "updateT",
+        "id": 8,
+        "name": "sleep",
+        "enable": 0,
+        "hr": 22,
+        "min": 45,
+        "week": [0, 1, 0, 0, 0, 0, 0],
+        "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [0]}],
+    }
+    first_row = {
+        "id": 7,
+        "name": "wake",
+        "enable": 1,
+        "tz": 8,
+        "sec": 0,
+        "hr": 6,
+        "min": 30,
+        "week": [1, 0, 0, 0, 0, 0, 0],
+        "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [1]}],
+    }
+    second_row = {
+        "id": 8,
+        "name": "sleep",
+        "enable": 0,
+        "tz": 8,
+        "sec": 0,
+        "hr": 22,
+        "min": 45,
+        "week": [0, 1, 0, 0, 0, 0, 0],
+        "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [0]}],
+    }
     for request in (first, second):
         assert handle(root, request)[0].inner == {"t": "resT", "r": 200}
     query = {"t": "queryT", "index": 0, "count": 2}
-    assert handle(root, query)[0].inner == {
-        "t": "listT", "index": 0, "total": 2, "list": [first_row, second_row]}
-    assert handle(root, {**query, "index": 1})[0].inner == {
-        "t": "listT", "index": 1, "total": 2, "list": [second_row]}
+    assert handle(root, query)[0].inner == {"t": "listT", "index": 0, "total": 2, "list": [first_row, second_row]}
+    assert handle(root, {**query, "index": 1})[0].inner == {"t": "listT", "index": 1, "total": 2, "list": [second_row]}
     handle(root, {**first, "name": "replaced", "hr": 7})
     assert handle(root, query)[0].inner == {
-        "t": "listT", "index": 0, "total": 2,
-        "list": [second_row, {**first_row, "name": "replaced", "hr": 7}]}
+        "t": "listT",
+        "index": 0,
+        "total": 2,
+        "list": [second_row, {**first_row, "name": "replaced", "hr": 7}],
+    }
     handle(root, {"t": "deleteT", "id": 8})
     assert handle(root, query)[0].inner == {
-        "t": "listT", "index": 0, "total": 1,
-        "list": [{**first_row, "name": "replaced", "hr": 7}]}
+        "t": "listT",
+        "index": 0,
+        "total": 1,
+        "list": [{**first_row, "name": "replaced", "hr": 7}],
+    }
     assert handle(root, {**query, "count": 0})[0].inner["list"] == []
-    assert handle(device(), query)[0].inner == {
-        "t": "listT", "index": 0, "total": 0, "list": []}
+    assert handle(device(), query)[0].inner == {"t": "listT", "index": 0, "total": 0, "list": []}

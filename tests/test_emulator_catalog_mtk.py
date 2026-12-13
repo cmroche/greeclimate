@@ -1,4 +1,5 @@
 """Literal native byte semantics plus declared atomic synthetic board policy."""
+
 import base64
 from copy import deepcopy
 import json
@@ -15,32 +16,44 @@ from gree_emulator.wire import InvalidPacket, encode_reply
 VECTORS = json.loads((Path(__file__).parent / "fixtures/emulator/catalog-mtk-vectors_research.json").read_text())
 
 
-@pytest.fixture(params=tuple(profile for profile in PROFILES if type(profile.handler) is MediaTek),
-                ids=lambda profile: profile.id)
+@pytest.fixture(
+    params=tuple(profile for profile in PROFILES if type(profile.handler) is MediaTek), ids=lambda profile: profile.id
+)
 def device(request, monkeypatch):
     monkeypatch.setattr("gree_emulator.profiles.catalog_mtk.monotonic", lambda: 1000)
     profile = request.param
-    return EmulatedDevice("raw", VECTORS["mac"], "board", "10001", VECTORS["key"].encode(),
-                          profile, dict(profile.initial_state), last_step=1000)
+    return EmulatedDevice(
+        "raw", VECTORS["mac"], "board", "10001", VECTORS["key"].encode(), profile, dict(profile.initial_state), last_step=1000
+    )
 
 
 def packet(device, inner, *, index=0, key=None, uid=37):
     plain = json.dumps(inner, separators=(",", ":")).encode()
     selected = key if key is not None else GENERIC_KEY if index else device.key
-    return {"t": "pack", "i": index, "uid": uid, "cid": "raw-peer", "tcid": device.mac,
-            "pack": base64.b64encode(AES.new(selected, AES.MODE_ECB).encrypt(pad(plain, 16))).decode()}
+    return {
+        "t": "pack",
+        "i": index,
+        "uid": uid,
+        "cid": "raw-peer",
+        "tcid": device.mac,
+        "pack": base64.b64encode(AES.new(selected, AES.MODE_ECB).encrypt(pad(plain, 16))).decode(),
+    }
 
 
 def reply(device, inner, **kwargs):
-    result, = device.profile.handler.handle(device, packet(device, inner, **kwargs))
+    (result,) = device.profile.handler.handle(device, packet(device, inner, **kwargs))
     wire = encode_reply(result)
     assert not wire.endswith(b"\n")
     outer = json.loads(wire)
     selected = GENERIC_KEY if outer["i"] else device.key
     decoded = json.loads(unpad(AES.new(selected, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])), 16))
     assert {key: value for key, value in outer.items() if key != "pack"} == {
-        "t": "pack", "i": kwargs.get("index", 0), "uid": kwargs.get("uid", 37),
-        "cid": device.mac, "tcid": "raw-peer"}
+        "t": "pack",
+        "i": kwargs.get("index", 0),
+        "uid": kwargs.get("uid", 37),
+        "cid": device.mac,
+        "tcid": "raw-peer",
+    }
     return decoded
 
 
@@ -53,7 +66,7 @@ def command(device, names, values):
 
 
 def test_scan_bind_fixed_build_hid_and_requested_mid(device):
-    result, = device.profile.handler.advertise(device, {"t": "scan"})
+    (result,) = device.profile.handler.advertise(device, {"t": "scan"})
     outer = json.loads(encode_reply(result))
     scan = json.loads(unpad(AES.new(GENERIC_KEY, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])), 16))
     assert scan["cid"] == ""
@@ -61,7 +74,11 @@ def test_scan_bind_fixed_build_hid_and_requested_mid(device):
     assert scan["mid"] == "10001"
     assert "hid" not in scan
     assert reply(device, {"t": "bind", "mac": device.mac}, index=1) == {
-        "r": 200, "t": "bindok", "mac": device.mac, "key": VECTORS["key"]}
+        "r": 200,
+        "t": "bindok",
+        "mac": device.mac,
+        "key": VECTORS["key"],
+    }
     assert status(device, ["hid", "mid"])["dat"] == [device.profile.hid, "10001"]
 
 
@@ -112,10 +129,12 @@ def test_duplicate_order_and_safe_atomic_batch(device):
 
 
 def test_wrong_keys_targets_and_malformed_recovery(device):
-    for outer in [packet(device, {"t": "status", "cols": ["Pow"]}, key=b"wrongkeywrongkey"),
-                  {**packet(device, {"t": "bind"}), "tcid": "02000000c002"},
-                  packet(device, {"t": "cmd", "opt": ["Pow"], "p": []}),
-                  packet(device, {"t": "status", "cols": ["Pow"] * 65})]:
+    for outer in [
+        packet(device, {"t": "status", "cols": ["Pow"]}, key=b"wrongkeywrongkey"),
+        {**packet(device, {"t": "bind"}), "tcid": "02000000c002"},
+        packet(device, {"t": "cmd", "opt": ["Pow"], "p": []}),
+        packet(device, {"t": "status", "cols": ["Pow"] * 65}),
+    ]:
         with pytest.raises(InvalidPacket):
             device.profile.handler.handle(device, outer)
     assert status(device, ["Pow"])["dat"] == [0]
@@ -123,13 +142,15 @@ def test_wrong_keys_targets_and_malformed_recovery(device):
 
 def test_raw_only_mid_has_no_invented_ac_physics_and_cache_isolation(device):
     first = device
-    second = EmulatedDevice("second", "02000000c002", "other", "13800", first.key,
-                            first.profile, dict(first.profile.initial_state), last_step=1000)
+    second = EmulatedDevice(
+        "second", "02000000c002", "other", "13800", first.key, first.profile, dict(first.profile.initial_state), last_step=1000
+    )
     command(first, ["Pow", "SetTem"], [1, 21])
     assert status(second, ["Pow", "SetTem"])["dat"] == [0, 24]
     assert second.profile.handler.thermal_target(second) is None
-    restarted = EmulatedDevice("raw", first.mac, "board", first.mid, first.key,
-                              first.profile, dict(first.profile.initial_state), last_step=1000)
+    restarted = EmulatedDevice(
+        "raw", first.mac, "board", first.mid, first.key, first.profile, dict(first.profile.initial_state), last_step=1000
+    )
     assert status(restarted, ["Pow", "SetTem"])["dat"] == [0, 24]
 
 
@@ -137,7 +158,7 @@ def test_build_specific_non_ac_fields_are_not_silently_dropped(device):
     names = sorted(device.profile.handler.fields)
     cols = []
     for index in range(0, len(names), 32):
-        cols.extend(status(device, names[index:index+32])["cols"])
+        cols.extend(status(device, names[index : index + 32])["cols"])
     assert cols == names
     result = status(device, ["MOta", "not-a-property", "hid"])
     assert result["cols"] == ["MOta", "hid"]

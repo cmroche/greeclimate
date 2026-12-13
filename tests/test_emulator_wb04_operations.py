@@ -1,4 +1,5 @@
 """Exact-source WB04AV1.49 operations across its qualified synthetic MID inputs."""
+
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -17,9 +18,15 @@ MIDS = ("10f05", "10010", "10011", "11011", "11012")
 @pytest.fixture(params=MIDS)
 def device(request):
     profile = wb.PROFILES[0]
-    return EmulatedDevice(id="wb04-operations", mac="020000000001", name="WB04",
-                          mid=request.param, key=b"0123456789abcdef", profile=profile,
-                          state=deepcopy(dict(profile.initial_state)))
+    return EmulatedDevice(
+        id="wb04-operations",
+        mac="020000000001",
+        name="WB04",
+        mid=request.param,
+        key=b"0123456789abcdef",
+        profile=profile,
+        state=deepcopy(dict(profile.initial_state)),
+    )
 
 
 def send(device, inner):
@@ -70,20 +77,36 @@ def test_timer_query_uses_native_linked_list_slot_order_and_ten_entry_bound(devi
     rejected = deepcopy(template)
     rejected.update(id=10, name="eleventh")
     assert send(device, rejected) == []
-    assert send(device, {"t": "queryT", "index": 8, "count": 10}) == [{
-        "t": "listT", "total": 10, "index": 8,
-        "list": [
-            {"id": 5, "name": "slot-5", "enable": 1, "week": [0, 1, 1, 0, 0, 0, 1],
-             "hr": 6, "min": 30, "sec": 0,
-             "cmd": {"mac": [device.mac], "opt": ["Pow"], "p": [2]}},
-            {"id": 3, "name": "slot-3", "enable": 1, "week": [0, 1, 1, 0, 0, 0, 1],
-             "hr": 6, "min": 30, "sec": 0,
-             "cmd": {"mac": [device.mac], "opt": ["Pow"], "p": [2]}}
-        ]
-    }]
-    assert send(device, {"t": "queryT", "index": 10, "count": 1}) == [{
-        "t": "listT", "total": 10, "index": 10, "list": []
-    }]
+    assert send(device, {"t": "queryT", "index": 8, "count": 10}) == [
+        {
+            "t": "listT",
+            "total": 10,
+            "index": 8,
+            "list": [
+                {
+                    "id": 5,
+                    "name": "slot-5",
+                    "enable": 1,
+                    "week": [0, 1, 1, 0, 0, 0, 1],
+                    "hr": 6,
+                    "min": 30,
+                    "sec": 0,
+                    "cmd": {"mac": [device.mac], "opt": ["Pow"], "p": [2]},
+                },
+                {
+                    "id": 3,
+                    "name": "slot-3",
+                    "enable": 1,
+                    "week": [0, 1, 1, 0, 0, 0, 1],
+                    "hr": 6,
+                    "min": 30,
+                    "sec": 0,
+                    "cmd": {"mac": [device.mac], "opt": ["Pow"], "p": [2]},
+                },
+            ],
+        }
+    ]
+    assert send(device, {"t": "queryT", "index": 10, "count": 1}) == [{"t": "listT", "total": 10, "index": 10, "list": []}]
 
 
 def test_update_missing_timer_and_unknown_delete_preserve_native_count_fault(device):
@@ -94,15 +117,12 @@ def test_update_missing_timer_and_unknown_delete_preserve_native_count_fault(dev
     assert send(device, timer["query_request"]) == [timer["empty_query_response"]]
 
     assert send(device, {"t": "deleteT", "id": 3}) == [timer["response"]]
-    assert send(device, timer["query_request"]) == [{
-        "t": "listT", "total": 255, "index": 0, "list": []
-    }]
+    assert send(device, timer["query_request"]) == [{"t": "listT", "total": 255, "index": 0, "list": []}]
     assert send(device, timer["set_request"]) == []
 
 
 def test_freq_count_projects_source_mode_and_controls_without_ack(device):
-    assert send(device, {"t": "freqCount", "cols": ["FreqTime"],
-                         "opt": ["SendFreq"], "p": [1]}) == []
+    assert send(device, {"t": "freqCount", "cols": ["FreqTime"], "opt": ["SendFreq"], "p": [1]}) == []
     assert "_wb_send_freq_pending" not in device.state
     assert device.state["_wb_frequency_timer_word"] == 16384
 

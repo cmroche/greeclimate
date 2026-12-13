@@ -12,11 +12,23 @@ class DehumidifierDevice(Device):
     """Humidity controls and the optional dehumidifier wire properties."""
 
     _capability_family = "dehumidifier"
-    _capability_names = frozenset({
-        "power", "target_humidity", "dehumidifier_mode", "current_humidity", "clean_filter",
-        "water_full", "current_temperature", "temperature_units", "fan_speed", "light",
-        "vertical_swing", "anion", "quiet",
-    })
+    _capability_names = frozenset(
+        {
+            "power",
+            "target_humidity",
+            "dehumidifier_mode",
+            "current_humidity",
+            "clean_filter",
+            "water_full",
+            "current_temperature",
+            "temperature_units",
+            "fan_speed",
+            "light",
+            "vertical_swing",
+            "anion",
+            "quiet",
+        }
+    )
 
     def __init__(self, device_info: DeviceInfo, timeout: int = 120, bind_timeout: int = 10, loop: AbstractEventLoop = None):
         super().__init__(device_info, timeout, bind_timeout, loop)
@@ -27,8 +39,20 @@ class DehumidifierDevice(Device):
         if profile.mid is not None:
             return list(profile.status_columns)
         return [
-            "Pow", "Dmod", "Dwet", "DwatSen", "Dfltr", "DwatFul", "TemSen", "TemUn", "TemRec",
-            "WdSpd", "Lig", "SwUpDn", "Health", "Quiet",
+            "Pow",
+            "Dmod",
+            "Dwet",
+            "DwatSen",
+            "Dfltr",
+            "DwatFul",
+            "TemSen",
+            "TemUn",
+            "TemRec",
+            "WdSpd",
+            "Lig",
+            "SwUpDn",
+            "Health",
+            "Quiet",
         ]
 
     def _handle_properties_updated(self, properties: Dict[str, Any]) -> None:

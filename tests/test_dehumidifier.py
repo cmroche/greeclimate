@@ -1,4 +1,5 @@
 """Dehumidifier controls and real encrypted command framing."""
+
 import asyncio
 
 import pytest
@@ -10,8 +11,12 @@ from greeclimate.deviceinfo import DeviceInfo
 from greeclimate.network import Response
 from tests.common import udp_peer
 from tests.test_device import (
-    RECOVERY_MAC, generate_device_mock_async, get_mock_info,
-    recovery_negotiate, recovery_packet, recovery_receive,
+    RECOVERY_MAC,
+    generate_device_mock_async,
+    get_mock_info,
+    recovery_negotiate,
+    recovery_packet,
+    recovery_receive,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -19,12 +24,34 @@ pytestmark = pytest.mark.asyncio
 
 async def test_missing_dehumidifier_properties():
     device = DehumidifierDevice(DeviceInfo(*get_mock_info()))
-    for name in ("power", "target_humidity", "dehumidifier_mode", "current_humidity",
-                 "clean_filter", "water_full", "current_temperature", "temperature_units",
-                 "fan_speed", "light", "vertical_swing", "anion", "quiet"):
+    for name in (
+        "power",
+        "target_humidity",
+        "dehumidifier_mode",
+        "current_humidity",
+        "clean_filter",
+        "water_full",
+        "current_temperature",
+        "temperature_units",
+        "fan_speed",
+        "light",
+        "vertical_swing",
+        "anion",
+        "quiet",
+    ):
         assert getattr(device, name) is None
-    for name in ("mode", "target_temperature", "horizontal_swing", "fresh_air", "xfan",
-                 "sleep", "turbo", "steady_heat", "power_save", "buzzer"):
+    for name in (
+        "mode",
+        "target_temperature",
+        "horizontal_swing",
+        "fresh_air",
+        "xfan",
+        "sleep",
+        "turbo",
+        "steady_heat",
+        "power_save",
+        "buzzer",
+    ):
         assert not hasattr(device, name)
 
 
@@ -73,8 +100,13 @@ async def test_optional_controls_have_only_dehumidifier_wire_fields(cipher, send
     await device.push_state_update()
     pack = send.call_args.args[0]["pack"]
     assert dict(zip(pack["opt"], pack["p"])) == {
-        "Pow": 1, "WdSpd": 5, "Lig": 1, "SwUpDn": 1, "Health": 1,
-        "Quiet": 2, "Dwet": 6,
+        "Pow": 1,
+        "WdSpd": 5,
+        "Lig": 1,
+        "SwUpDn": 1,
+        "Health": 1,
+        "Quiet": 2,
+        "Dwet": 6,
     }
     assert device.quiet == 2
     device.quiet = False
@@ -98,10 +130,17 @@ async def test_encrypted_dehumidifier_dwet_command(cipher_type):
             addr = await recovery_negotiate(device, peer, queue, cipher_type())
             status, _ = await recovery_receive(queue, device.device_cipher)
             assert status["t"] == "status"
-            peer.sendto(recovery_packet({
-                "t": "dat", "cols": ["Dwet", "Dmod", "DwatSen", "Dfltr", "DwatFul"],
-                "dat": [0, 9, 0, 0, 1],
-            }, device.device_cipher), addr)
+            peer.sendto(
+                recovery_packet(
+                    {
+                        "t": "dat",
+                        "cols": ["Dwet", "Dmod", "DwatSen", "Dfltr", "DwatFul"],
+                        "dat": [0, 9, 0, 0, 1],
+                    },
+                    device.device_cipher,
+                ),
+                addr,
+            )
             await asyncio.wait_for(data.get(), 2)
             assert device.target_humidity == 15
             assert device.dehumidifier_mode == 9
@@ -112,9 +151,17 @@ async def test_encrypted_dehumidifier_dwet_command(cipher_type):
             command, _ = await recovery_receive(queue, device.device_cipher)
             assert command["t"] == "cmd"
             assert command["opt"] == ["Dwet"] and command["p"] == [6]
-            peer.sendto(recovery_packet({
-                "t": "res", "opt": ["Dwet"], "p": [6],
-            }, device.device_cipher), addr)
+            peer.sendto(
+                recovery_packet(
+                    {
+                        "t": "res",
+                        "opt": ["Dwet"],
+                        "p": [6],
+                    },
+                    device.device_cipher,
+                ),
+                addr,
+            )
             assert await asyncio.wait_for(results.get(), 2) == {"Dwet": 6}
             assert device.target_humidity == 45
         finally:

@@ -21,39 +21,52 @@ GENERIC_KEY = b"a3K8Bx%2r8Y7#xDh"
 @pytest.fixture
 def device(monkeypatch):
     monkeypatch.setattr(catalog_xr.time, "monotonic", lambda: 1000.0)
-    profile, = catalog_xr.PROFILES
+    (profile,) = catalog_xr.PROFILES
     profile.handler.validate_state(dict(profile.initial_state))
-    return EmulatedDevice("xr", FIXTURE["mac"], "xr-test", "10001",
-                          FIXTURE["key"].encode(), profile, dict(profile.initial_state),
-                          room_c=None, ambient_c=None, last_step=1000)
+    return EmulatedDevice(
+        "xr",
+        FIXTURE["mac"],
+        "xr-test",
+        "10001",
+        FIXTURE["key"].encode(),
+        profile,
+        dict(profile.initial_state),
+        room_c=None,
+        ambient_c=None,
+        last_step=1000,
+    )
 
 
 def unpack(reply, key):
     raw = encode_reply(reply)
     assert raw.endswith(b"\n") and not raw.endswith(b"\n\n")
     outer = json.loads(raw)
-    inner_bytes = unpad(AES.new(key, AES.MODE_ECB).decrypt(
-        base64.b64decode(outer.pop("pack"), validate=True)), 16)
+    inner_bytes = unpad(AES.new(key, AES.MODE_ECB).decrypt(base64.b64decode(outer.pop("pack"), validate=True)), 16)
     assert not inner_bytes.endswith(b"\n")
     return outer, json.loads(inner_bytes)
 
 
 def request(device, inner, *, index=0, uid=-7, key=None, target=None):
     key = key or (GENERIC_KEY if index else device.key)
-    encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(
-        json.dumps(inner, separators=(",", ":")).encode(), 16))
-    return device.profile.handler.handle(device, {
-        "t": "pack", "i": index, "uid": uid, "cid": "peer", "tcid": target or device.mac,
-        "pack": base64.b64encode(encrypted).decode()})
+    encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(json.dumps(inner, separators=(",", ":")).encode(), 16))
+    return device.profile.handler.handle(
+        device,
+        {
+            "t": "pack",
+            "i": index,
+            "uid": uid,
+            "cid": "peer",
+            "tcid": target or device.mac,
+            "pack": base64.b64encode(encrypted).decode(),
+        },
+    )
 
 
 def exchange(device, inner, **kwargs):
-    reply, = request(device, inner, **kwargs)
-    key = GENERIC_KEY if reply.outer["i"] and inner["t"] not in (
-        "setT", "updateT", "deleteT", "queryT") else device.key
+    (reply,) = request(device, inner, **kwargs)
+    key = GENERIC_KEY if reply.outer["i"] and inner["t"] not in ("setT", "updateT", "deleteT", "queryT") else device.key
     outer, response = unpack(reply, key)
-    assert outer == {"t": "pack", "i": reply.outer["i"], "uid": kwargs.get("uid", -7),
-                     "cid": device.mac, "tcid": ""}
+    assert outer == {"t": "pack", "i": reply.outer["i"], "uid": kwargs.get("uid", -7), "cid": device.mac, "tcid": ""}
     return response
 
 
@@ -66,19 +79,34 @@ def test_exact_identity_keys_lifecycle_and_discovery(device):
     assert device.profile.mids == ("10001",)
     assert device.profile.hid == FIXTURE["hid"]
     assert device.profile.source_sha256 == FIXTURE["source_sha256"]
-    reply, = device.profile.handler.advertise(device, {"t": "scan"})
+    (reply,) = device.profile.handler.advertise(device, {"t": "scan"})
     envelope, inner = unpack(reply, GENERIC_KEY)
     assert envelope == {"t": "pack", "i": 1, "uid": 0, "cid": device.mac, "tcid": ""}
-    assert inner == {"t": "dev", "cid": "", "bc": "gree", "catalog": "gree",
-                     "mid": "10001", "lock": 0, "model": "gree", "name": "xr-test",
-                     "series": "gree", "vender": "2", "ver": "V3.0.0", "brand": "gree",
-                     "mac": device.mac}
+    assert inner == {
+        "t": "dev",
+        "cid": "",
+        "bc": "gree",
+        "catalog": "gree",
+        "mid": "10001",
+        "lock": 0,
+        "model": "gree",
+        "name": "xr-test",
+        "series": "gree",
+        "vender": "2",
+        "ver": "V3.0.0",
+        "brand": "gree",
+        "mac": device.mac,
+    }
     for index in (1, 2, -1, 256):
         assert exchange(device, {"t": "bind", "mac": device.mac}, index=index) == {
-            "t": "bindok", "mac": device.mac, "r": 200, "key": FIXTURE["key"]}
+            "t": "bindok",
+            "mac": device.mac,
+            "r": 200,
+            "key": FIXTURE["key"],
+        }
     assert exchange(device, {"t": "cmd", "opt": ["lock"], "p": [9]})["p"] == [9]
     assert exchange(device, {"t": "bind", "mac": device.mac}, index=1)["key"] == FIXTURE["key"]
-    reply, = device.profile.handler.advertise(device, {"t": "scan"})
+    (reply,) = device.profile.handler.advertise(device, {"t": "scan"})
     assert unpack(reply, GENERIC_KEY)[1]["lock"] == 9
     assert device.profile.handler.thermal_target(device) is None
 
@@ -96,8 +124,7 @@ def test_every_original_slot_and_first_match_numeric_semantics(device, row):
     assert initial["cols"] == selected
     assert initial["dat"] == (row["initial_dat"] if selected else [])
     ack = exchange(device, {"t": "cmd", "opt": [name], "p": [-1]})
-    assert ack == {"t": "res", "mac": device.mac, "r": 200,
-                   "opt": [name], "p": row["numeric_minus1_ack_p"]}
+    assert ack == {"t": "res", "mac": device.mac, "r": 200, "opt": [name], "p": row["numeric_minus1_ack_p"]}
     fresh = status(device, [name])
     assert fresh["dat"] == (row["numeric_minus1_fresh_dat"] if selected else [])
     assert device.state["_cache"][row["resolved_index"]] == 65535
@@ -130,21 +157,24 @@ def test_order_duplicates_holes_ragged_metadata_and_progress_side_effect(device)
     assert status(device, ["rssi", "voiceHidPer"])["dat"] == [-50, 0]
 
 
-@pytest.mark.parametrize("inner", [
-    {},
-    {"t": 1},
-    {"t": "cmd", "opt": ["Pow", "unknown"], "p": [1, 2]},
-    {"t": "cmd", "opt": ["Pow", "Mod"], "p": [1]},
-    {"t": "cmd", "opt": ["Pow", "Mod"], "p": [1, True]},
-    {"t": "cmd", "opt": ["Pow"], "p": [None]},
-    {"t": "cmd", "opt": ["Pow"], "p": [1.5]},
-    {"t": "cmd", "opt": ["Pow"], "p": [2147483648]},
-    {"t": "cmd", "opt": ["name"], "p": ["x" * 32]},
-    {"t": "cmd", "opt": ["time"], "p": ["2023-02-29 00:00:00"]},
-    {"t": "status", "cols": ["Pow", "unknown"]},
-    {"t": "status", "cols": ["Pow"] * 31},
-    {"t": "cmd", "mac": "ffffffffffff", "opt": ["Pow"], "p": [1]},
-])
+@pytest.mark.parametrize(
+    "inner",
+    [
+        {},
+        {"t": 1},
+        {"t": "cmd", "opt": ["Pow", "unknown"], "p": [1, 2]},
+        {"t": "cmd", "opt": ["Pow", "Mod"], "p": [1]},
+        {"t": "cmd", "opt": ["Pow", "Mod"], "p": [1, True]},
+        {"t": "cmd", "opt": ["Pow"], "p": [None]},
+        {"t": "cmd", "opt": ["Pow"], "p": [1.5]},
+        {"t": "cmd", "opt": ["Pow"], "p": [2147483648]},
+        {"t": "cmd", "opt": ["name"], "p": ["x" * 32]},
+        {"t": "cmd", "opt": ["time"], "p": ["2023-02-29 00:00:00"]},
+        {"t": "status", "cols": ["Pow", "unknown"]},
+        {"t": "status", "cols": ["Pow"] * 31},
+        {"t": "cmd", "mac": "ffffffffffff", "opt": ["Pow"], "p": [1]},
+    ],
+)
 def test_safe_atomic_fault_rejection_and_recovery(device, inner):
     before = deepcopy(device.state)
     with pytest.raises(InvalidPacket):
@@ -162,8 +192,17 @@ def test_wrong_cipher_target_and_isolated_full_cache(device):
         assert device.state == before
     exchange(device, {"t": "cmd", "opt": ["Pow", "name"], "p": [1, "one"]})
     profile = device.profile
-    other = EmulatedDevice("other", "020000000968", "other", "10001", b"fedcba9876543210",
-                           profile, dict(profile.initial_state), room_c=None, ambient_c=None)
+    other = EmulatedDevice(
+        "other",
+        "020000000968",
+        "other",
+        "10001",
+        b"fedcba9876543210",
+        profile,
+        dict(profile.initial_state),
+        room_c=None,
+        ambient_c=None,
+    )
     assert status(other, ["Pow", "name"])["dat"] == [0, "other"]
     assert device.state["_cache"] is not other.state["_cache"]
     assert all(value == 0 for value in other.state["_cache"])
@@ -185,15 +224,19 @@ def test_reply_size_failure_is_atomic(device):
 
 
 def test_plaintext_provisioning_is_memory_only_and_keeps_device_key(device):
-    packet = {"t": "wlan", "host": "192.0.2.1", "ssid": "synthetic",
-              "psw": "not-a-real-secret", "lat": "-12.5", "lon": "123.4"}
+    packet = {
+        "t": "wlan",
+        "host": "192.0.2.1",
+        "ssid": "synthetic",
+        "psw": "not-a-real-secret",
+        "lat": "-12.5",
+        "lon": "123.4",
+    }
     key = device.key
-    reply, = device.profile.handler.wlan(device, packet)
-    assert encode_reply(reply) == (
-        b'{"t":"ret","r":200,"mac":"020000000967"}\n')
+    (reply,) = device.profile.handler.wlan(device, packet)
+    assert encode_reply(reply) == (b'{"t":"ret","r":200,"mac":"020000000967"}\n')
     assert device.key == key
-    assert status(device, ["host", "lat", "lon", "apssid", "appsw"])["dat"] == [
-        "192.0.2.1", "-12.5", "123.4"]
+    assert status(device, ["host", "lat", "lon", "apssid", "appsw"])["dat"] == ["192.0.2.1", "-12.5", "123.4"]
     before = deepcopy(device.state)
     with pytest.raises(InvalidPacket):
         device.profile.handler.wlan(device, {**packet, "ssid": "x" * 65})
@@ -208,12 +251,12 @@ def test_server_tick_advances_virtual_clock_without_packets(device):
 
 def test_timer_wrapper_keeps_cached_sourceflag_but_always_uses_device_key(device):
     exchange(device, {"t": "bind", "mac": device.mac}, index=1)
-    reply, = request(device, {"t": "queryT", "index": 0, "count": 10}, index=1)
+    (reply,) = request(device, {"t": "queryT", "index": 0, "count": 10}, index=1)
     envelope, inner = unpack(reply, device.key)
     assert envelope["i"] == 1
     assert inner == {"t": "listT", "total": 10, "index": 0}
     status(device, [])
-    reply, = request(device, {"t": "queryT", "index": 255, "count": 255}, index=1)
+    (reply,) = request(device, {"t": "queryT", "index": 255, "count": 255}, index=1)
     envelope, inner = unpack(reply, device.key)
     assert envelope["i"] == 0
     assert inner == {"t": "listT", "total": 255, "index": 255}
@@ -228,6 +271,5 @@ def test_explicit_time_command_refreshes_source_timer_clock(device, monkeypatch)
         return original(state, clock)
 
     monkeypatch.setattr(catalog_xr.catalog_xr_timers, "refresh_clock", refresh)
-    exchange(device, {"t": "cmd", "opt": ["time", "time"],
-                      "p": ["2024-02-29 23:59:59", "1970-01-01 00:00:00"]})
+    exchange(device, {"t": "cmd", "opt": ["time", "time"], "p": ["2024-02-29 23:59:59", "1970-01-01 00:00:00"]})
     assert refreshed == [1709251199, 0]

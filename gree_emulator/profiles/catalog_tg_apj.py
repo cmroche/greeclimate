@@ -28,9 +28,21 @@ MAGIC = b"\xbb\x55\x34\x12"
 MAX_BYTES = 1400
 # Chosen persisted session's second16 ASCII bytes; key is each device's own key.
 INITIAL_IV = b"fedcba9876543210"
-FIELDS = ("Power", "Mode", "Wind", "TemperatureSet", "CurrentTemperature",
-          "HorizontalDivision", "VerticalDivision", "Mute", "PtcHeat", "Powerful",
-          "Sleep", "ScreenDisplay", "Dry")
+FIELDS = (
+    "Power",
+    "Mode",
+    "Wind",
+    "TemperatureSet",
+    "CurrentTemperature",
+    "HorizontalDivision",
+    "VerticalDivision",
+    "Mute",
+    "PtcHeat",
+    "Powerful",
+    "Sleep",
+    "ScreenDisplay",
+    "Dry",
+)
 INITIAL_STATE = dict.fromkeys(FIELDS, 0)
 INITIAL_STATE.update(TemperatureSet=16, CurrentTemperature=-40)
 _INT_PREFIX = re.compile(r"^[\t\n\v\f\r ]*([+-]?[0-9]+)")
@@ -54,27 +66,25 @@ def _number(value):
 
 def _write(frame, name, value):
     if name in ("Power", "Powerful", "ScreenDisplay"):
-        index, mask = {"Power": (8, 0x80), "Powerful": (10, 1),
-                       "ScreenDisplay": (10, 2)}[name]
+        index, mask = {"Power": (8, 0x80), "Powerful": (10, 1), "ScreenDisplay": (10, 2)}[name]
         frame[index] = (frame[index] & ~mask) | (mask if value & 1 else 0)
     elif name == "Mode":
-        frame[8] = (frame[8] & 0x8f) + {0: 0, 1: 0x10, 2: 0x40,
-                                      3: 0x20, 4: 0x30, 5: 0x50}.get(value, 0)
+        frame[8] = (frame[8] & 0x8F) + {0: 0, 1: 0x10, 2: 0x40, 3: 0x20, 4: 0x30, 5: 0x50}.get(value, 0)
     elif name == "Wind":
         speed = _WIND[value - 2] if 2 <= value <= 9 else 0
         advanced = (frame[11] >> 4 & 3) == 1
         mode = frame[8] & 0x70
         # ProductGetMid returns a string pointer, never a numeric product code.
         low = 1 if mode == 0x20 else min(speed, 3) if speed < 2 else 2 if speed < 4 else 3
-        frame[8] = (frame[8] & 0xfc) + low
+        frame[8] = (frame[8] & 0xFC) + low
         if advanced and frame[8] < 128:
-            frame[8] = (frame[8] & 0xfc) + (speed if speed < 2 else 2 if speed < 4 else 3)
+            frame[8] = (frame[8] & 0xFC) + (speed if speed < 2 else 2 if speed < 4 else 3)
         low = 1 if mode == 0x20 else speed
         if advanced and frame[8] < 128:
             low = speed
-        frame[22] = (frame[22] & 0xf8) | low
+        frame[22] = (frame[22] & 0xF8) | low
     elif name == "TemperatureSet":
-        frame[14] &= 0xf7
+        frame[14] &= 0xF7
         if 16 <= value <= 30:
             frame[9] = (frame[9] & 15) + ((value - 16) << 4)
             frame[47] &= 15
@@ -82,27 +92,27 @@ def _write(frame, name, value):
             frame[9] &= 15
             frame[47] = (frame[47] & 15) + ((value - 7) << 4)
         elif value in (31, 32):
-            frame[9] = (frame[9] & 15) + 0xe0
-            frame[47] = (frame[47] & 15) + (0x90 if value == 31 else 0xa0)
+            frame[9] = (frame[9] & 15) + 0xE0
+            frame[47] = (frame[47] & 15) + (0x90 if value == 31 else 0xA0)
     elif name == "HorizontalDivision":
         raw = {0: 0, 2: 3, 3: 4, 4: 5, 5: 6, 6: 1}.get(value, 2)
-        frame[12] = (frame[12] & 0xf0) + raw
+        frame[12] = (frame[12] & 0xF0) + raw
     elif name == "VerticalDivision":
         raw = {0: 0, 1: 0x20, 2: 0x30, 3: 0x40, 4: 0x50, 6: 0x10}.get(value, 0x60)
         frame[12] = (frame[12] & 15) + raw
     elif name == "Mute":
-        frame[20] = (frame[20] & 0xf3) + (8 if value == 1 else 0)
+        frame[20] = (frame[20] & 0xF3) + (8 if value == 1 else 0)
     elif name == "PtcHeat":
         raw = 8 if (frame[8] & 0x70) == 0x40 and not value & 1 else 0
-        frame[10] = (frame[10] & 0xf7) + raw
+        frame[10] = (frame[10] & 0xF7) + raw
     elif name == "Sleep":
         allowed = (frame[8] & 0x70) in (0x10, 0x20, 0x40, 0x50)
-        frame[8] &= 0xf7
-        frame[20] = (frame[20] & 0x6f) | (((value & 1) << 4) if allowed else 0)
+        frame[8] &= 0xF7
+        frame[20] = (frame[20] & 0x6F) | (((value & 1) << 4) if allowed else 0)
     elif name == "Dry":
         mode = frame[8] & 0x70
         if mode != 0x40:
-            frame[10] = (frame[10] & 0xf7) | ((value & 1) << 3 if mode in (0x10, 0x20) else 0)
+            frame[10] = (frame[10] & 0xF7) | ((value & 1) << 3 if mode in (0x10, 0x20) else 0)
 
 
 def _read(frame):
@@ -111,18 +121,31 @@ def _read(frame):
     low = {0: 0, 1: 1, 2: 3, 3: 5}[frame[8] & 3]
     extension = frame[22] & 7
     wind = 0 if extension and not low else {1: 2, 2: 8, 3: 3, 4: 9, 5: 4}.get(extension or low, 0)
-    ext = frame[44] & 0xf0
+    ext = frame[44] & 0xF0
     temperature = (frame[9] >> 4) + 16 if not ext else (ext >> 4) + 7 if ext <= 0x80 else 30
     horizontal = frame[12] & 15
     vertical = frame[12] >> 4
     sleep = mode_raw in (0x10, 0x20, 0x40, 0x50) and bool(frame[20] & 0x90 or frame[8] & 8)
-    return dict(zip(FIELDS, (frame[8] >> 7, mode, wind, temperature, frame[46] - 40,
-                            6 if horizontal == 1 else horizontal - 1 if 2 <= horizontal <= 6 else 0,
-                            {1: 6, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5}.get(vertical, 0),
-                            int(bool(frame[20] & 12)),
-                            int(not frame[10] & 8) if mode_raw == 0x40 else 0,
-                            frame[10] & 1, int(sleep), frame[10] >> 1 & 1,
-                            frame[10] >> 3 & 1 if mode_raw in (0x10, 0x20) else 0)))
+    return dict(
+        zip(
+            FIELDS,
+            (
+                frame[8] >> 7,
+                mode,
+                wind,
+                temperature,
+                frame[46] - 40,
+                6 if horizontal == 1 else horizontal - 1 if 2 <= horizontal <= 6 else 0,
+                {1: 6, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5}.get(vertical, 0),
+                int(bool(frame[20] & 12)),
+                int(not frame[10] & 8) if mode_raw == 0x40 else 0,
+                frame[10] & 1,
+                int(sleep),
+                frame[10] >> 1 & 1,
+                frame[10] >> 3 & 1 if mode_raw in (0x10, 0x20) else 0,
+            ),
+        )
+    )
 
 
 def _state(device):
@@ -145,9 +168,9 @@ def _frame(command, cipher, payload, key=None):
     if cipher == 3:
         payload = AES.new(key, AES.MODE_CBC, INITIAL_IV).encrypt(pad(payload, 16))
     header = bytearray(16)
-    struct.pack_into("<IHH", header, 0, 0x123455bb, 0, len(payload))
+    struct.pack_into("<IHH", header, 0, 0x123455BB, 0, len(payload))
     header[8], header[9], header[12] = 1, command, cipher
-    struct.pack_into("<H", header, 14, binascii.crc_hqx(payload, 0xffff))
+    struct.pack_into("<H", header, 14, binascii.crc_hqx(payload, 0xFFFF))
     result = bytes(header) + payload
     if len(result) > MAX_BYTES:
         raise InvalidPacket("Joylink reply exceeds native UDP capacity")
@@ -159,11 +182,11 @@ def _peer_hash(address):
         host = str(ipaddress.IPv4Address(address[0]))
     except (ValueError, TypeError, IndexError) as exc:
         raise InvalidPacket("Joylink requires an IPv4 peer") from exc
-    result, multiplier = 0, 0xf8c9
+    result, multiplier = 0, 0xF8C9
     for byte in host.encode():
-        result = (multiplier * result + byte) & 0xffffffff
-        multiplier = multiplier * 0x5c6b7 & 0xffffffff
-    return result & 0x7fffffff
+        result = (multiplier * result + byte) & 0xFFFFFFFF
+        multiplier = multiplier * 0x5C6B7 & 0xFFFFFFFF
+    return result & 0x7FFFFFFF
 
 
 def _admit(slots, peer, timestamp, now):
@@ -176,7 +199,7 @@ def _admit(slots, peer, timestamp, now):
     if len(slots) < 4:
         slots.append([peer, timestamp])
         return True
-    cutoff = (now - 3600) & 0xffffffff
+    cutoff = (now - 3600) & 0xFFFFFFFF
     for slot in slots:
         if slot[1] < cutoff:
             slot[:] = [peer, timestamp]
@@ -223,19 +246,26 @@ class Joylink:
         if command == 1 and cipher == 0 and key_length == 0:
             request = _json(raw[16:])
             d_idt = request.get("d_idt")
-            if any(
-                key in request and not isinstance(request[key], (str, int, dict))
-                for key in ("uuid", "status", "d_idt")
-            ):
+            if any(key in request and not isinstance(request[key], (str, int, dict)) for key in ("uuid", "status", "d_idt")):
                 raise InvalidPacket("invalid Joylink scan fields")
             if isinstance(d_idt, dict) and d_idt.get("app_rand"):
                 raise InvalidPacket("Joylink signed scan challenges require cloud activation")
             body = {
-                "code": 0, "msg": "scan ok", "devkey": "", "mac": device.mac.upper(),
-                "productuuid": "", "feedid": "synthetic-feed", "lancon": 1, "trantype": 1,
-                "devtype": 0, "CID": "", "firmwareVersion": "",
-                "modelCode": "CKVQUBBCKF5K8UK5Y9AIMC3QTVZP6KSD", "joySdkVersion": "2.1.23",
-                "noSnapshot": 1, "batchBind": 0,
+                "code": 0,
+                "msg": "scan ok",
+                "devkey": "",
+                "mac": device.mac.upper(),
+                "productuuid": "",
+                "feedid": "synthetic-feed",
+                "lancon": 1,
+                "trantype": 1,
+                "devtype": 0,
+                "CID": "",
+                "firmwareVersion": "",
+                "modelCode": "CKVQUBBCKF5K8UK5Y9AIMC3QTVZP6KSD",
+                "joySdkVersion": "2.1.23",
+                "noSnapshot": 1,
+                "batchBind": 0,
             }
             return [_frame(1, 0, json.dumps(body, separators=(",", ":")).encode())]
         if command not in (3, 4) or cipher != 3 or key_length != 0:
@@ -249,7 +279,7 @@ class Joylink:
         if len(payload) < (4 if command == 3 else 12):
             raise InvalidPacket("truncated Joylink control payload")
         timestamp = struct.unpack_from("<I", payload)[0]
-        peer, now = _peer_hash(address), int(time.time()) & 0xffffffff
+        peer, now = _peer_hash(address), int(time.time()) & 0xFFFFFFFF
         if command == 3:
             request = _json(payload[4:])
             feedid = request.get("feedid", "")
@@ -258,9 +288,9 @@ class Joylink:
             candidate = _state(device)
             if not _admit(candidate["_slots"], peer, timestamp, now):
                 return []
-            body = struct.pack("<I", now) + json.dumps(
-                {"code": 0, "feedid": "synthetic-feed"}, separators=(", ", ":")
-            ).encode()
+            body = (
+                struct.pack("<I", now) + json.dumps({"code": 0, "feedid": "synthetic-feed"}, separators=(", ", ":")).encode()
+            )
             reply = _frame(4, 3, body, device.key)
             device.state = candidate
             return [reply]
@@ -301,8 +331,10 @@ class Joylink:
         send = candidate["_send"]
         for name, value in commands:
             _write(send, name, value)
-        body = struct.pack("<III", now, operation - 900, serial) + json.dumps(
-            {"code": 0, "streams": _streams(values)}, separators=(",", ":")).encode()
+        body = (
+            struct.pack("<III", now, operation - 900, serial)
+            + json.dumps({"code": 0, "streams": _streams(values)}, separators=(",", ":")).encode()
+        )
         reply = _frame(4, 3, body, device.key)
         if commands:
             candidate["_pending"] = bytearray(send)
@@ -311,9 +343,14 @@ class Joylink:
         return [reply]
 
 
-PROFILES = (Profile(
-    id="sim-tg-apj-v1.14-joylink-raw-10001", mids=("10001",),
-    hid="362001071953+U-WB05APJV1.14.bin",
-    source_sha256="4671414a8c9d6fbaa69dd176f838666c32fe8b1412ed467e46735fd4392c5c7b",
-    initial_state=INITIAL_STATE, handler=Joylink(), max_request_bytes=MAX_BYTES,
-),)
+PROFILES = (
+    Profile(
+        id="sim-tg-apj-v1.14-joylink-raw-10001",
+        mids=("10001",),
+        hid="362001071953+U-WB05APJV1.14.bin",
+        source_sha256="4671414a8c9d6fbaa69dd176f838666c32fe8b1412ed467e46735fd4392c5c7b",
+        initial_state=INITIAL_STATE,
+        handler=Joylink(),
+        max_request_bytes=MAX_BYTES,
+    ),
+)

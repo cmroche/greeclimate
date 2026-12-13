@@ -31,10 +31,17 @@ SYNTHETIC_SEED = "wb05crt-cli-synthetic-test"
 
 def native_packet(inner, selector, key, *, uid=42, tcid="unmatched-target"):
     """Encode the source ECB + inner-LF format, keeping outer JSON unterminated."""
-    outer = json.loads(packet({
-        "t": "pack", "i": selector, "uid": uid,
-        "cid": "synthetic-host", "tcid": tcid,
-    }))
+    outer = json.loads(
+        packet(
+            {
+                "t": "pack",
+                "i": selector,
+                "uid": uid,
+                "cid": "synthetic-host",
+                "tcid": tcid,
+            }
+        )
+    )
     if selector == 2:
         outer["pack"] = inner
     else:
@@ -80,17 +87,23 @@ def assert_quiet(sock, timeout=0.15):
 
 def synthetic_record():
     return {
-        "id": "crt", "profile": FIXTURE["profile_id"],
-        "mid": FIXTURE["configured_mid"], "mac": MAC,
+        "id": "crt",
+        "profile": FIXTURE["profile_id"],
+        "mid": FIXTURE["configured_mid"],
+        "mac": MAC,
         "name": "Synthetic WB05C(RT) CLI",
     }
 
 
 def configured_device():
-    _, _, devices = load_config({
-        "listen": "127.0.0.1", "port": 0, "seed": SYNTHETIC_SEED,
-        "devices": [synthetic_record()],
-    })
+    _, _, devices = load_config(
+        {
+            "listen": "127.0.0.1",
+            "port": 0,
+            "seed": SYNTHETIC_SEED,
+            "devices": [synthetic_record()],
+        }
+    )
     return devices[0]
 
 
@@ -136,9 +149,11 @@ def assert_raw_status_report(inner, frame, raw_clock_hex):
     expected_header[3] = len(encoded_payload)
     clock_offset = vector["metadata_clock_offset"]
     clock = bytes.fromhex(raw_clock_hex)
-    expected_header[clock_offset:clock_offset + len(clock)] = clock
+    expected_header[clock_offset : clock_offset + len(clock)] = clock
     assert inner == {
-        "t": "binStatus", "mac": MAC, "binStatus": encoded_payload,
+        "t": "binStatus",
+        "mac": MAC,
+        "binStatus": encoded_payload,
         "header": base64.b64encode(expected_header).decode("ascii"),
     }
 
@@ -183,8 +198,7 @@ def test_actual_cli_native_port_namespace_callbacks_and_fresh_restart():
             assert_quiet(receiver)
             sender.sendto(b"x" * (transport["receive_buffer_bytes"] + 1), address)
             assert_quiet(receiver)
-            send_native(sender, address, {"t": "scan"}, 1, GENERIC_KEY,
-                        tcid="x" * transport["receive_buffer_bytes"])
+            send_native(sender, address, {"t": "scan"}, 1, GENERIC_KEY, tcid="x" * transport["receive_buffer_bytes"])
             assert_quiet(receiver)
 
             # This is a directed request to the CLI socket, not a broadcast scan.
@@ -192,8 +206,12 @@ def test_actual_cli_native_port_namespace_callbacks_and_fresh_restart():
             outer, advertisement = receive_native(receiver, address, GENERIC_KEY)
             device_key = advertisement["devkey"].encode("ascii")
             assert advertisement == {
-                "t": "UBind", "scene": 1, "mid": FIXTURE["configured_mid"],
-                "ver": "V3.5.M", "lock": 0, "devkey": device_key.decode("ascii"),
+                "t": "UBind",
+                "scene": 1,
+                "mid": FIXTURE["configured_mid"],
+                "ver": "V3.5.M",
+                "lock": 0,
+                "devkey": device_key.decode("ascii"),
                 "hid": FIXTURE["hid"],
             }
             assert outer["i"] == 1 and outer["uid"] == 0xFFFFFFFF
@@ -217,9 +235,19 @@ def test_actual_cli_native_port_namespace_callbacks_and_fresh_restart():
                 assert_quiet(receiver)
 
             room_id = FIXTURE["raw_binary"]["room_id"]["synthetic_input"]
-            send_native(sender, address, {
-                "t": "UBindok", "host": HOST_MAC, "hostManaged": 1, "roomId": room_id,
-            }, 0, device_key, uid=19)
+            send_native(
+                sender,
+                address,
+                {
+                    "t": "UBindok",
+                    "host": HOST_MAC,
+                    "hostManaged": 1,
+                    "roomId": room_id,
+                },
+                0,
+                device_key,
+                uid=19,
+            )
             proactive = [receive_native(receiver, address, device_key) for _ in range(2)]
             assert [inner for _, inner in proactive] == [
                 {"t": "Utm"},
@@ -227,17 +255,23 @@ def test_actual_cli_native_port_namespace_callbacks_and_fresh_restart():
             ]
             assert [outer["msgId"] for outer, _ in proactive] == [1, 2]
             assert all("uid" not in outer and outer["i"] == 0 for outer, _ in proactive)
-            assert all(outer["cid"] == MAC and outer["tcid"] == HOST_MAC
-                       for outer, _ in proactive)
+            assert all(outer["cid"] == MAC and outer["tcid"] == HOST_MAC for outer, _ in proactive)
 
             # All remaining registered UDP callbacks are exercised using their source key slot.
             send_native(sender, address, {"t": "ret", "r": 200}, 0, device_key)
             send_native(sender, address, {"t": "hbok"}, 1, GENERIC_KEY)
-            send_native(sender, address, {"t": "Utm", "time": "2026-01-02 03:04:05"},
-                        0, device_key)
-            send_native(sender, address, {
-                "t": "loginInfoRes", "r": 200, "result": {"platform": 3},
-            }, 0, device_key)
+            send_native(sender, address, {"t": "Utm", "time": "2026-01-02 03:04:05"}, 0, device_key)
+            send_native(
+                sender,
+                address,
+                {
+                    "t": "loginInfoRes",
+                    "r": 200,
+                    "result": {"platform": 3},
+                },
+                0,
+                device_key,
+            )
             send_native(sender, address, {"t": "statusCheck"}, 0, device_key)
             assert_quiet(receiver)
 
@@ -250,8 +284,7 @@ def test_actual_cli_native_port_namespace_callbacks_and_fresh_restart():
             assert command_reply == {"t": "res", "r": 200, "mac": MAC}
             assert outer["uid"] == 71 and outer["msgId"] == 4
 
-            send_native(sender, address, {"t": "reset", "mac": "0200000000ff"},
-                        0, device_key)
+            send_native(sender, address, {"t": "reset", "mac": "0200000000ff"}, 0, device_key)
             assert_quiet(receiver)
             send_native(sender, address, {"t": "reset", "mac": MAC}, 0, device_key, uid=73)
             outer, reset_reply = receive_native(receiver, address, device_key)
@@ -291,9 +324,17 @@ def test_actual_cli_managed_login_info_waits_for_source_1500ms_countdown():
             device_key = advertisement["devkey"].encode("ascii")
 
             started = time.monotonic()
-            send_native(sender, address, {
-                "t": "UBindok", "host": HOST_MAC, "hostManaged": 1,
-            }, 0, device_key)
+            send_native(
+                sender,
+                address,
+                {
+                    "t": "UBindok",
+                    "host": HOST_MAC,
+                    "hostManaged": 1,
+                },
+                0,
+                device_key,
+            )
             first = receive_native(receiver, address, device_key)
             second = receive_native(receiver, address, device_key)
             assert [first[1]["t"], second[1]["t"]] == ["Utm", "getLoginInfo"]
@@ -367,9 +408,15 @@ def test_live_timer_capture_covers_type6_retry_type7_and_heartbeat_ack():
         address, server, capture = await open_capture_server(device)
         try:
             async with udp_peer(PEER_IP, 5001) as (peer, _):
-                request = native_packet({
-                    "t": "UBindok", "host": HOST_MAC, "hostManaged": 1,
-                }, 0, device.key)
+                request = native_packet(
+                    {
+                        "t": "UBindok",
+                        "host": HOST_MAC,
+                        "hostManaged": 1,
+                    },
+                    0,
+                    device.key,
+                )
                 peer.sendto(request, address)
                 await wait_for_sends(capture, 2, 1.0)
                 proactive = [native_response(data, device.key) for _, data, _ in capture.sent[:2]]
@@ -402,7 +449,8 @@ def test_live_timer_capture_covers_type6_retry_type7_and_heartbeat_ack():
                 # statusCheck has no direct ACK; its queued type-7 report is the observable result.
                 before = len(capture.sent)
                 peer.sendto(
-                    native_packet({"t": "statusCheck"}, 0, device.key), address,
+                    native_packet({"t": "statusCheck"}, 0, device.key),
+                    address,
                 )
                 await wait_for_sends(capture, before + 1, 1.0)
                 outer, status_report = native_response(capture.sent[before][1], device.key)
@@ -420,13 +468,15 @@ def test_live_timer_capture_covers_type6_retry_type7_and_heartbeat_ack():
                 # the server still emits through its live 100-ms ticker and captured send boundary.
                 runtime = device.state["_runtime"]
                 heartbeat = FIXTURE["lifecycle"]["heartbeat"]
-                runtime.update({
-                    "rssi": heartbeat["synthetic_test_rssi_u32"],
-                    "heartbeat_timer_active": True,
-                    "heartbeat_period_due": time.monotonic() + 0.25,
-                    "heartbeat_period_ms": 60000,
-                    "heartbeat_watchdog_due": time.monotonic() + 61,
-                })
+                runtime.update(
+                    {
+                        "rssi": heartbeat["synthetic_test_rssi_u32"],
+                        "heartbeat_timer_active": True,
+                        "heartbeat_period_due": time.monotonic() + 0.25,
+                        "heartbeat_period_ms": 60000,
+                        "heartbeat_watchdog_due": time.monotonic() + 61,
+                    }
+                )
                 heartbeat_index = len(capture.sent)
                 await wait_for_sends(capture, heartbeat_index + 1, 0.8)
                 outer, heartbeat_packet = native_response(capture.sent[heartbeat_index][1], GENERIC_KEY)
@@ -434,13 +484,15 @@ def test_live_timer_capture_covers_type6_retry_type7_and_heartbeat_ack():
                 assert outer["i"] == 1 and outer["uid"] == 0 and outer["msgId"] == 2
                 assert outer["cid"] == MAC and outer["tcid"] == HOST_MAC
                 assert heartbeat_packet == {
-                    "t": "hb", "cid": MAC,
+                    "t": "hb",
+                    "cid": MAC,
                     "RSSI": heartbeat["synthetic_test_rssi_u32"],
                 }
 
                 before_ack = len(capture.sent)
                 peer.sendto(
-                    native_packet({"t": "hbok"}, 1, GENERIC_KEY), address,
+                    native_packet({"t": "hbok"}, 1, GENERIC_KEY),
+                    address,
                 )
                 await asyncio.sleep(0.05)
                 assert len(capture.sent) == before_ack
@@ -453,12 +505,14 @@ def test_live_timer_capture_covers_type6_retry_type7_and_heartbeat_ack():
                 # the real server ticker still supplies each elapsed callback and send.
                 watchdog_due = time.monotonic() + 0.2
                 runtime = device.state["_runtime"]
-                runtime.update({
-                    "heartbeat_watchdog_due": watchdog_due,
-                    "heartbeat_period_due": None,
-                    "heartbeat_period_ms": 61000,
-                    "heartbeat_miss_count": 0,
-                })
+                runtime.update(
+                    {
+                        "heartbeat_watchdog_due": watchdog_due,
+                        "heartbeat_period_due": None,
+                        "heartbeat_period_ms": 61000,
+                        "heartbeat_miss_count": 0,
+                    }
+                )
                 watchdog_packet_index = len(capture.sent)
                 await wait_for_sends(capture, watchdog_packet_index + 1, 4.2)
                 sent_at, data, target = capture.sent[watchdog_packet_index]
@@ -468,7 +522,8 @@ def test_live_timer_capture_covers_type6_retry_type7_and_heartbeat_ack():
                 assert outer["i"] == 1 and outer["uid"] == 0 and outer["msgId"] == 3
                 assert outer["cid"] == MAC and outer["tcid"] == HOST_MAC
                 assert watchdog_packet == {
-                    "t": "hb", "cid": MAC,
+                    "t": "hb",
+                    "cid": MAC,
                     "RSSI": heartbeat["synthetic_test_rssi_u32"],
                 }
                 assert device.state["_runtime"]["heartbeat_miss_count"] == 1

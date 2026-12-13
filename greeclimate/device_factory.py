@@ -19,9 +19,7 @@ _DEVICE_FAMILIES = {
     "gateway": GatewayDevice,
 }
 DEVICE_TYPES: Dict[str, Type[Device]] = {
-    profile.mid: _DEVICE_FAMILIES[profile.family]
-    for profile in KNOWN_MID_PROFILES
-    if profile.family in _DEVICE_FAMILIES
+    profile.mid: _DEVICE_FAMILIES[profile.family] for profile in KNOWN_MID_PROFILES if profile.family in _DEVICE_FAMILIES
 }
 
 

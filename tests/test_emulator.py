@@ -26,20 +26,23 @@ from gree_emulator.server import start_server
 from gree_emulator.wire import InvalidPacket, Reply, decode_outer, decode_pack, encode_reply
 
 
-@pytest.mark.parametrize("room,target,ambient,action,elapsed,expected", [
-    (26, 22, 28, "cool", 120, 24),
-    (22.5, 22, 28, "cool", 120, 22),
-    (20, 24, 28, "heat", 120, 22),
-    (23.5, 24, 28, "heat", 120, 24),
-    (20, 24, 28, "idle", 120, 20.2),
-    (28, 24, 20, "idle", 120, 27.8),
-    (20, 24, 20.1, "idle", 120, 20.1),
-    (20, 22, 28, "cool", 120, 20),
-    (26, 24, 28, "heat", 120, 26),
-    (20, 24, 28, "auto", 120, 22),
-    (26, 24, 28, "auto", 120, 24),
-    (26, 24, 28, "cool", 0, 26),
-])
+@pytest.mark.parametrize(
+    "room,target,ambient,action,elapsed,expected",
+    [
+        (26, 22, 28, "cool", 120, 24),
+        (22.5, 22, 28, "cool", 120, 22),
+        (20, 24, 28, "heat", 120, 22),
+        (23.5, 24, 28, "heat", 120, 24),
+        (20, 24, 28, "idle", 120, 20.2),
+        (28, 24, 20, "idle", 120, 27.8),
+        (20, 24, 20.1, "idle", 120, 20.1),
+        (20, 22, 28, "cool", 120, 20),
+        (26, 24, 28, "heat", 120, 26),
+        (20, 24, 28, "auto", 120, 22),
+        (26, 24, 28, "auto", 120, 24),
+        (26, 24, 28, "cool", 0, 26),
+    ],
+)
 def test_thermal_direction_rate_and_clamp(room, target, ambient, action, elapsed, expected):
     assert step_temperature(room, target, ambient, action, elapsed) == pytest.approx(expected)
 
@@ -57,15 +60,23 @@ def test_invalid_thermal_interval(elapsed):
         step_temperature(26, 22, 28, "cool", elapsed)
 
 
-@pytest.mark.parametrize("data", [
-    b"\xff", b"[]", b"null", b'{"t":"scan"}{}',
-    b'{"t":"scan","t":"pack"}', b'{"t":"pack","pack":{}}',
-    b'{"t":"pack","pack":"AA==","i":true}',
-    b'{"t":"scan","uid":NaN}', b'{"t":"scan","uid":1e999}',
-    b'{"t":"scan","tcid":[]}',
-    b'{"t":"scan","cid":"\\ud800"}',
-    b'{"t":"scan","extra":["\\udfff"]}',
-])
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"\xff",
+        b"[]",
+        b"null",
+        b'{"t":"scan"}{}',
+        b'{"t":"scan","t":"pack"}',
+        b'{"t":"pack","pack":{}}',
+        b'{"t":"pack","pack":"AA==","i":true}',
+        b'{"t":"scan","uid":NaN}',
+        b'{"t":"scan","uid":1e999}',
+        b'{"t":"scan","tcid":[]}',
+        b'{"t":"scan","cid":"\\ud800"}',
+        b'{"t":"scan","extra":["\\udfff"]}',
+    ],
+)
 def test_reject_ambiguous_or_malformed_envelope(data):
     with pytest.raises(InvalidPacket):
         decode_outer(data)
@@ -107,30 +118,32 @@ def test_encrypted_utf8_and_embedded_braces():
     payload = base64.b64encode(AES.new(key, AES.MODE_ECB).encrypt(pad(plain, 16))).decode()
     assert decode_pack({"pack": payload}, key, "aes-ecb-pkcs7") == inner
 
+
 def test_source_scoped_ascii_space_lexer_keeps_json_validation():
     key = b"0123456789abcdef"
     plain = b'{"t": "status", "name": "A B", "escaped":"C\\u0020D", "tab":"\\t"}'
-    packed = {"pack": base64.b64encode(
-        AES.new(key, AES.MODE_ECB).encrypt(pad(plain, 16))).decode()}
+    packed = {"pack": base64.b64encode(AES.new(key, AES.MODE_ECB).encrypt(pad(plain, 16))).decode()}
     assert decode_pack(packed, key, "aes-ecb-pkcs7") == {
-        "t": "status", "name": "A B", "escaped": "C D", "tab": "\t",
+        "t": "status",
+        "name": "A B",
+        "escaped": "C D",
+        "tab": "\t",
     }
     assert decode_pack(packed, key, "aes-ecb-pkcs7", strip_ascii_spaces=True) == {
-        "t": "status", "name": "AB", "escaped": "C D", "tab": "\t",
+        "t": "status",
+        "name": "AB",
+        "escaped": "C D",
+        "tab": "\t",
     }
     duplicate = b'{"t":"status","t":"cmd"}'
-    packed = {"pack": base64.b64encode(
-        AES.new(key, AES.MODE_ECB).encrypt(pad(duplicate, 16))).decode()}
+    packed = {"pack": base64.b64encode(AES.new(key, AES.MODE_ECB).encrypt(pad(duplicate, 16))).decode()}
     with pytest.raises(InvalidPacket):
         decode_pack(packed, key, "aes-ecb-pkcs7", strip_ascii_spaces=True)
 
 
 def test_independent_ciphertext_vector():
     # Native W06 framing and ROM AES ABI: private gree-research/tests/fixtures/emulator/gateway_research.json.
-    cipher = bytes.fromhex(
-        "2dbc97948aff4f4fea5a18123522b31271f54078b577168058719ea1ae7834eea3f"
-        "66aecff4a7b1944dd5b198d68152d"
-    )
+    cipher = bytes.fromhex("2dbc97948aff4f4fea5a18123522b31271f54078b577168058719ea1ae7834eea3f66aecff4a7b1944dd5b198d68152d")
     packed = base64.b64encode(cipher).decode()
     inner = {"t": "bind", "mac": "020000000001", "uid": 0}
     assert decode_pack({"pack": packed}, GENERIC_KEY, "aes-ecb-pkcs7") == inner
@@ -164,9 +177,9 @@ def peer_reply(data, key):
 
 def peer_request(mac, command, fields=None, key=GENERIC_KEY):
     return peer_packet(
-        {"cid": "app", "i": 1 if command == "bind" else 0,
-         "t": "pack", "uid": 0, "tcid": mac},
-        {"t": command, "mac": mac, **(fields or {})}, key,
+        {"cid": "app", "i": 1 if command == "bind" else 0, "t": "pack", "uid": 0, "tcid": mac},
+        {"t": command, "mac": mac, **(fields or {})},
+        key,
     )
 
 
@@ -195,11 +208,15 @@ def vector_device(vector, parent_key=None):
     profile = PROFILES[vector["profile"]]
     identity = vector.get("device", {})
     device = EmulatedDevice(
-        id=identity.get("id", "office"), mac=identity.get("mac", "020000000001"),
-        name=identity.get("name", "Emulator Office"), mid=vector["mid"],
+        id=identity.get("id", "office"),
+        mac=identity.get("mac", "020000000001"),
+        name=identity.get("name", "Emulator Office"),
+        mid=vector["mid"],
         key=parent_key or identity.get("key", "0123456789abcdef").encode(),
-        profile=profile, state={**profile.initial_state, **vector["initial_state"]},
-        room_c=identity.get("room_c", 26), ambient_c=identity.get("ambient_c", 26),
+        profile=profile,
+        state={**profile.initial_state, **vector["initial_state"]},
+        room_c=identity.get("room_c", 26),
+        ambient_c=identity.get("ambient_c", 26),
     )
     if profile.handler.thermal_target(device) is None:
         device.room_c = device.ambient_c = None
@@ -224,8 +241,9 @@ async def test_protocol_and_model_vectors_over_udp(filename, vector):
                     packet = bytes.fromhex(request["raw_hex"])
                 else:
                     key = request.get("key", "a3K8Bx%2r8Y7#xDh").encode()
-                    packet = peer_packet(request["outer"], request.get("inner"), key,
-                                         nul_terminated=request.get("nul_terminated", False))
+                    packet = peer_packet(
+                        request["outer"], request.get("inner"), key, nul_terminated=request.get("nul_terminated", False)
+                    )
                 peer.sendto(packet, address)
                 for reply in expected:
                     data = await asyncio.to_thread(receive, peer)
@@ -256,30 +274,41 @@ async def test_protocol_and_model_vectors_over_udp(filename, vector):
         await server.wait_closed()
 
 
-@pytest.mark.parametrize("config,field", [
-    ({}, "devices"),
-    ({"devices": []}, "devices"),
-    ({"devices": [], "unexpected": 1}, "unexpected"),
-    ({"devices": [], "listen": "::1"}, "listen"),
-    ({"devices": [], "port": True}, "port"),
-    ({"devices": [], "port": -1}, "port"),
-    ({"devices": [], "port": 65536}, "port"),
-    ({"devices": [], "seed": 42}, "seed"),
-    ({"devices": [{"id": "office", "profile": "unverified", "mid": "3062"}]}, "profile"),
-])
+@pytest.mark.parametrize(
+    "config,field",
+    [
+        ({}, "devices"),
+        ({"devices": []}, "devices"),
+        ({"devices": [], "unexpected": 1}, "unexpected"),
+        ({"devices": [], "listen": "::1"}, "listen"),
+        ({"devices": [], "port": True}, "port"),
+        ({"devices": [], "port": -1}, "port"),
+        ({"devices": [], "port": 65536}, "port"),
+        ({"devices": [], "seed": 42}, "seed"),
+        ({"devices": [{"id": "office", "profile": "unverified", "mid": "3062"}]}, "profile"),
+    ],
+)
 def test_invalid_config_is_rejected_before_startup(config, field):
     with pytest.raises(ValueError, match=field):
         load_config(config)
 
 
-@pytest.mark.parametrize("args", [
-    [], ["--profile", "missing"], ["--mid", "10001"], ["--count", "0"],
-    ["--config", "missing.json", "--profile", "missing", "--mid", "10001"],
-    ["--list-profiles", "--port", "0"],
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        [],
+        ["--profile", "missing"],
+        ["--mid", "10001"],
+        ["--count", "0"],
+        ["--config", "missing.json", "--profile", "missing", "--mid", "10001"],
+        ["--list-profiles", "--port", "0"],
+    ],
+)
 def test_cli_rejects_invalid_selection(args):
     result = subprocess.run(
-        [sys.executable, "-m", "gree_emulator", *args], capture_output=True, text=True,
+        [sys.executable, "-m", "gree_emulator", *args],
+        capture_output=True,
+        text=True,
         timeout=10,
     )
     assert result.returncode == 2
@@ -287,16 +316,23 @@ def test_cli_rejects_invalid_selection(args):
     assert "error:" in result.stderr
 
 
-@pytest.mark.parametrize("text", [
-    '{"devices":[],"devices":[]}', '{"devices":[],"port":NaN}',
-    '{"devices":[],"port":1e999}', "[" * 2000,
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"devices":[],"devices":[]}',
+        '{"devices":[],"port":NaN}',
+        '{"devices":[],"port":1e999}',
+        "[" * 2000,
+    ],
+)
 def test_cli_rejects_malformed_json(tmp_path, text):
     path = tmp_path / "devices.json"
     path.write_text(text)
     result = subprocess.run(
         [sys.executable, "-m", "gree_emulator", "--config", str(path)],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True,
+        text=True,
+        timeout=10,
     )
     assert result.returncode == 2
     assert "Listening" not in result.stdout
@@ -308,13 +344,27 @@ def standard_record(logical_id="office", **overrides):
 
 
 def test_stable_identity_survives_reorder_and_other_devices():
-    first = load_config({"seed": "ha-lab", "devices": [
-        standard_record(), standard_record("bedroom"), standard_record("Büro"),
-    ]})[2]
-    restarted = load_config({"seed": "ha-lab", "devices": [
-        standard_record("new"), standard_record("Büro", name="Renamed"),
-        standard_record("bedroom"), standard_record(),
-    ]})[2]
+    first = load_config(
+        {
+            "seed": "ha-lab",
+            "devices": [
+                standard_record(),
+                standard_record("bedroom"),
+                standard_record("Büro"),
+            ],
+        }
+    )[2]
+    restarted = load_config(
+        {
+            "seed": "ha-lab",
+            "devices": [
+                standard_record("new"),
+                standard_record("Büro", name="Renamed"),
+                standard_record("bedroom"),
+                standard_record(),
+            ],
+        }
+    )[2]
     expected = {
         "office": ("7acd2a730999", b"3e9792608c46a9b4"),
         "bedroom": ("dacfe6418480", b"326e93472ad63f95"),
@@ -336,37 +386,43 @@ def test_ephemeral_seed_and_explicit_identity():
     assert first[1].mac != second[1].mac
 
 
-@pytest.mark.parametrize("record,field", [
-    ({"mid": "3062"}, "mid"),
-    ({"unknown": True}, "unknown"),
-    ({"state": {"hid": "forged"}}, "hid"),
-    ({"state": {"name": "forged"}}, "name"),
-    ({"state": {"_frame": "forged"}}, "private"),
-    ({"state": {"not-a-property": 1}}, "state"),
-    ({"state": {"Pow": "on"}}, "state"),
-    ({"state": {"TemSen": 65536}}, "state"),
-    ({"state": {"SetTem": -1}}, "state"),
-    ({"state": {"Pow": True}}, "state"),
-    ({"state": []}, "state"),
-    ({"room_c": math.nan}, "room_c"),
-    ({"ambient_c": math.inf}, "ambient_c"),
-    ({"room_c": True}, "room_c"),
-    ({"mac": "02:00:00:00:00:01"}, "mac"),
-    ({"name": "\ud800"}, "name"),
-    ({"parent": "missing"}, "parent"),
-    ({"parent": "office"}, "cycle"),
-])
+@pytest.mark.parametrize(
+    "record,field",
+    [
+        ({"mid": "3062"}, "mid"),
+        ({"unknown": True}, "unknown"),
+        ({"state": {"hid": "forged"}}, "hid"),
+        ({"state": {"name": "forged"}}, "name"),
+        ({"state": {"_frame": "forged"}}, "private"),
+        ({"state": {"not-a-property": 1}}, "state"),
+        ({"state": {"Pow": "on"}}, "state"),
+        ({"state": {"TemSen": 65536}}, "state"),
+        ({"state": {"SetTem": -1}}, "state"),
+        ({"state": {"Pow": True}}, "state"),
+        ({"state": []}, "state"),
+        ({"room_c": math.nan}, "room_c"),
+        ({"ambient_c": math.inf}, "ambient_c"),
+        ({"room_c": True}, "room_c"),
+        ({"mac": "02:00:00:00:00:01"}, "mac"),
+        ({"name": "\ud800"}, "name"),
+        ({"parent": "missing"}, "parent"),
+        ({"parent": "office"}, "cycle"),
+    ],
+)
 def test_device_config_boundaries(record, field):
     with pytest.raises(ValueError, match=field):
         load_config({"devices": [standard_record(**record)]})
 
 
-@pytest.mark.parametrize("records,field", [
-    ([standard_record(), standard_record()], "duplicate id"),
-    ([standard_record(mac="02ABCDEF1234"), standard_record("other", mac="02abcdef1234")], "duplicate"),
-    ([standard_record(parent="other"), standard_record("other")], "unsupported parent"),
-    ([standard_record(parent="other"), standard_record("other", parent="office")], "cycle"),
-])
+@pytest.mark.parametrize(
+    "records,field",
+    [
+        ([standard_record(), standard_record()], "duplicate id"),
+        ([standard_record(mac="02ABCDEF1234"), standard_record("other", mac="02abcdef1234")], "duplicate"),
+        ([standard_record(parent="other"), standard_record("other")], "unsupported parent"),
+        ([standard_record(parent="other"), standard_record("other", parent="office")], "cycle"),
+    ],
+)
 def test_topology_and_identity_collisions(records, field):
     with pytest.raises(ValueError, match=field):
         load_config({"devices": records})
@@ -376,9 +432,22 @@ def test_cli_occupied_port():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as occupied:
         occupied.bind(("127.0.0.1", 0))
         result = subprocess.run(
-            [sys.executable, "-m", "gree_emulator", "--profile", "sim-w04h-v3.55",
-             "--mid", "10001", "--listen", "127.0.0.1", "--port", str(occupied.getsockname()[1])],
-            capture_output=True, text=True, timeout=10,
+            [
+                sys.executable,
+                "-m",
+                "gree_emulator",
+                "--profile",
+                "sim-w04h-v3.55",
+                "--mid",
+                "10001",
+                "--listen",
+                "127.0.0.1",
+                "--port",
+                str(occupied.getsockname()[1]),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
     assert result.returncode == 1
     assert "socket startup failed" in result.stderr
@@ -406,10 +475,7 @@ async def test_scan_rejection_is_isolated_per_device(atw_first):
             with pytest.raises(socket.timeout):
                 await asyncio.to_thread(receive, peer)
             peer.sendto(b'{"t":"scan"}', address)
-            advertisements = [
-                peer_reply(await asyncio.to_thread(receive, peer), GENERIC_KEY)["inner"]
-                for _ in devices
-            ]
+            advertisements = [peer_reply(await asyncio.to_thread(receive, peer), GENERIC_KEY)["inner"] for _ in devices]
             assert {reply["mac"] for reply in advertisements} == {device.mac for device in devices}
         finally:
             server.close()
@@ -417,10 +483,15 @@ async def test_scan_rejection_is_isolated_per_device(atw_first):
 
 
 async def test_interleaved_clients_are_isolated_and_recover_after_bad_packets():
-    devices = load_config({"seed": "ha-lab", "devices": [
-        standard_record(room_c=22, ambient_c=22),
-        standard_record("bedroom", room_c=28, ambient_c=28),
-    ]})[2]
+    devices = load_config(
+        {
+            "seed": "ha-lab",
+            "devices": [
+                standard_record(room_c=22, ambient_c=22),
+                standard_record("bedroom", room_c=28, ambient_c=28),
+            ],
+        }
+    )[2]
     transport, server = await start_server(devices, "127.0.0.1", 0)
     address = transport.get_extra_info("sockname")
     sockets = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in devices]
@@ -432,19 +503,32 @@ async def test_interleaved_clients_are_isolated_and_recover_after_bad_packets():
             reply = peer_reply(await asyncio.to_thread(receive, peer), GENERIC_KEY)["inner"]
             assert reply["key"].encode() == device.key
         for peer, device, target, mode in zip(sockets, devices, [22, 28], [1, 4]):
-            peer.sendto(peer_request(device.mac, "cmd", {
-                "opt": ["Pow", "Mod", "SetTem"], "p": [1, mode, target],
-            }, device.key), address)
+            peer.sendto(
+                peer_request(
+                    device.mac,
+                    "cmd",
+                    {
+                        "opt": ["Pow", "Mod", "SetTem"],
+                        "p": [1, mode, target],
+                    },
+                    device.key,
+                ),
+                address,
+            )
             assert peer_reply(await asyncio.to_thread(receive, peer), device.key)["inner"]["t"] == "res"
         first = devices[0]
         before = dict(first.state)
         malformed = [
-            b"\xff", b'{"t":"scan","t":"pack"}',
+            b"\xff",
+            b'{"t":"scan","t":"pack"}',
             peer_request(first.mac, "cmd", {"opt": ["Pow"], "p": []}, first.key),
             peer_request(first.mac, "cmd", {"opt": ["Pow"], "p": [0]}, devices[1].key),
             peer_request(devices[1].mac, "cmd", {"opt": ["Pow"], "p": [0]}, first.key),
-            peer_packet({"t": "pack", "i": 0, "uid": 0, "cid": "app", "tcid": first.mac},
-                        {"t": "cmd", "mac": devices[1].mac, "opt": ["Pow"], "p": [0]}, first.key),
+            peer_packet(
+                {"t": "pack", "i": 0, "uid": 0, "cid": "app", "tcid": first.mac},
+                {"t": "cmd", "mac": devices[1].mac, "opt": ["Pow"], "p": [0]},
+                first.key,
+            ),
         ]
         for packet in malformed:
             sockets[0].sendto(packet, address)
@@ -469,14 +553,17 @@ async def test_interleaved_clients_are_isolated_and_recover_after_bad_packets():
 
 @pytest.mark.parametrize(
     "profile",
-    [profile for profile in PROFILES.values()
-     if isinstance(profile.handler, (WB04A, MiddleWBController, WBRemainingFamily))],
+    [profile for profile in PROFILES.values() if isinstance(profile.handler, (WB04A, MiddleWBController, WBRemainingFamily))],
     ids=lambda profile: profile.id,
 )
 async def test_wb_non_string_operations_reject_atomically_and_recover(profile):
-    device = load_config({"devices": [
-        {"id": "office", "profile": profile.id, "mid": profile.mids[0]},
-    ]})[2][0]
+    device = load_config(
+        {
+            "devices": [
+                {"id": "office", "profile": profile.id, "mid": profile.mids[0]},
+            ]
+        }
+    )[2][0]
     transport, server = await start_server([device], "127.0.0.1", 0)
     address = transport.get_extra_info("sockname")
     peer = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -488,10 +575,14 @@ async def test_wb_non_string_operations_reject_atomically_and_recover(profile):
     loop.set_exception_handler(lambda _loop, context: unhandled.append(context))
 
     def packet(inner):
-        return encode_reply(Reply(
-            {"t": "pack", "i": 0, "uid": 42, "cid": "peer", "tcid": device.mac},
-            inner, device.key, codec,
-        ))
+        return encode_reply(
+            Reply(
+                {"t": "pack", "i": 0, "uid": 42, "cid": "peer", "tcid": device.mac},
+                inner,
+                device.key,
+                codec,
+            )
+        )
 
     try:
         before = deepcopy(device.state)
@@ -518,14 +609,32 @@ async def test_wb_non_string_operations_reject_atomically_and_recover(profile):
 
 @pytest.mark.parametrize("profile_id", ["sim-w04h-v3.55", "sim-w04n-v17"])
 def test_command_between_ticks_uses_old_controls_then_new_controls(profile_id):
-    device = load_config({"seed": "clock", "devices": [
-        {"id": "office", "profile": profile_id, "mid": "10001", "room_c": 26,
-         "state": {"Pow": 1, "Mod": 1, "SetTem": 22}},
-    ]})[2][0]
+    device = load_config(
+        {
+            "seed": "clock",
+            "devices": [
+                {
+                    "id": "office",
+                    "profile": profile_id,
+                    "mid": "10001",
+                    "room_c": 26,
+                    "state": {"Pow": 1, "Mod": 1, "SetTem": 22},
+                },
+            ],
+        }
+    )[2][0]
     device.last_step = monotonic() - 30
-    request = json.loads(peer_request(device.mac, "cmd", {
-        "opt": ["Mod", "SetTem"], "p": [4, 28],
-    }, device.key))
+    request = json.loads(
+        peer_request(
+            device.mac,
+            "cmd",
+            {
+                "opt": ["Mod", "SetTem"],
+                "p": [4, 28],
+            },
+            device.key,
+        )
+    )
     device.profile.handler.handle(device, request)
     assert device.room_c == pytest.approx(25.5, abs=0.01)
     device.advance(device.last_step + 60)
@@ -535,35 +644,62 @@ def test_command_between_ticks_uses_old_controls_then_new_controls(profile_id):
     assert device.room_c == room
 
 
-@pytest.mark.parametrize("profile_id,encoded", [
-    ("sim-w04h-v3.55", 65), ("sim-w04n-v17", 25),
-])
+@pytest.mark.parametrize(
+    "profile_id,encoded",
+    [
+        ("sim-w04h-v3.55", 65),
+        ("sim-w04n-v17", 25),
+    ],
+)
 def test_display_units_do_not_change_room_sensor_bias(profile_id, encoded):
-    device = load_config({"seed": "units", "devices": [
-        {"id": "office", "profile": profile_id, "mid": "10001",
-         "room_c": 25, "ambient_c": 25},
-    ]})[2][0]
+    device = load_config(
+        {
+            "seed": "units",
+            "devices": [
+                {"id": "office", "profile": profile_id, "mid": "10001", "room_c": 25, "ambient_c": 25},
+            ],
+        }
+    )[2][0]
     for units, fraction in ((1, 1), (0, 0)):
-        device.profile.handler.handle(device, json.loads(peer_request(device.mac, "cmd", {
-            "opt": ["TemUn", "TemRec"], "p": [units, fraction],
-        }, device.key)))
-        replies = device.profile.handler.handle(device, json.loads(peer_request(
-            device.mac, "status", {"cols": ["TemSen"]}, device.key)))
+        device.profile.handler.handle(
+            device,
+            json.loads(
+                peer_request(
+                    device.mac,
+                    "cmd",
+                    {
+                        "opt": ["TemUn", "TemRec"],
+                        "p": [units, fraction],
+                    },
+                    device.key,
+                )
+            ),
+        )
+        replies = device.profile.handler.handle(
+            device, json.loads(peer_request(device.mac, "status", {"cols": ["TemSen"]}, device.key))
+        )
         assert replies[0].inner["dat"] == [encoded]
 
 
-@pytest.mark.parametrize("names,values", [
-    (["Pow", "SetTem"], [0, 31]),
-    (["Pow", "TemSen"], [0, 65]),
-    (["Pow", "unknown"], [0, 1]),
-    (["Pow"], [True]),
-    (["Pow"], ["1"]),
-    (["Pow"], []),
-])
+@pytest.mark.parametrize(
+    "names,values",
+    [
+        (["Pow", "SetTem"], [0, 31]),
+        (["Pow", "TemSen"], [0, 65]),
+        (["Pow", "unknown"], [0, 1]),
+        (["Pow"], [True]),
+        (["Pow"], ["1"]),
+        (["Pow"], []),
+    ],
+)
 def test_invalid_batch_does_not_apply_prefix_or_advance_clock(names, values):
-    device = load_config({"devices": [
-        standard_record(state={"Pow": 1, "Mod": 1, "SetTem": 22}),
-    ]})[2][0]
+    device = load_config(
+        {
+            "devices": [
+                standard_record(state={"Pow": 1, "Mod": 1, "SetTem": 22}),
+            ]
+        }
+    )[2][0]
     device.last_step = monotonic() - 120
     before = dict(device.state), device.room_c, device.last_step
     with pytest.raises(InvalidPacket):
@@ -572,9 +708,13 @@ def test_invalid_batch_does_not_apply_prefix_or_advance_clock(names, values):
 
 
 def test_simulated_steady_heat_and_fan_are_explicit():
-    device = load_config({"devices": [
-        standard_record(room_c=7, state={"Pow": 1, "Mod": 4, "StHt": 1}),
-    ]})[2][0]
+    device = load_config(
+        {
+            "devices": [
+                standard_record(room_c=7, state={"Pow": 1, "Mod": 4, "StHt": 1}),
+            ]
+        }
+    )[2][0]
     device.last_step = 0
     device.advance(120)
     assert device.room_c == 8
@@ -590,16 +730,21 @@ def test_unadvertisable_metadata_is_rejected_before_startup(profile_id):
 
 
 def test_normalized_status_reply_cannot_overflow_output_buffer():
-    device = load_config({"devices": [
-        standard_record(profile="sim-w04n-v17", name="x" * 128),
-    ]})[2][0]
+    device = load_config(
+        {
+            "devices": [
+                standard_record(profile="sim-w04n-v17", name="x" * 128),
+            ]
+        }
+    )[2][0]
     before = dict(device.state), device.last_step
     request = json.loads(peer_request(device.mac, "status", {"cols": ["name"] * 64}, device.key))
     with pytest.raises(InvalidPacket, match="buffer"):
         device.profile.handler.handle(device, request)
     assert (device.state, device.last_step) == before
-    reply = device.profile.handler.handle(device, json.loads(peer_request(
-        device.mac, "status", {"cols": ["Pow", "TemSen"]}, device.key)))[0]
+    reply = device.profile.handler.handle(
+        device, json.loads(peer_request(device.mac, "status", {"cols": ["Pow", "TemSen"]}, device.key))
+    )[0]
     assert reply.inner["dat"] == [0, 26]
 
 
@@ -614,35 +759,53 @@ def test_gateway_children_link_before_parent_and_keep_parent_key():
     assert first.key == second.key == gateway.key
     assert gateway.room_c is None and gateway.ambient_c is None
     assert len(first.mac) == len(second.mac) == 14 and first.mac != second.mac
-    gateway.profile.handler.handle(gateway, json.loads(peer_request(
-        gateway.mac, "cmd", {"sub": first.mac, "opt": ["Pow"], "p": [1]}, gateway.key)))
+    gateway.profile.handler.handle(
+        gateway, json.loads(peer_request(gateway.mac, "cmd", {"sub": first.mac, "opt": ["Pow"], "p": [1]}, gateway.key))
+    )
     for child, expected in ((first, 1), (second, 0)):
-        reply = gateway.profile.handler.handle(gateway, json.loads(peer_request(
-            gateway.mac, "status", {"mac": child.mac, "cols": ["Pow"]}, gateway.key)))[0]
+        reply = gateway.profile.handler.handle(
+            gateway, json.loads(peer_request(gateway.mac, "status", {"mac": child.mac, "cols": ["Pow"]}, gateway.key))
+        )[0]
         assert reply.inner["dat"] == [expected]
 
 
 def test_gateway_child_count_does_not_wrap():
     records = [{"id": "gateway", "profile": "sim-w06av-v30", "mid": "60"}] + [
-        {"id": f"child-{index}", "profile": "sim-w06av-v30-ac", "mid": "6049", "parent": "gateway"}
-        for index in range(256)
+        {"id": f"child-{index}", "profile": "sim-w06av-v30-ac", "mid": "6049", "parent": "gateway"} for index in range(256)
     ]
     assert len(load_config({"devices": records[:-1]})[2][0].children) == 255
     with pytest.raises(ValueError, match="at most 255 children"):
         load_config({"devices": records})
 
 
-
-
 def zone_records():
     return [
-        {"id": "root", "profile": "sim-w05sa-v1.28", "mid": "50", "mac": "020000000001",
-         "state": {"MasterPow": 1, "Mod": 1, "StTem": 6}},
-        {"id": "master", "profile": "sim-w05sa-v1.28-master", "mid": "5000",
-         "parent": "root", "mac": "02000000000100", "room_c": 26, "ambient_c": 26},
-        {"id": "zone", "profile": "sim-w05sa-v1.28-zone", "mid": "5001",
-         "parent": "root", "mac": "02000000000103", "room_c": 26, "ambient_c": 26,
-         "state": {"Pow": 1, "StTem": 6}},
+        {
+            "id": "root",
+            "profile": "sim-w05sa-v1.28",
+            "mid": "50",
+            "mac": "020000000001",
+            "state": {"MasterPow": 1, "Mod": 1, "StTem": 6},
+        },
+        {
+            "id": "master",
+            "profile": "sim-w05sa-v1.28-master",
+            "mid": "5000",
+            "parent": "root",
+            "mac": "02000000000100",
+            "room_c": 26,
+            "ambient_c": 26,
+        },
+        {
+            "id": "zone",
+            "profile": "sim-w05sa-v1.28-zone",
+            "mid": "5001",
+            "parent": "root",
+            "mac": "02000000000103",
+            "room_c": 26,
+            "ambient_c": 26,
+            "state": {"Pow": 1, "StTem": 6},
+        },
     ]
 
 
@@ -665,9 +828,21 @@ def test_zone_master_command_advances_every_room_under_old_controls():
     root, master, zone = load_config({"devices": zone_records()})[2]
     now = monotonic()
     master.last_step = zone.last_step = now - 30
-    root.profile.handler.handle(root, json.loads(peer_request(root.mac, "cmd", {
-        "sub": root.mac, "opt": ["Mod"], "p": [2],
-    }, root.key)))
+    root.profile.handler.handle(
+        root,
+        json.loads(
+            peer_request(
+                root.mac,
+                "cmd",
+                {
+                    "sub": root.mac,
+                    "opt": ["Mod"],
+                    "p": [2],
+                },
+                root.key,
+            )
+        ),
+    )
     assert master.room_c == pytest.approx(25.5, abs=0.01)
     assert zone.room_c == pytest.approx(25.5, abs=0.01)
     assert master.last_step == zone.last_step
@@ -690,16 +865,20 @@ async def test_zone_child_commands_and_status_resolve_shared_aliases(target_id):
             peer.settimeout(1)
 
             async def request(command, fields):
-                peer.sendto(peer_request(root.mac, command, fields, root.key),
-                            transport.get_extra_info("sockname"))
+                peer.sendto(peer_request(root.mac, command, fields, root.key), transport.get_extra_info("sockname"))
                 return peer_reply(await asyncio.to_thread(receive, peer), root.key)["inner"]
 
             columns = ["StTem3", "EnWdVlv3", "Mod"]
             reply = await request("status", {"mac": target.mac, "cols": columns})
             assert reply["cols"] == columns and reply["dat"] == [9, 0, 1]
-            reply = await request("cmd", {
-                "sub": target.mac, "opt": columns, "p": [10, 1, 2],
-            })
+            reply = await request(
+                "cmd",
+                {
+                    "sub": target.mac,
+                    "opt": columns,
+                    "p": [10, 1, 2],
+                },
+            )
             assert (reply["t"], reply["r"], reply["mac"]) == ("res", 200, target.mac)
             assert reply["opt"] == columns and reply["p"] == [10, 1, 2]
             for device in devices:
@@ -713,11 +892,16 @@ async def test_zone_child_commands_and_status_resolve_shared_aliases(target_id):
         await server.wait_closed()
 
 
-@pytest.mark.parametrize("profile_id,mid", [
-    ("sim-w04h-v3.55", "10001"), ("sim-w04hb-v1.20", "302b"),
-    ("sim-wb04a-v1.49", "10f05"), ("sim-w06dv-v4.01", "3018"),
-    ("sim-wb04brt13-v1.50-3019", "3019"),
-])
+@pytest.mark.parametrize(
+    "profile_id,mid",
+    [
+        ("sim-w04h-v3.55", "10001"),
+        ("sim-w04hb-v1.20", "302b"),
+        ("sim-wb04a-v1.49", "10f05"),
+        ("sim-w06dv-v4.01", "3018"),
+        ("sim-wb04brt13-v1.50-3019", "3019"),
+    ],
+)
 async def test_oversized_raw_command_does_not_mutate(profile_id, mid):
     device = load_config({"devices": [{"id": "office", "profile": profile_id, "mid": mid}]})[2][0]
     transport, server = await start_server([device], "127.0.0.1", 0)
@@ -738,10 +922,14 @@ async def test_oversized_raw_command_does_not_mutate(profile_id, mid):
 
 
 async def test_scan_size_limit_is_applied_per_device():
-    hb, wb = load_config({"devices": [
-        {"id": "hb", "profile": "sim-w04hb-v1.20", "mid": "302b"},
-        {"id": "wb", "profile": "sim-wb04a-v1.49", "mid": "10f05"},
-    ]})[2]
+    hb, wb = load_config(
+        {
+            "devices": [
+                {"id": "hb", "profile": "sim-w04hb-v1.20", "mid": "302b"},
+                {"id": "wb", "profile": "sim-wb04a-v1.49", "mid": "10f05"},
+            ]
+        }
+    )[2]
     transport, server = await start_server([hb, wb], "127.0.0.1", 0)
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
@@ -804,8 +992,7 @@ async def test_packet_logs_show_plaintext_without_ciphertext(caplog):
 def test_commercial_topology_requires_addressable_appliance(case):
     records = [
         {"id": "host", "profile": "sim-wb04brt13-v1.50-60", "mid": "60", "mac": "020000000001"},
-        {"id": "unit", "profile": "sim-wb04brt13-v1.50-6400", "mid": "6400",
-         "parent": "host", "mac": "02000000000100"},
+        {"id": "unit", "profile": "sim-wb04brt13-v1.50-6400", "mid": "6400", "parent": "host", "mac": "02000000000100"},
     ]
     if case == "missing-child":
         records.pop()
@@ -820,9 +1007,18 @@ async def test_example_config_starts_families_and_isolates_gateways():
     example = root / "examples" / "emulator-devices.json"
     records = json.loads(example.read_text(encoding="utf-8"))["devices"]
     process = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "gree_emulator", "--config", str(example),
-        "--listen", "127.0.0.1", "--port", "0", cwd=root,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        sys.executable,
+        "-m",
+        "gree_emulator",
+        "--config",
+        str(example),
+        "--listen",
+        "127.0.0.1",
+        "--port",
+        "0",
+        cwd=root,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
     )
     peer = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     peer.settimeout(1)
@@ -834,7 +1030,7 @@ async def test_example_config_starts_families_and_isolates_gateways():
         startup_output.append(line)
         prefix = b"Listening on 127.0.0.1:"
         assert line.startswith(prefix)
-        port = int(line[len(prefix):])
+        port = int(line[len(prefix) :])
         assert 0 < port <= 65535
         address = ("127.0.0.1", port)
         announcements = []
@@ -857,10 +1053,7 @@ async def test_example_config_starts_families_and_isolates_gateways():
         roots = [record for record in records if "parent" not in record]
         assert len(roots) == 9
         peer.sendto(b'{"t":"scan"}', address)
-        advertisements = [
-            peer_reply(await asyncio.to_thread(receive, peer), GENERIC_KEY)["inner"]
-            for _ in roots
-        ]
+        advertisements = [peer_reply(await asyncio.to_thread(receive, peer), GENERIC_KEY)["inner"] for _ in roots]
         assert all(reply["t"] == "dev" for reply in advertisements)
         assert {(reply["mac"], reply["mid"]) for reply in advertisements} == {
             (devices[record["id"]]["mac"], record["mid"]) for record in roots
@@ -915,9 +1108,15 @@ async def test_example_config_starts_families_and_isolates_gateways():
 
         for parent, values in (("gateway-a", [1, 1, 22]), ("gateway-b", [1, 4, 28])):
             child = parent + "-room-1"
-            reply = await request(parent, "cmd", {
-                "sub": devices[child]["mac"], "opt": columns, "p": values,
-            })
+            reply = await request(
+                parent,
+                "cmd",
+                {
+                    "sub": devices[child]["mac"],
+                    "opt": columns,
+                    "p": values,
+                },
+            )
             assert (reply["t"], reply["r"], reply["mac"]) == ("res", 200, devices[child]["mac"])
             assert reply["opt"] == columns
             assert reply["p"] == reply["val"] == values
@@ -929,9 +1128,19 @@ async def test_example_config_starts_families_and_isolates_gateways():
 
         await check_gateway_statuses()
         for parent in ("gateway-a", "gateway-b"):
-            peer.sendto(peer_request(devices[parent]["mac"], "cmd", {
-                "sub": devices["gateway-b-room-1"]["mac"], "opt": ["Pow"], "p": [0],
-            }, keys["gateway-a"]), address)
+            peer.sendto(
+                peer_request(
+                    devices[parent]["mac"],
+                    "cmd",
+                    {
+                        "sub": devices["gateway-b-room-1"]["mac"],
+                        "opt": ["Pow"],
+                        "p": [0],
+                    },
+                    keys["gateway-a"],
+                ),
+                address,
+            )
             peer.settimeout(0.2)
             with pytest.raises(socket.timeout):
                 await asyncio.to_thread(receive, peer)

@@ -4,34 +4,61 @@ Board readings, learned-button storage and mesh state are explicitly synthetic.
 Strict atomic validation replaces unchecked native writes. AN's inclusive command
 tail dereferences a missing JSON item; chosen no-ACK policy is not a full-ROM claim.
 """
+
 from copy import deepcopy
 from time import monotonic
 
 from ..wire import InvalidPacket, Reply, decode_pack, encode_reply
 from . import Profile
 from .catalog_realtek_third_tables import (
-    CODEC, KEY, FiniteTables, _clock, _integer, _members, _reply, _text,
+    CODEC,
+    KEY,
+    FiniteTables,
+    _clock,
+    _integer,
+    _members,
+    _reply,
+    _text,
 )
 
-AN_FIELDS = tuple("""
+AN_FIELDS = tuple(
+    """
 Pow Mod SwhSlp SwhSw WdSpd SetTem Blo Health Lig Air SwUpDn SwingLfRig SvSt SlpMod Tur Quiet
 StHt IntradayElect IntradayElectPow IntradayElectLim AutoPowDown ProTimeReminder RealTimePower
 AppTimer ProTimeLen ProTimePow Studied AddButton ConBtnNum ConBtnName DelButton SendButton
 Electnumzero hid RefBtnList time
-""".split())
-G_FIELDS = tuple("""
+""".split()
+)
+G_FIELDS = tuple(
+    """
 Ble BleStatus Mesh Mesh_t Meshota Reota SubOnline Random Unbind Subcount Pow Lpn Meshid Onoff
 Sceneid Scene Scenecontrol BleKey AdminRadom HfvRadom NoD apssid appsw host name time lat lon
 vender bc mid model series brand catalog country hid mac ver HidSvrVer InHid InHidSvrVer OEEPHid
 OEEPHidSvrVer BtHid
-""".split())
-G_READOUTS = {"Ble": "000000000000", "BleStatus": 0, "Mesh": "000000000000", "Mesh_t": 0,
-              "Meshota": "", "SubOnline": "[]", "Random": "00000000", "Unbind": "000000000000",
-              "Subcount": 0, "Meshid": "0000", "Onoff": "OK", "Scene": "FAIL",
-              "BleKey": "", "AdminRadom": "", "HfvRadom": ""}
+""".split()
+)
+G_READOUTS = {
+    "Ble": "000000000000",
+    "BleStatus": 0,
+    "Mesh": "000000000000",
+    "Mesh_t": 0,
+    "Meshota": "",
+    "SubOnline": "[]",
+    "Random": "00000000",
+    "Unbind": "000000000000",
+    "Subcount": 0,
+    "Meshid": "0000",
+    "Onoff": "OK",
+    "Scene": "FAIL",
+    "BleKey": "",
+    "AdminRadom": "",
+    "HfvRadom": "",
+}
 HIDS = {"an": "362001064472+W05ANV1.08.bin", "g": "362001066542+U-W05G(RELT)V1.3.bin"}
-SHAS = {"an": "f45077d6a23c52e52a244bfc35fb2e5ec46b9be817779731df21aa15d1822b3f",
-        "g": "de187be0f0ad5bf1100c31831124ac385c4a90d7d725fb01a2908966523ea7ac"}
+SHAS = {
+    "an": "f45077d6a23c52e52a244bfc35fb2e5ec46b9be817779731df21aa15d1822b3f",
+    "g": "de187be0f0ad5bf1100c31831124ac385c4a90d7d725fb01a2908966523ea7ac",
+}
 
 
 def _columns(value):
@@ -92,10 +119,21 @@ class CompanionController(FiniteTables):
 
     def advertise(self, device, outer):
         runtime = self._runtime(device, deepcopy(device.state))
-        inner = {"t": "dev", "cid": "", "bc": "gree", "catalog": "gree", "mid": device.mid,
-                 "model": "gree", "name": runtime["name"], "series": "gree",
-                 "vender": "2" if self.w05 else "1", "ver": "V1.2.1" if self.w05 else "V3.4.M",
-                 "brand": "gree", "mac": device.mac, "lock": 0}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "gree",
+            "catalog": "gree",
+            "mid": device.mid,
+            "model": "gree",
+            "name": runtime["name"],
+            "series": "gree",
+            "vender": "2" if self.w05 else "1",
+            "ver": "V1.2.1" if self.w05 else "V3.4.M",
+            "brand": "gree",
+            "mac": device.mac,
+            "lock": 0,
+        }
         return [_reply(device, inner, selector=1)]
 
     def _status(self, device, state, runtime, names):
@@ -213,20 +251,17 @@ class CompanionController(FiniteTables):
         self._advance(state, runtime, now)
         reply = None
         if kind == "bind":
-            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200,
-                                    "key": device.key.decode("ascii")}, uid, 1)
+            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200, "key": device.key.decode("ascii")}, uid, 1)
         elif kind == "status":
             columns, values = self._status(device, state, runtime, _columns(inner.get("cols")))
-            reply = _reply(device, {"t": "dat", "mac": device.mac, "r": 200,
-                                    "cols": columns, "dat": values}, uid)
+            reply = _reply(device, {"t": "dat", "mac": device.mac, "r": 200, "cols": columns, "dat": values}, uid)
         elif kind == "cmd":
             names, values = _columns(inner.get("opt")), inner.get("p")
             if not isinstance(values, list) or len(names) != len(values):
                 raise InvalidPacket("companion command arrays must match")
             columns, data = self._command(state, runtime, names, values, device)
             if not self.w05:
-                reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200,
-                                        "opt": columns, "p": data}, uid)
+                reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200, "opt": columns, "p": data}, uid)
         elif kind == "subDev" and not self.w05:
             page = _integer(inner.get("i", 0))
             reply = _reply(device, {"t": "subList", "r": 200, "c": 0, "i": page, "list": []}, uid)
@@ -237,8 +272,7 @@ class CompanionController(FiniteTables):
             for address, length in zip(addresses, lengths):
                 _hex(address, 12)
                 _integer(length, 0, 24)
-            reply = _reply(device, {"t": "substatus", "mac": device.mac,
-                                    "meshmac": [], "status": []}, uid)
+            reply = _reply(device, {"t": "substatus", "mac": device.mac, "meshmac": [], "status": []}, uid)
         elif kind == "surver" and self.w05:
             raise InvalidPacket("original diagnostic reply copies uninitialized serial stack bytes")
         elif kind == "upgrade":
@@ -257,9 +291,22 @@ class CompanionController(FiniteTables):
 
 
 PROFILES = (
-    Profile("sim-w05an-v108-controller", ("80221",), HIDS["an"], SHAS["an"],
-            dict.fromkeys(AN_FIELDS[:33], 0) | {"Mod": 1, "WdSpd": 1, "SetTem": 26, "Lig": 1},
-            CompanionController("an"), max_request_bytes=1024),
-    Profile("sim-w05g-v13-mesh-root", ("80300",), HIDS["g"], SHAS["g"],
-            G_READOUTS, CompanionController("g"), max_request_bytes=1024),
+    Profile(
+        "sim-w05an-v108-controller",
+        ("80221",),
+        HIDS["an"],
+        SHAS["an"],
+        dict.fromkeys(AN_FIELDS[:33], 0) | {"Mod": 1, "WdSpd": 1, "SetTem": 26, "Lig": 1},
+        CompanionController("an"),
+        max_request_bytes=1024,
+    ),
+    Profile(
+        "sim-w05g-v13-mesh-root",
+        ("80300",),
+        HIDS["g"],
+        SHAS["g"],
+        G_READOUTS,
+        CompanionController("g"),
+        max_request_bytes=1024,
+    ),
 )

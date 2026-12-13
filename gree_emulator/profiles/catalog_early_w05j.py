@@ -5,6 +5,7 @@ No AC temperature conversion, calibrated mainboard, real UART, flash or cloud is
 claimed. Native command cache mutations and refreshed response order are kept;
 strict atomic validation replaces unchecked copies and malformed-input faults.
 """
+
 from copy import deepcopy
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -13,82 +14,152 @@ from time import monotonic
 from ..wire import InvalidPacket, decode_pack
 from . import Profile
 from .catalog_realtek_third_tables import (
-    CODEC, KEY, FiniteTables, _clock, _columns, _integer, _members, _reply, _text,
+    CODEC,
+    KEY,
+    FiniteTables,
+    _clock,
+    _columns,
+    _integer,
+    _members,
+    _reply,
+    _text,
 )
 
 SHA = "7772ce7985ad0ce3feabdf7b8ab4beb1e12220b64a866a9818f8134b427894f8"
 HID = "362001061331+U-W05JV2.74.bin"
 FIELDS = {
-    0: tuple("""
+    0: tuple(
+        """
         Pow Wmod WsetTmp WsetTmpC PrvHeat Wout SvSt WschOn
         HydPrs SenTmpC SenTmp UseTime UseTimeAll TapNum TapNumAll PersonNum
         Machine AboveSeaLev SvLineType SvLine TmrOnHour TmrOnMin TmrOn TmrOffHour
         TmrOffMin TmrOff Werr estate estate1 estate2 estate3 estate4
         estate5 estate6 MidType JFerr
-    """.split()),
-    1: tuple("""
+    """.split()
+    ),
+    1: tuple(
+        """
         Pow WdSpd Mod Rotate Cycle SwUpDn SwingLfRig Wet
         Anion HotwindOnOff HotWind TmrHour TmrMin TmrOn TmrAction SmartMod
         WetLevel Light UpDnAngle LRAngle Temperature PM25 estate estate1
         estate2 estate3 JFerr MidType
-    """.split()),
-    2: tuple("""
+    """.split()
+    ),
+    2: tuple(
+        """
         Pow wspd mode PM2P5 light AirChildLock FiltUT FiltBT
         wipm25 wopm25 ErrorCode FiltUPercent FiltUPercent1 FiltUPercent2 MeshWarning1 sterilize
         FomadeValue TmrOff TmrOn StTmr RemLifePerErr1 RemLifePerErr2 estate estate1
         estate2 JFerr MidType
-    """.split()),
-    3: tuple("""
+    """.split()
+    ),
+    3: tuple(
+        """
         Pow mode StTmr TmrOn TmrEn SchTmr SchOnOff SchEn
         Textre Rice sealve Prsure KpTpTmr KpTpOnOff KpTpEn Lig
         ModeTmr StpRic Runlight Volt ElcP TmpUp TmpDn estate
         estate2 estate3 estate4 JFerr MidType
-    """.split()),
-    4: tuple("""
+    """.split()
+    ),
+    4: tuple(
+        """
         Pow Mode WaterSetTemp WaterValueSelect BurnState SelfTestOkState Fan BurnOffValve2
         BurnOffValve1 WaterRateValve GasRateValve GasSafeValve Firearm WaterPump WaterFlow InputWaterInt
         InputWaterFloat OutputWaterInt OutputWaterFloat EnvTempInt EnvTempFloat WindSensor TempLimiter Windswitch
         FireNeedle estate estate2 estate3 estate4 estate5 JFerr MidType
-    """.split()),
-    5: tuple("""
+    """.split()
+    ),
+    5: tuple(
+        """
         Pow Humidification Swing ChildLock HeatLevel SetTemp EnvTemp WorkTimeHour
         WorkTimeSec RealHeatLevel FanLevel HeatMode TmrOn TmrAction TmrHour TmrMin
         estate estate2 estate3 JFerr MidType
-    """.split()),
-    6: tuple("""
+    """.split()
+    ),
+    6: tuple(
+        """
         Pow PauseStart Wash Mod Disinfect Lock Lighting Purifier
         Dry LayerWash PurifierTime WashDone RmTmrHour RmTmrMin WorkStatus TmrOn
         TmrStatus TmrHour TmrMin SetWaterHard WaterHardPram SetDetergent DeterLevel estate1
         estate2 estate3 JFerr MidType
-    """.split()),
-    7: tuple("""
+    """.split()
+    ),
+    7: tuple(
+        """
         Pow ChildLock RunStat Pause Mod List1 List2 List3
         List4 List5 SetHour SetMin SetTmp TmrHour TmrMin DisTmp
         DisSetHour DisSetMin DisTmrHour DisTmrMin TmpCtrl MachStat estate1 estate2
         estate3 estate4 estate5 JFerr MidType CloudMenu
-    """.split()),
-    8: tuple("""
+    """.split()
+    ),
+    8: tuple(
+        """
         Pow Wspd Mode PM25 PM25Level Light SetHumidity EnvHumidity
         ReplaceFilter RefreshWater AirChildLock FiltUPercent TmrHour TmrMin TmrOn TmrAction
         estate estate1 estate2 estate3 JFerr MidType
-    """.split()),
-    9: tuple("""
+    """.split()
+    ),
+    9: tuple(
+        """
         Pow wspd mode light gesture RightCooker LeftCooker CookerBattery
         estate estate2 JFerr MidType
-    """.split()),
-    10: tuple("""
+    """.split()
+    ),
+    10: tuple(
+        """
         WorkStatus TotalPureWater FilterNum LifeTimeFilter1 LifeTimeFilter2 LifeTimeFilter3 LifeTimeFilter4 LifeTimeFilter5
         FilterWarning1 FilterWarning2 FilterWarning3 FilterWarning4 FilterWarning5 LifeFilterDays1 LifeFilterDays2 LifeFilterDays3
         LifeFilterDays4 LifeFilterDays5 FilterKind1 FilterKind2 FilterKind3 FilterKind4 FilterKind5 ErrorCode1
         ErrorCode2 JFerr MidType
-    """.split()),
-    11: tuple("""
+    """.split()
+    ),
+    11: tuple(
+        """
         SetTemp Cruise Mode Pow PreBoost BurnState CruiseState InWaterTemp
         ErrorCode1 ErrorCode2 ErrorCode3 JFerr MidType
-    """.split()),
+    """.split()
+    ),
 }
-MIDS = {0: ('828c00', '828c02', '8600'), 1: ('828205', '828204', '828203', '828202', '828208', '828209', '828210', '828211', '828212'), 2: ('828103', '828102', '828101', '828105'), 3: ('828402', '828403', '828404', '828405'), 4: ('828c01',), 5: ('828a00', '828a01', '828a02', '828a03'), 6: ('828901', '828902', '828903', '828b00'), 7: ('828d04',), 8: ('828140',), 9: ('828600',), 10: ('828301', '828306', '828307', '828308', '828309', '828310'), 11: ('829100',)}
-METADATA = ('apssid', 'appsw', 'host', 'name', 'time', 'lat', 'lon', 'vender', 'bc', 'mid', 'model', 'series', 'brand', 'catalog', 'country', 'hid', 'mac', 'rssi', 'ver', 'HidSvrVer', 'InHid', 'InHidSvrVer', 'OEEPHid', 'OEEPHidSvrVer')
+MIDS = {
+    0: ("828c00", "828c02", "8600"),
+    1: ("828205", "828204", "828203", "828202", "828208", "828209", "828210", "828211", "828212"),
+    2: ("828103", "828102", "828101", "828105"),
+    3: ("828402", "828403", "828404", "828405"),
+    4: ("828c01",),
+    5: ("828a00", "828a01", "828a02", "828a03"),
+    6: ("828901", "828902", "828903", "828b00"),
+    7: ("828d04",),
+    8: ("828140",),
+    9: ("828600",),
+    10: ("828301", "828306", "828307", "828308", "828309", "828310"),
+    11: ("829100",),
+}
+METADATA = (
+    "apssid",
+    "appsw",
+    "host",
+    "name",
+    "time",
+    "lat",
+    "lon",
+    "vender",
+    "bc",
+    "mid",
+    "model",
+    "series",
+    "brand",
+    "catalog",
+    "country",
+    "hid",
+    "mac",
+    "rssi",
+    "ver",
+    "HidSvrVer",
+    "InHid",
+    "InHidSvrVer",
+    "OEEPHid",
+    "OEEPHidSvrVer",
+)
 
 
 class W05J(FiniteTables):
@@ -108,21 +179,31 @@ class W05J(FiniteTables):
 
     def _metadata(self, device, runtime):
         values = dict.fromkeys(METADATA, "")
-        values.update(hid=HID, name=runtime["name"], host=runtime["host"],
-                      time=runtime["time"], rssi=0)
+        values.update(hid=HID, name=runtime["name"], host=runtime["host"], time=runtime["time"], rssi=0)
         return values
 
     def advertise(self, device, outer):
         state = deepcopy(device.state)
         runtime = self._runtime(device, state)
-        inner = {"t": "dev", "cid": "", "bc": "gree", "catalog": "gree",
-                 "mid": device.mid, "lock": 0, "model": "gree",
-                 "name": runtime["name"], "series": "gree", "vender": "",
-                 "ver": "", "brand": "gree", "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "gree",
+            "catalog": "gree",
+            "mid": device.mid,
+            "lock": 0,
+            "model": "gree",
+            "name": runtime["name"],
+            "series": "gree",
+            "vender": "",
+            "ver": "",
+            "brand": "gree",
+            "mac": device.mac,
+        }
         return [_reply(device, inner, selector=1)]
 
     def wlan(self, device, outer):
-        reply, = super().wlan(device, outer)
+        (reply,) = super().wlan(device, outer)
         return [replace(reply, outer={**reply.outer, "r": 200})]
 
     def _assign(self, state, runtime, name, value):
@@ -185,7 +266,7 @@ class W05J(FiniteTables):
             elif name == "SvLine" and isinstance(value, list) and runtime["mid"] in ("828c00", "828c02"):
                 if len(value) > 24:
                     raise InvalidPacket("SvLine has twenty-four byte entries")
-                runtime["svline"][:len(value)] = [_integer(item) & 255 for item in value]
+                runtime["svline"][: len(value)] = [_integer(item) & 255 for item in value]
             elif name == "CloudMenu" and isinstance(value, list) and self.selector == 7:
                 if len(value) > 45:
                     raise InvalidPacket("CloudMenu has forty-five byte entries")
@@ -204,9 +285,12 @@ class W05J(FiniteTables):
                     event = day.replace(hour=record["hr"], minute=record["min"], second=record["sec"])
                     repeating = any(record["week"])
                     weekday = (event.weekday() + 1) % 7
-                    if (not record["enable"] and old < event <= new
-                            and event >= datetime(2018, 5, 22, 6, 10, 36)
-                            and (not repeating or record["week"][weekday])):
+                    if (
+                        not record["enable"]
+                        and old < event <= new
+                        and event >= datetime(2018, 5, 22, 6, 10, 36)
+                        and (not repeating or record["week"][weekday])
+                    ):
                         for command in record["cmd"]:
                             for name, number in zip(command["opt"], command["p"]):
                                 if name in self.fields:
@@ -253,8 +337,7 @@ class W05J(FiniteTables):
         self._advance(state, runtime, now)
         selector = 0
         if kind == "bind":
-            response = {"t": "bindok", "mac": device.mac, "r": 200,
-                        "key": device.key.decode("ascii")}
+            response = {"t": "bindok", "mac": device.mac, "r": 200, "key": device.key.decode("ascii")}
             selector = 1
         elif kind == "status":
             columns, values = self._status(device, state, runtime, _columns(inner.get("cols")))
@@ -278,8 +361,14 @@ class W05J(FiniteTables):
 
 
 PROFILES = tuple(
-    Profile(id=f"sim-w05j-v274-{selector}", mids=MIDS[selector], hid=HID,
-            source_sha256=SHA, initial_state=dict.fromkeys(FIELDS[selector], 0),
-            handler=W05J(selector), max_request_bytes=1024)
+    Profile(
+        id=f"sim-w05j-v274-{selector}",
+        mids=MIDS[selector],
+        hid=HID,
+        source_sha256=SHA,
+        initial_state=dict.fromkeys(FIELDS[selector], 0),
+        handler=W05J(selector),
+        max_request_bytes=1024,
+    )
     for selector in range(12)
 )

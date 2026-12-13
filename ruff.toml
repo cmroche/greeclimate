@@ -1,0 +1,7 @@
+target-version = "py310"
+line-length = 127
+include = ["*.py", "*.pyi"]
+
+[lint]
+# Preserve the previous CI gate; Ruff always reports syntax errors.
+select = ["F63", "F7", "F82"]

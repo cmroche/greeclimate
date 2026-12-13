@@ -7,6 +7,7 @@ a validated finite prefix but emits no fabricated ACK. Unknown names are rejecte
 atomically instead of allowing native NULL-name-table reads. Five presets use an
 explicit producer-qualified synthetic mainboard MID10001; W1.1 emits fixed3019.
 """
+
 from copy import deepcopy
 from dataclasses import replace
 
@@ -15,7 +16,8 @@ from . import Profile
 from .catalog_early_small import SmallScalar, METADATA, _columns, _integer, _reply, _text
 
 FIELDS = {
-    7: tuple("""
+    7: tuple(
+        """
         Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
         SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor
         CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt
@@ -41,8 +43,10 @@ FIELDS = {
         StSlp4HInc StSlp4HSp AntiDirectBlow SwhWifi SwhWifiRe SwhWifiCo datDump datRep datFailRe
         datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer ACStupPos SaveGuid NoiseSet RoomLen
         RoomWid RoomHigh CoolNoise HeatNoise rssi ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock
-    """.split()),
-    8: tuple("""
+    """.split()
+    ),
+    8: tuple(
+        """
         Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
         SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor
         CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt
@@ -68,8 +72,10 @@ FIELDS = {
         StSlp4HInc StSlp4HSp AntiDirectBlow SwhWifi SwhWifiRe SwhWifiCo datDump datRep datFailRe
         datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer ACStupPos SaveGuid NoiseSet RoomLen
         RoomWid RoomHigh CoolNoise HeatNoise rssi ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock
-    """.split()),
-    14: tuple("""
+    """.split()
+    ),
+    14: tuple(
+        """
         Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
         SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor
         CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt
@@ -93,8 +99,10 @@ FIELDS = {
         datDump datRep datFailRe datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer ACStupPos
         SaveGuid NoiseSet RoomLen RoomWid RoomHigh CoolNoise HeatNoise rssi ElcErg ElcGear Elc1Kwh
         AutoUpdate AutoComnCloud lock
-    """.split()),
-    15: tuple("""
+    """.split()
+    ),
+    15: tuple(
+        """
         Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
         SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor
         CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt
@@ -117,8 +125,10 @@ FIELDS = {
         ImgUpdateSta VocUpdateSta SwhWifi SwhWifiRe SwhWifiCo datDump datRep datFailRe datPeroid subCnt
         HidDownPer InHidDownPer OEEPHidDownPer ACStupPos SaveGuid NoiseSet RoomLen RoomWid RoomHigh
         CoolNoise HeatNoise ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock
-    """.split()),
-    16: tuple("""
+    """.split()
+    ),
+    16: tuple(
+        """
         Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
         SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor
         CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt
@@ -142,8 +152,10 @@ FIELDS = {
         datDump datRep datFailRe datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer ACStupPos
         SaveGuid NoiseSet RoomLen RoomWid RoomHigh CoolNoise HeatNoise rssi ElcErg ElcGear Elc1Kwh
         AutoUpdate AutoComnCloud lock
-    """.split()),
-    18: tuple("""
+    """.split()
+    ),
+    18: tuple(
+        """
         Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
         SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor
         CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt
@@ -169,7 +181,8 @@ FIELDS = {
         StSlp4HInc StSlp4HSp AntiDirectBlow SwhWifi SwhWifiRe SwhWifiCo datDump datRep datFailRe
         datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer ACStupPos SaveGuid NoiseSet RoomLen
         RoomWid RoomHigh CoolNoise HeatNoise rssi ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock
-    """.split()),
+    """.split()
+    ),
 }
 
 
@@ -184,7 +197,7 @@ class OldDom(SmallScalar):
 
     def validate_state(self, state):
         for name, value in state.items():
-            maximum = 0xffffffff if name == "ModelType" and self.index in (14, 16) else 65535
+            maximum = 0xFFFFFFFF if name == "ModelType" and self.index in (14, 16) else 65535
             if name not in self.fields or type(value) is not int or not 0 <= value <= maximum:
                 raise ValueError("old-DOM state requires an exact source field and unsigned cache value")
 
@@ -198,8 +211,9 @@ class OldDom(SmallScalar):
         return runtime
 
     def _metadata_values(self, runtime):
-        values = {name: runtime[name] for name in
-                  ("host", "name", "time", "lat", "lon", "vender", "bc", "mid", "ver", "hid", "mac")}
+        values = {
+            name: runtime[name] for name in ("host", "name", "time", "lat", "lon", "vender", "bc", "mid", "ver", "hid", "mac")
+        }
         if self.index not in (14, 16):
             values.update(InHid="", OEEPHid="")
         return values
@@ -207,10 +221,21 @@ class OldDom(SmallScalar):
     def advertise(self, device, outer):
         state = deepcopy(device.state)
         runtime = self._runtime(device, state)
-        inner = {"t": "dev", "cid": "", "bc": "gree", "catalog": "gree",
-                 "mid": device.mid, "lock": state["lock"], "model": "gree",
-                 "name": runtime["name"], "series": "gree", "vender": runtime["vender"],
-                 "ver": runtime["ver"], "brand": "gree", "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "gree",
+            "catalog": "gree",
+            "mid": device.mid,
+            "lock": state["lock"],
+            "model": "gree",
+            "name": runtime["name"],
+            "series": "gree",
+            "vender": runtime["vender"],
+            "ver": runtime["ver"],
+            "brand": "gree",
+            "mac": device.mac,
+        }
         if self.index != 15:
             inner["mid"] = runtime["mid"]
             if self.index != 16:
@@ -297,23 +322,52 @@ class OldDom(SmallScalar):
 W_SHA = "bd7af53fbd800b6a7193ba5028b478cd4fe0f6a91a6e432bfabd8cf5b39a0cd6"
 W_HID = "362001061894+U-W05WV1.1.bin"
 PROFILES = (
-    Profile("sim-w05w-v11", ("3019",), W_HID, W_SHA,
-            dict.fromkeys(FIELDS[15], 0), OldDom(15), max_request_bytes=1024),
+    Profile("sim-w05w-v11", ("3019",), W_HID, W_SHA, dict.fromkeys(FIELDS[15], 0), OldDom(15), max_request_bytes=1024),
 )
 PROFILES += (
-    Profile("sim-w04hme-v221", ("10001",), "362001065130+U-W04HMEV2.21.bin",
-            "03d476f2c153e6accdc8335916e54f6bf3c477fd565d956ed452357ef2063b1a",
-            dict.fromkeys(FIELDS[7], 0), OldDom(7), max_request_bytes=1024),
-    Profile("sim-w04hme-v224", ("10001",), "362001065130+U-W04HMEV2.24.bin",
-            "1e9b85063d3ca56f167dd5ef42a9d1b9ad5331bad8d46136c4f0a79a1f57bd0c",
-            dict.fromkeys(FIELDS[8], 0), OldDom(8), max_request_bytes=1024),
-    Profile("sim-w05t-v207", ("10001",), "362001061665+U-W05TV2.07.bin",
-            "473069c36c8f11b7c2b75826efb3c038a3b006a328b6b87910633c8cd8e08a3d",
-            dict.fromkeys(FIELDS[14], 0), OldDom(14), max_request_bytes=1024),
-    Profile("sim-w05k-v201", ("10001",), "362001062293+U-W05KV2.01.bin",
-            "e6d18004924ee352a5e82d062a87166cb5f31811ec7437044fd716c6f63d208b",
-            dict.fromkeys(FIELDS[16], 0), OldDom(16), max_request_bytes=1024),
-    Profile("sim-w05afj-v125", ("10001",), "362001063903+U-W05AFJV1.25.bin",
-            "c7f99da45739fc01b42fe569ca08c4709a4991e9e3db7df659c655a7ec9cf302",
-            dict.fromkeys(FIELDS[18], 0), OldDom(18), max_request_bytes=1024),
+    Profile(
+        "sim-w04hme-v221",
+        ("10001",),
+        "362001065130+U-W04HMEV2.21.bin",
+        "03d476f2c153e6accdc8335916e54f6bf3c477fd565d956ed452357ef2063b1a",
+        dict.fromkeys(FIELDS[7], 0),
+        OldDom(7),
+        max_request_bytes=1024,
+    ),
+    Profile(
+        "sim-w04hme-v224",
+        ("10001",),
+        "362001065130+U-W04HMEV2.24.bin",
+        "1e9b85063d3ca56f167dd5ef42a9d1b9ad5331bad8d46136c4f0a79a1f57bd0c",
+        dict.fromkeys(FIELDS[8], 0),
+        OldDom(8),
+        max_request_bytes=1024,
+    ),
+    Profile(
+        "sim-w05t-v207",
+        ("10001",),
+        "362001061665+U-W05TV2.07.bin",
+        "473069c36c8f11b7c2b75826efb3c038a3b006a328b6b87910633c8cd8e08a3d",
+        dict.fromkeys(FIELDS[14], 0),
+        OldDom(14),
+        max_request_bytes=1024,
+    ),
+    Profile(
+        "sim-w05k-v201",
+        ("10001",),
+        "362001062293+U-W05KV2.01.bin",
+        "e6d18004924ee352a5e82d062a87166cb5f31811ec7437044fd716c6f63d208b",
+        dict.fromkeys(FIELDS[16], 0),
+        OldDom(16),
+        max_request_bytes=1024,
+    ),
+    Profile(
+        "sim-w05afj-v125",
+        ("10001",),
+        "362001063903+U-W05AFJV1.25.bin",
+        "c7f99da45739fc01b42fe569ca08c4709a4991e9e3db7df659c655a7ec9cf302",
+        dict.fromkeys(FIELDS[18], 0),
+        OldDom(18),
+        max_request_bytes=1024,
+    ),
 )

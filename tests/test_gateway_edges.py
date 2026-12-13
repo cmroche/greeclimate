@@ -18,9 +18,9 @@ pytestmark = pytest.mark.asyncio
 async def test_inventory_uid_exhaustion_never_wraps_or_reuses_a_transaction():
     async with gateway_peer() as (gateway, peer):
         # Reach the finite wire boundary without issuing two billion requests.
-        gateway._inventory_serial = 0x7ffffffe
+        gateway._inventory_serial = 0x7FFFFFFE
         child = (await peer.enumerate(records(1)))[0]
-        assert peer.outer["uid"] == 0x7fffffff
+        assert peer.outer["uid"] == 0x7FFFFFFF
         for _ in range(2):
             with pytest.raises(ValueError, match="UID space exhausted"):
                 await gateway.get_sub_devices()
@@ -83,10 +83,21 @@ async def test_closed_child_cannot_stage_properties(owner):
         assert child.get_property("Pow") == 0 and peer.queue.empty()
 
 
-@pytest.mark.parametrize("invalid", [
-    "not-object", "not-pack", "outer-type", "sender", "bool-selector", "inner-owner",
-    "status-with-sub", "command-with-child-mac", "command-without-mac", "commercial-mac",
-])
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "not-object",
+        "not-pack",
+        "outer-type",
+        "sender",
+        "bool-selector",
+        "inner-owner",
+        "status-with-sub",
+        "command-with-child-mac",
+        "command-without-mac",
+        "commercial-mac",
+    ],
+)
 async def test_child_raw_send_rejects_conflicting_envelope_and_route_identities(invalid):
     hid = COMMERCIAL_HID if invalid == "commercial-mac" else None
     kwargs = {"hid": hid} if hid else {}
@@ -124,7 +135,9 @@ async def test_child_raw_send_rejects_conflicting_envelope_and_route_identities(
         child.add_handler(Response.DATA, updates.put_nowait)
         await child.update_state(["Pow"])
         assert (await peer.receive())["inner"] == {
-            "t": "status", "mac": child.device_info.mac, "cols": ["Pow"],
+            "t": "status",
+            "mac": child.device_info.mac,
+            "cols": ["Pow"],
         }
         peer.reply({"t": "dat", "mac": child.device_info.mac, "cols": ["Pow"], "dat": [0]})
         assert await asyncio.wait_for(updates.get(), 2) == {"Pow": 0}
@@ -135,8 +148,7 @@ async def test_late_completed_inventory_reply_cannot_poison_the_next_traversal()
     async with gateway_peer() as (gateway, peer):
         child = (await peer.enumerate(records(1)))[0]
         completed_uid = peer.outer["uid"]
-        late = {"t": "subList", "mac": ROOT, "r": 200, "c": 1, "i": 0,
-                "list": records(2)[1:]}
+        late = {"t": "subList", "mac": ROOT, "r": 200, "c": 1, "i": 0, "list": records(2)[1:]}
         peer.reply(late)
         await _reported(peer, gateway, Pow=0)
         assert gateway.children == (child,)
@@ -146,8 +158,9 @@ async def test_late_completed_inventory_reply_cannot_poison_the_next_traversal()
         peer.reply(late, {"uid": completed_uid})
         await peer.assert_inventory_pending(pending)
         assert gateway.children == (child,)
-        peer.reply({"t": "subList", "mac": ROOT, "r": 200, "c": 1, "i": 0,
-                    "list": [{**records(1)[0], "name": "Fresh inventory"}]})
+        peer.reply(
+            {"t": "subList", "mac": ROOT, "r": 200, "c": 1, "i": 0, "list": [{**records(1)[0], "name": "Fresh inventory"}]}
+        )
         assert await asyncio.wait_for(pending, 2) == [child]
         assert child.device_info.name == "Fresh inventory" and child.ready.is_set()
         assert gateway.children == (child,) and peer.queue.empty()
@@ -187,12 +200,10 @@ async def test_inventory_timeout_while_udp_send_is_draining_retires_unused_waite
         fresh = asyncio.create_task(gateway.get_sub_devices())
         request = await peer.receive()
         assert request["outer"]["uid"] > expired_uid
-        peer.reply({"t": "subList", "mac": ROOT, "r": 200, "c": 1, "i": 0,
-                    "list": records(2)[1:]}, {"uid": expired_uid})
+        peer.reply({"t": "subList", "mac": ROOT, "r": 200, "c": 1, "i": 0, "list": records(2)[1:]}, {"uid": expired_uid})
         await peer.assert_inventory_pending(fresh)
         assert gateway.children == ()
-        peer.reply({"t": "subList", "mac": ROOT, "r": 200, "c": 1, "i": 0,
-                    "list": records(1)})
+        peer.reply({"t": "subList", "mac": ROOT, "r": 200, "c": 1, "i": 0, "list": records(1)})
         children = await asyncio.wait_for(fresh, 2)
         assert [child.device_info.mac for child in children] == [records(1)[0]["mac"]]
         assert gateway.children == tuple(children) and peer.queue.empty()
@@ -230,7 +241,9 @@ async def test_child_borrows_fresh_cipher_after_real_root_rebind():
         assert await peer.enumerate(records(1)) == [child]
         await child.update_state(["Pow"])
         assert (await peer.receive())["inner"] == {
-            "t": "status", "mac": child.device_info.mac, "cols": ["Pow"],
+            "t": "status",
+            "mac": child.device_info.mac,
+            "cols": ["Pow"],
         }
         await _reported(peer, child, Pow=1)
         assert child.get_property("Pow") == 1 and child.has_valid_state
@@ -269,7 +282,11 @@ async def test_child_close_after_actual_udp_send_preserves_unsent_intent(monkeyp
             await child.push_state_update()
         request = await peer.receive()
         assert request["inner"] == {
-            "t": "cmd", "mac": ROOT, "sub": child.device_info.mac, "opt": ["Pow"], "p": [1],
+            "t": "cmd",
+            "mac": ROOT,
+            "sub": child.device_info.mac,
+            "opt": ["Pow"],
+            "p": [1],
         }
         assert child._dirty == {"Pow": 1} and child.get_property("Pow") == 0
         assert not child.ready.is_set() and gateway.ready.is_set()

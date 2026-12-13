@@ -1,4 +1,5 @@
 """Explicit Sinclair air-to-water API and wire-command regressions."""
+
 import asyncio
 import enum
 from unittest.mock import AsyncMock, Mock
@@ -29,9 +30,7 @@ class Wire(enum.Enum):
 
 @pytest.fixture
 async def device():
-    unit = AirToWaterDevice(
-        DeviceInfo("127.0.0.1", 7000, "001122334455", "Synthetic ATW")
-    )
+    unit = AirToWaterDevice(DeviceInfo("127.0.0.1", 7000, "001122334455", "Synthetic ATW"))
     await unit.bind(key="0123456789abcdef", cipher=CipherV1())
     unit.connection_made(Mock(get_extra_info=Mock(return_value=("127.0.0.1", 7000))))
     unit.ready.set()
@@ -41,9 +40,7 @@ async def device():
 
 @pytest.fixture
 async def automatic_device():
-    unit = AirToWaterDevice(
-        DeviceInfo("127.0.0.1", 7000, "001122334455", "Sinclair ATW", mid="9300")
-    )
+    unit = AirToWaterDevice(DeviceInfo("127.0.0.1", 7000, "001122334455", "Sinclair ATW", mid="9300"))
     await unit.bind(key="0123456789abcdef", cipher=CipherV1())
     unit.connection_made(Mock(get_extra_info=Mock(return_value=("127.0.0.1", 7000))))
     unit.ready.set()
@@ -72,17 +69,31 @@ def sent_properties(device):
 
 
 async def test_issue_style_named_readings(device):
-    receive(device, {
-        "Pow": 0, "Mod": 1, "TemUn": 0,
-        "AllInWatTemHi": 132, "AllInWatTemLo": 4,
-        "AllOutWatTemHi": 132, "AllOutWatTemLo": 2,
-        "RmoHomTemHi": 121, "RmoHomTemLo": 0,
-        "WatBoxTemHi": 150, "WatBoxTemLo": 5,
-        "HeWatOutTemSet": 35, "CoWatOutTemSet": 18, "WatBoxTemSet": 50,
-        "HeHomTemSet": 20, "CoHomTemSet": 24,
-        "HepOutWatTemHi": 70, "HepOutWatTemLo": 0,
-        "AllErr": 0, "UnknownSensor": 123,
-    })
+    receive(
+        device,
+        {
+            "Pow": 0,
+            "Mod": 1,
+            "TemUn": 0,
+            "AllInWatTemHi": 132,
+            "AllInWatTemLo": 4,
+            "AllOutWatTemHi": 132,
+            "AllOutWatTemLo": 2,
+            "RmoHomTemHi": 121,
+            "RmoHomTemLo": 0,
+            "WatBoxTemHi": 150,
+            "WatBoxTemLo": 5,
+            "HeWatOutTemSet": 35,
+            "CoWatOutTemSet": 18,
+            "WatBoxTemSet": 50,
+            "HeHomTemSet": 20,
+            "CoHomTemSet": 24,
+            "HepOutWatTemHi": 70,
+            "HepOutWatTemLo": 0,
+            "AllErr": 0,
+            "UnknownSensor": 123,
+        },
+    )
     assert device.has_valid_state
     assert device.inlet_water_temperature_c == 32.4
     assert device.outlet_water_temperature_c == 32.2
@@ -102,21 +113,24 @@ async def test_issue_style_named_readings(device):
         assert not hasattr(device, name)
 
 
-@pytest.mark.parametrize("properties", [
-    {"TemUn": 0, "AllInWatTemHi": 132},
-    {"TemUn": 0, "AllInWatTemLo": 4},
-    {"TemUn": 0, "AllInWatTemHi": None, "AllInWatTemLo": 4},
-    {"TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": None},
-    {"TemUn": 0, "AllInWatTemHi": 132.0, "AllInWatTemLo": 4},
-    {"TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": "4"},
-    {"TemUn": 0, "AllInWatTemHi": True, "AllInWatTemLo": 4},
-    {"TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": False},
-    {"AllInWatTemHi": 132, "AllInWatTemLo": 4},
-    {"TemUn": 1, "AllInWatTemHi": 132, "AllInWatTemLo": 4},
-    {"TemUn": True, "AllInWatTemHi": 132, "AllInWatTemLo": 4},
-    {"TemUn": None, "AllInWatTemHi": 132, "AllInWatTemLo": 4},
-    {"TemUn": 2, "AllInWatTemHi": 132, "AllInWatTemLo": 4},
-])
+@pytest.mark.parametrize(
+    "properties",
+    [
+        {"TemUn": 0, "AllInWatTemHi": 132},
+        {"TemUn": 0, "AllInWatTemLo": 4},
+        {"TemUn": 0, "AllInWatTemHi": None, "AllInWatTemLo": 4},
+        {"TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": None},
+        {"TemUn": 0, "AllInWatTemHi": 132.0, "AllInWatTemLo": 4},
+        {"TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": "4"},
+        {"TemUn": 0, "AllInWatTemHi": True, "AllInWatTemLo": 4},
+        {"TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": False},
+        {"AllInWatTemHi": 132, "AllInWatTemLo": 4},
+        {"TemUn": 1, "AllInWatTemHi": 132, "AllInWatTemLo": 4},
+        {"TemUn": True, "AllInWatTemHi": 132, "AllInWatTemLo": 4},
+        {"TemUn": None, "AllInWatTemHi": 132, "AllInWatTemLo": 4},
+        {"TemUn": 2, "AllInWatTemHi": 132, "AllInWatTemLo": 4},
+    ],
+)
 async def test_unavailable_temperature_preserves_raw_data(device, properties):
     receive(device, properties)
     assert device.inlet_water_temperature_c is None
@@ -137,11 +151,16 @@ async def test_partial_updates_and_negative_temperature(device):
     assert device.inlet_water_temperature_c == 32.2
 
 
-@pytest.mark.parametrize("name", [
-    "heating_water_target_temperature_c", "cooling_water_target_temperature_c",
-    "tank_target_temperature_c", "heating_room_target_temperature_c",
-    "cooling_room_target_temperature_c",
-])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "heating_water_target_temperature_c",
+        "cooling_water_target_temperature_c",
+        "tank_target_temperature_c",
+        "heating_room_target_temperature_c",
+        "cooling_room_target_temperature_c",
+    ],
+)
 async def test_targets_have_no_default(device, name):
     receive(device, {"TemUn": 0})
     assert getattr(device, name) is None
@@ -149,27 +168,48 @@ async def test_targets_have_no_default(device, name):
 
 @pytest.mark.parametrize("value", [None, True, 20.0, "20"])
 async def test_target_getters_require_integer(device, value):
-    receive(device, {"TemUn": 0, "HeWatOutTemSet": value, "CoWatOutTemSet": value,
-                     "WatBoxTemSet": value, "HeHomTemSet": value, "CoHomTemSet": value})
-    for name in ("heating_water_target_temperature_c", "cooling_water_target_temperature_c",
-                 "tank_target_temperature_c", "heating_room_target_temperature_c",
-                 "cooling_room_target_temperature_c"):
+    receive(
+        device,
+        {
+            "TemUn": 0,
+            "HeWatOutTemSet": value,
+            "CoWatOutTemSet": value,
+            "WatBoxTemSet": value,
+            "HeHomTemSet": value,
+            "CoHomTemSet": value,
+        },
+    )
+    for name in (
+        "heating_water_target_temperature_c",
+        "cooling_water_target_temperature_c",
+        "tank_target_temperature_c",
+        "heating_room_target_temperature_c",
+        "cooling_room_target_temperature_c",
+    ):
         assert getattr(device, name) is None
 
 
 async def test_target_getters_do_not_clip_and_require_celsius(device):
-    receive(device, {"TemUn": 0, "HeWatOutTemSet": 90, "CoWatOutTemSet": -1,
-                     "WatBoxTemSet": 100, "HeHomTemSet": -5, "CoHomTemSet": 99})
-    names = ("heating_water_target_temperature_c", "cooling_water_target_temperature_c",
-             "tank_target_temperature_c", "heating_room_target_temperature_c",
-             "cooling_room_target_temperature_c")
+    receive(
+        device,
+        {"TemUn": 0, "HeWatOutTemSet": 90, "CoWatOutTemSet": -1, "WatBoxTemSet": 100, "HeHomTemSet": -5, "CoHomTemSet": 99},
+    )
+    names = (
+        "heating_water_target_temperature_c",
+        "cooling_water_target_temperature_c",
+        "tank_target_temperature_c",
+        "heating_room_target_temperature_c",
+        "cooling_room_target_temperature_c",
+    )
     assert [getattr(device, name) for name in names] == [90, -1, 100, -5, 99]
     receive(device, {"TemUn": 1})
     assert all(getattr(device, name) is None for name in names)
 
 
-@pytest.mark.parametrize("name", ["temperature_units", "heating_room_target_temperature_c",
-                                  "cooling_room_target_temperature_c", "cooling_mode_value"])
+@pytest.mark.parametrize(
+    "name",
+    ["temperature_units", "heating_room_target_temperature_c", "cooling_room_target_temperature_c", "cooling_mode_value"],
+)
 async def test_read_only_properties(device, name):
     with pytest.raises(AttributeError):
         setattr(device, name, 0)
@@ -197,8 +237,7 @@ async def test_target_endpoints_emit_only_named_command(device, name, key, minim
 async def test_invalid_target_preserves_pending_value(device, name, key, minimum, maximum, invalid):
     receive(device, {"TemUn": 0})
     setattr(device, name, minimum)
-    value = {"below": minimum - 1, "above": maximum + 1,
-             "float": float(minimum), "bool": True}[invalid]
+    value = {"below": minimum - 1, "above": maximum + 1, "float": float(minimum), "bool": True}[invalid]
     with pytest.raises(ValueError):
         setattr(device, name, value)
     assert getattr(device, name) == minimum
@@ -219,14 +258,18 @@ async def test_three_targets_share_unaugmented_command(device):
 @pytest.mark.parametrize("configuration", [True, False, 1, 4, 0.0, 5.0, "5"])
 async def test_invalid_cooling_configuration(configuration):
     with pytest.raises(ValueError):
-        AirToWaterDevice(DeviceInfo("127.0.0.1", 7000, "001122334455", "ATW"),
-                         cooling_mode_value=configuration)
+        AirToWaterDevice(DeviceInfo("127.0.0.1", 7000, "001122334455", "ATW"), cooling_mode_value=configuration)
 
 
-@pytest.mark.parametrize("mode,wire", [
-    (AirToWaterMode.Heat, 1), (AirToWaterMode.HotWater, 2),
-    (AirToWaterMode.CoolHotWater, 3), (AirToWaterMode.HeatHotWater, 4),
-])
+@pytest.mark.parametrize(
+    "mode,wire",
+    [
+        (AirToWaterMode.Heat, 1),
+        (AirToWaterMode.HotWater, 2),
+        (AirToWaterMode.CoolHotWater, 3),
+        (AirToWaterMode.HeatHotWater, 4),
+    ],
+)
 async def test_named_mode_transitions(device, mode, wire):
     receive(device, {"Pow": 0, "Mod": 99})
     device.mode = mode
@@ -238,8 +281,7 @@ async def test_named_mode_transitions(device, mode, wire):
 
 @pytest.mark.parametrize("code", [0, 5])
 async def test_explicit_cooling_mode(code):
-    unit = AirToWaterDevice(DeviceInfo("127.0.0.1", 7000, "001122334455", "ATW"),
-                            cooling_mode_value=code)
+    unit = AirToWaterDevice(DeviceInfo("127.0.0.1", 7000, "001122334455", "ATW"), cooling_mode_value=code)
     await unit.bind(key="0123456789abcdef", cipher=CipherV1())
     unit.connection_made(Mock(get_extra_info=Mock(return_value=("127.0.0.1", 7000))))
     unit.ready.set()
@@ -259,8 +301,7 @@ async def test_direct_construction_resolves_late_reported_hid(automatic_device):
     unit = automatic_device
     assert unit.hid is None
     assert unit.cooling_mode_value is None
-    receive(unit, {"Pow": 0, "Mod": 1, "TemUn": 0,
-                   "AllInWatTemHi": 132, "AllInWatTemLo": 4})
+    receive(unit, {"Pow": 0, "Mod": 1, "TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": 4})
     with pytest.raises(ValueError):
         unit.mode = AirToWaterMode.Cool
     unit.send.assert_not_awaited()
@@ -275,14 +316,30 @@ async def test_direct_construction_resolves_late_reported_hid(automatic_device):
     assert unit.inlet_water_temperature_c == 32.4
 
 
-@pytest.mark.parametrize("hid", [
-    "unrecognized", "362001000762+U-W06A(P3)V6.04.bin", 123, [], None,
-])
+@pytest.mark.parametrize(
+    "hid",
+    [
+        "unrecognized",
+        "362001000762+U-W06A(P3)V6.04.bin",
+        123,
+        [],
+        None,
+    ],
+)
 async def test_changed_hid_disables_only_automatic_cooling(automatic_device, hid):
     unit = automatic_device
-    receive(unit, {"Mod": 5, "hid": "362001066763+U-W06A(P3)V6.04.bin",
-                   "Pow": 0, "TemUn": 0, "AllInWatTemHi": 132,
-                   "AllInWatTemLo": 4, "HeWatOutTemSet": 35})
+    receive(
+        unit,
+        {
+            "Mod": 5,
+            "hid": "362001066763+U-W06A(P3)V6.04.bin",
+            "Pow": 0,
+            "TemUn": 0,
+            "AllInWatTemHi": 132,
+            "AllInWatTemLo": 4,
+            "HeWatOutTemSet": 35,
+        },
+    )
     assert unit.mode is AirToWaterMode.Cool
     receive(unit, {"hid": hid})
     assert type(unit) is AirToWaterDevice
@@ -303,8 +360,7 @@ async def test_changed_hid_disables_only_automatic_cooling(automatic_device, hid
 
 async def test_changed_hid_rejects_push_and_retains_staged_cooling(automatic_device):
     unit = automatic_device
-    receive(unit, {"Pow": 0, "Mod": 1,
-                   "hid": "362001066763+U-W06A(P3)V6.04.bin"})
+    receive(unit, {"Pow": 0, "Mod": 1, "hid": "362001066763+U-W06A(P3)V6.04.bin"})
     unit.mode = AirToWaterMode.Cool
     receive(unit, {"hid": "unrecognized"})
     with pytest.raises(ValueError):
@@ -343,16 +399,15 @@ async def test_hid_and_local_off_cannot_authorize_cooling(automatic_device, repo
 
 
 @pytest.mark.parametrize("configuration", [True, 3])
-async def test_invalid_profile_cooling_fails_at_resolution(automatic_device, monkeypatch,
-                                                          configuration):
-    monkeypatch.setattr(device_profile, "KNOWN_PROFILES", (
-        device_profile.DeviceProfile(firmware_code="362001066763",
-                                     cooling_mode_value=configuration),
-    ))
+async def test_invalid_profile_cooling_fails_at_resolution(automatic_device, monkeypatch, configuration):
+    monkeypatch.setattr(
+        device_profile,
+        "KNOWN_PROFILES",
+        (device_profile.DeviceProfile(firmware_code="362001066763", cooling_mode_value=configuration),),
+    )
     unit = automatic_device
     assert unit.cooling_mode_value is None
-    receive(unit, {"Pow": 0, "Mod": 1,
-                   "hid": "362001066763+U-W06A(P3)V6.04.bin"})
+    receive(unit, {"Pow": 0, "Mod": 1, "hid": "362001066763+U-W06A(P3)V6.04.bin"})
     with pytest.raises(ValueError, match="^cooling_mode_value must be None, 0 or 5$"):
         _ = unit.cooling_mode_value
     with pytest.raises(ValueError, match="^cooling_mode_value must be None, 0 or 5$"):
@@ -517,19 +572,31 @@ async def test_power_setter_requires_bool(device, value):
     device.send.assert_not_awaited()
 
 
-@pytest.mark.parametrize("wire,expected", [(0, False), (1, True), (None, None),
-                                            (True, None), (0.0, None), (2, None)])
+@pytest.mark.parametrize("wire,expected", [(0, False), (1, True), (None, None), (True, None), (0.0, None), (2, None)])
 async def test_power_getter_requires_integer_wire_value(device, wire, expected):
     receive(device, {"Pow": wire})
     assert device.power is expected
 
 
-@pytest.mark.parametrize("prop,value", [
-    (Props.TEMP_SET, 25), (Wire.ROOM, 20), (Wire.UNIT, 1), (Wire.UNKNOWN, 1),
-    (Wire.POWER, True), (Wire.POWER, 2), (Wire.MODE, True), (Wire.MODE, 99),
-    (Wire.MODE, 5), (Wire.HEATING, 19), (Wire.COOLING, 26), (Wire.TANK, 39),
-    (Wire.HEATING, 35.0), (Wire.COOLING, True),
-])
+@pytest.mark.parametrize(
+    "prop,value",
+    [
+        (Props.TEMP_SET, 25),
+        (Wire.ROOM, 20),
+        (Wire.UNIT, 1),
+        (Wire.UNKNOWN, 1),
+        (Wire.POWER, True),
+        (Wire.POWER, 2),
+        (Wire.MODE, True),
+        (Wire.MODE, 99),
+        (Wire.MODE, 5),
+        (Wire.HEATING, 19),
+        (Wire.COOLING, 26),
+        (Wire.TANK, 39),
+        (Wire.HEATING, 35.0),
+        (Wire.COOLING, True),
+    ],
+)
 async def test_generic_setter_cannot_bypass_command_validation(device, prop, value):
     receive(device, {"Pow": 0, "TemUn": 0})
     device.set_property(prop, value)
@@ -571,9 +638,12 @@ async def test_timeout_retains_dirty_values_until_success(device):
 
 @pytest.mark.parametrize("values", ["val", "p"])
 async def test_result_response_updates_named_readings(device, values):
-    receive(device, {"TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": 4,
-                     "HeWatOutTemSet": 36, "CoWatOutTemSet": 19, "WatBoxTemSet": 51},
-            response="res", values=values)
+    receive(
+        device,
+        {"TemUn": 0, "AllInWatTemHi": 132, "AllInWatTemLo": 4, "HeWatOutTemSet": 36, "CoWatOutTemSet": 19, "WatBoxTemSet": 51},
+        response="res",
+        values=values,
+    )
     assert device.inlet_water_temperature_c == 32.4
     assert device.heating_water_target_temperature_c == 36
     assert device.cooling_water_target_temperature_c == 19
@@ -585,16 +655,36 @@ async def test_status_poll_combines_mid_preset_and_atw_sensors(device, mid):
     device.device_info.mid = mid
     await device.update_state()
     messages = [call.args[0]["pack"] for call in device.send.await_args_list]
-    assert all(message["t"] == "status" and len(message["cols"]) <= 20
-               for message in messages)
+    assert all(message["t"] == "status" and len(message["cols"]) <= 20 for message in messages)
     columns = [column for message in messages for column in message["cols"]]
     assert columns == device._status_columns() + ["hid"]
-    assert {"Pow", "Mod", "TemUn", "AllErr", "HeWatOutTemSet", "CoWatOutTemSet",
-            "WatBoxTemSet", "HeHomTemSet", "CoHomTemSet", "AllInWatTemHi",
-            "AllInWatTemLo", "AllOutWatTemHi", "AllOutWatTemLo", "RmoHomTemHi",
-            "RmoHomTemLo", "WatBoxTemHi", "WatBoxTemLo", "HepOutWatTemHi",
-            "HepOutWatTemLo", "WatBoxElcHeRunSta", "SyAnFroRunSta", "ElcHe1RunSta",
-            "ElcHe2RunSta", "AnFrzzRunSta", "hid"} <= set(columns)
+    assert {
+        "Pow",
+        "Mod",
+        "TemUn",
+        "AllErr",
+        "HeWatOutTemSet",
+        "CoWatOutTemSet",
+        "WatBoxTemSet",
+        "HeHomTemSet",
+        "CoHomTemSet",
+        "AllInWatTemHi",
+        "AllInWatTemLo",
+        "AllOutWatTemHi",
+        "AllOutWatTemLo",
+        "RmoHomTemHi",
+        "RmoHomTemLo",
+        "WatBoxTemHi",
+        "WatBoxTemLo",
+        "HepOutWatTemHi",
+        "HepOutWatTemLo",
+        "WatBoxElcHeRunSta",
+        "SyAnFroRunSta",
+        "ElcHe1RunSta",
+        "ElcHe2RunSta",
+        "AnFrzzRunSta",
+        "hid",
+    } <= set(columns)
     assert len(columns) == len(set(columns))
     if mid == "9300":
         assert set(match_mid_profile(mid).status_columns) <= set(columns)
@@ -603,8 +693,7 @@ async def test_status_poll_combines_mid_preset_and_atw_sensors(device, mid):
     assert device.hid == "362001066763+U-W06A(P3)V6.04.bin"
     device.send.reset_mock()
     await device.update_state()
-    columns = [column for call in device.send.await_args_list
-               for column in call.args[0]["pack"]["cols"]]
+    columns = [column for call in device.send.await_args_list for column in call.args[0]["pack"]["cols"]]
     assert columns == device._status_columns()
     assert "hid" not in columns
 
@@ -626,10 +715,17 @@ async def test_explicit_poll_is_one_exact_request(device, as_tuple, reported_hid
         assert sent == expected
 
 
-@pytest.mark.parametrize("columns,error", [
-    ("Pow", TypeError), (b"Pow", TypeError), ({"Pow"}, TypeError),
-    ([], ValueError), ([""], ValueError), (["Pow", 1], ValueError),
-])
+@pytest.mark.parametrize(
+    "columns,error",
+    [
+        ("Pow", TypeError),
+        (b"Pow", TypeError),
+        ({"Pow"}, TypeError),
+        ([], ValueError),
+        ([""], ValueError),
+        (["Pow", 1], ValueError),
+    ],
+)
 async def test_invalid_explicit_poll_fails_before_bind_or_send(columns, error):
     unit = AirToWaterDevice(DeviceInfo("127.0.0.1", 7000, "001122334455", "ATW"))
     unit.bind = AsyncMock()

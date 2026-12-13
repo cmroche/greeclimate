@@ -6,6 +6,7 @@ simulated. Commands retain requested int32 cache values until synthetic input
 changes them; serial masks do not silently clamp the LAN cache. Strict atomic
 validation replaces native unchecked copies and its past-end command iteration.
 """
+
 from copy import deepcopy
 from datetime import datetime, timedelta
 import json
@@ -21,37 +22,137 @@ W06_SHA = "6e2139501799bc09a846caa59562fc955d9cfbd0b51df0c394e8bce81561507b"
 W05_HID = "362001062030+U-W05MV1.18.bin"
 W06_HID = "362001063012+U-W06TV1.10.bin"
 TABLES = {
-    "w05-fan": ("Pow", "Rotate", "Mod", "WdSpd", "RotateAg", "TmrOn", "TmrAction",
-                "TmrHour", "TmrMin", "estate", "MidType"),
-    "w05-washer": ("Pow", "PauseStart", "Wash", "Mod", "Disinfect", "Dry", "WashDone",
-                   "RmTmrHour", "RmTmrMin", "WorkStatus", "estate1", "estate2", "MidType", "JFerr"),
+    "w05-fan": ("Pow", "Rotate", "Mod", "WdSpd", "RotateAg", "TmrOn", "TmrAction", "TmrHour", "TmrMin", "estate", "MidType"),
+    "w05-washer": (
+        "Pow",
+        "PauseStart",
+        "Wash",
+        "Mod",
+        "Disinfect",
+        "Dry",
+        "WashDone",
+        "RmTmrHour",
+        "RmTmrMin",
+        "WorkStatus",
+        "estate1",
+        "estate2",
+        "MidType",
+        "JFerr",
+    ),
     "w06-metadata": ("MidType",),
     "w06-power": ("Pow", "MidType"),
-    "w06-humidifier": ("Pow", "UV", "Mode", "Sleep", "FogLevel", "Humidity", "HumiditySet",
-                       "TmrOn", "TmrAction", "TmrHour", "TmrMin", "Estate1", "Estate2", "JFerr", "MidType"),
-    "w06-washer": ("Pow", "PauseStart", "Wash", "Mod", "Disinfect", "Dry", "WashDone",
-                   "RmTmrHour", "RmTmrMin", "WorkStatus", "estate1", "estate2", "JFerr", "MidType"),
-    "w06-joylink-fan": ("Power", "Mode", "Wind", "Horizontal", "Vertical", "Timing",
-                        "TimingSetHour", "TimingSetMinute", "Error"),
-    "w06-joylink-humidifier": ("Power", "UV", "Sleep", "Mode", "Wind", "CurrentHumidity",
-                               "HumiditySet", "Timing", "Reserve", "TimingSetHour", "TimingSetMinute", "Error"),
-    "w06-joylink-washer": ("Power", "Work", "Wash", "Mode", "Dry", "DisInfect", "EndTone",
-                           "WorkTimeRemainingHour", "WorkTimeRemainingMinute", "State", "Error"),
+    "w06-humidifier": (
+        "Pow",
+        "UV",
+        "Mode",
+        "Sleep",
+        "FogLevel",
+        "Humidity",
+        "HumiditySet",
+        "TmrOn",
+        "TmrAction",
+        "TmrHour",
+        "TmrMin",
+        "Estate1",
+        "Estate2",
+        "JFerr",
+        "MidType",
+    ),
+    "w06-washer": (
+        "Pow",
+        "PauseStart",
+        "Wash",
+        "Mod",
+        "Disinfect",
+        "Dry",
+        "WashDone",
+        "RmTmrHour",
+        "RmTmrMin",
+        "WorkStatus",
+        "estate1",
+        "estate2",
+        "JFerr",
+        "MidType",
+    ),
+    "w06-joylink-fan": (
+        "Power",
+        "Mode",
+        "Wind",
+        "Horizontal",
+        "Vertical",
+        "Timing",
+        "TimingSetHour",
+        "TimingSetMinute",
+        "Error",
+    ),
+    "w06-joylink-humidifier": (
+        "Power",
+        "UV",
+        "Sleep",
+        "Mode",
+        "Wind",
+        "CurrentHumidity",
+        "HumiditySet",
+        "Timing",
+        "Reserve",
+        "TimingSetHour",
+        "TimingSetMinute",
+        "Error",
+    ),
+    "w06-joylink-washer": (
+        "Power",
+        "Work",
+        "Wash",
+        "Mode",
+        "Dry",
+        "DisInfect",
+        "EndTone",
+        "WorkTimeRemainingHour",
+        "WorkTimeRemainingMinute",
+        "State",
+        "Error",
+    ),
 }
-METADATA = ("apssid", "appsw", "host", "name", "time", "lat", "lon", "vender", "bc", "mid",
-            "model", "series", "brand", "catalog", "country", "hid", "mac", "ver", "HidSvrVer",
-            "InHid", "InHidSvrVer", "OEEPHid", "OEEPHidSvrVer")
+METADATA = (
+    "apssid",
+    "appsw",
+    "host",
+    "name",
+    "time",
+    "lat",
+    "lon",
+    "vender",
+    "bc",
+    "mid",
+    "model",
+    "series",
+    "brand",
+    "catalog",
+    "country",
+    "hid",
+    "mac",
+    "ver",
+    "HidSvrVer",
+    "InHid",
+    "InHidSvrVer",
+    "OEEPHid",
+    "OEEPHidSvrVer",
+)
 
 
-def _integer(value, low=-(1 << 31), high=(1 << 31)-1):
+def _integer(value, low=-(1 << 31), high=(1 << 31) - 1):
     if type(value) is not int or not low <= value <= high:
         raise InvalidPacket("finite-table value must be a bounded integer")
     return value
 
 
 def _text(value, maximum, *, empty=True):
-    if (not isinstance(value, str) or (not empty and not value)
-            or len(value.encode()) > maximum or any(ord(c) < 32 for c in value)):
+    if (
+        not isinstance(value, str)
+        or (not empty and not value)
+        or len(value.encode()) > maximum
+        or any(ord(c) < 32 for c in value)
+    ):
         raise InvalidPacket("finite-table string is invalid or too long")
     return value
 
@@ -84,10 +185,15 @@ def _clock(value):
 
 def _reply(device, inner, uid=0, selector=0, *, newline=True):
     plain = json.dumps(inner, ensure_ascii=False, separators=(",", ":")).encode()
-    if len(plain) >= 1024 or 4*((((len(plain)//16+1)*16)+2)//3) >= 1024:
+    if len(plain) >= 1024 or 4 * ((((len(plain) // 16 + 1) * 16) + 2) // 3) >= 1024:
         raise InvalidPacket("finite-table response exceeds the original 1024-byte scratch buffer")
-    reply = Reply({"t": "pack", "i": selector, "uid": uid, "cid": device.mac, "tcid": ""},
-                  inner, KEY if selector else device.key, CODEC, trailing_newline=newline)
+    reply = Reply(
+        {"t": "pack", "i": selector, "uid": uid, "cid": device.mac, "tcid": ""},
+        inner,
+        KEY if selector else device.key,
+        CODEC,
+        trailing_newline=newline,
+    )
     encode_reply(reply)
     return reply
 
@@ -115,21 +221,26 @@ class FiniteTables:
 
     def _runtime(self, device, state):
         if "_tables" not in state:
-            state["_tables"] = {"time": "1970-01-01 00:00:00", "timers": {},
-                                "host": "", "name": device.name, "svline": [0]*24}
+            state["_tables"] = {
+                "time": "1970-01-01 00:00:00",
+                "timers": {},
+                "host": "",
+                "name": device.name,
+                "svline": [0] * 24,
+            }
         return state["_tables"]
 
     def _advance(self, state, runtime, now):
-        elapsed = max(0.0, now-runtime.get("clock_at", now)) + runtime.get("fraction", 0.0)
+        elapsed = max(0.0, now - runtime.get("clock_at", now)) + runtime.get("fraction", 0.0)
         seconds = int(elapsed)
-        fraction = elapsed-seconds
+        fraction = elapsed - seconds
         if seconds:
             current = _clock(runtime["time"])
-            remaining = datetime.max-current
-            remaining_seconds = remaining.days*86400 + remaining.seconds
+            remaining = datetime.max - current
+            remaining_seconds = remaining.days * 86400 + remaining.seconds
             advanced = min(seconds, remaining_seconds)
             if advanced:
-                value = (current+timedelta(seconds=advanced)).strftime("%Y-%m-%d %H:%M:%S")
+                value = (current + timedelta(seconds=advanced)).strftime("%Y-%m-%d %H:%M:%S")
                 self._time(state, runtime, value)
             if advanced == remaining_seconds:
                 # No source-proven clock wrap: the synthetic calendar saturates.
@@ -138,8 +249,7 @@ class FiniteTables:
 
     def _metadata(self, device, runtime):
         result = dict.fromkeys(METADATA, "")
-        result.update(hid=device.profile.hid, host=runtime["host"], name=runtime["name"],
-                      time=runtime["time"])
+        result.update(hid=device.profile.hid, host=runtime["host"], name=runtime["name"], time=runtime["time"])
         if not self.w05:
             result["rssi"] = 0  # Explicit synthetic RSSI, not a calibrated radio measurement.
         if self.w05:
@@ -149,9 +259,21 @@ class FiniteTables:
     def advertise(self, device, outer):
         state = deepcopy(device.state)
         runtime = self._runtime(device, state)
-        inner = {"t": "dev", "cid": "", "bc": "gree", "catalog": "gree", "mid": device.mid,
-                 "lock": 0, "model": "gree", "name": runtime["name"], "series": "gree",
-                 "vender": "0", "ver": "", "brand": "gree", "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "gree",
+            "catalog": "gree",
+            "mid": device.mid,
+            "lock": 0,
+            "model": "gree",
+            "name": runtime["name"],
+            "series": "gree",
+            "vender": "0",
+            "ver": "",
+            "brand": "gree",
+            "mac": device.mac,
+        }
         return [_reply(device, inner, selector=1)]
 
     def _timer(self, inner):
@@ -165,7 +287,7 @@ class FiniteTables:
         week = inner.get("week")
         if not isinstance(week, list) or len(week) > 7:
             raise InvalidPacket("finite-table timer requires at most seven weekday entries")
-        week = [_integer(value) for value in week] + [0]*(7-len(week))
+        week = [_integer(value) for value in week] + [0] * (7 - len(week))
         commands = inner.get("cmd")
         if not isinstance(commands, list) or len(commands) > 10:
             raise InvalidPacket("finite-table timer requires at most ten command records")
@@ -182,8 +304,17 @@ class FiniteTables:
             if len(names) > 30 or not isinstance(values, list) or len(names) != len(values):
                 raise InvalidPacket("timer command arrays require at most thirty matching entries")
             parsed.append({"mac": macs, "opt": names, "p": [_integer(value) for value in values]})
-        return timer_id, {"id": timer_id, "name": name, "enable": enabled, "hr": hour,
-                          "min": minute, "sec": second, "tz": timezone, "week": week, "cmd": parsed}
+        return timer_id, {
+            "id": timer_id,
+            "name": name,
+            "enable": enabled,
+            "hr": hour,
+            "min": minute,
+            "sec": second,
+            "tz": timezone,
+            "week": week,
+            "cmd": parsed,
+        }
 
     def _command(self, state, runtime, names, values):
         columns, effective = [], []
@@ -207,17 +338,20 @@ class FiniteTables:
             runtime["time"] = value
             return
         # Chosen synthetic scheduler: apply each crossed event once; no flash/radio/physics.
-        if (new-old).days > 366:
+        if (new - old).days > 366:
             raise InvalidPacket("synthetic timer advance is bounded to one year")
         day = old.replace(hour=0, minute=0, second=0)
         while day <= new:
             for record in runtime["timers"].values():
                 event = day.replace(hour=record["hr"], minute=record["min"], second=record["sec"])
                 repeating = any(record["week"])
-                weekday = (event.weekday()+1) % 7
-                if (not record["enable"] and old < event <= new
-                        and event >= datetime(2018, 5, 22, 6, 10, 36)
-                        and (not repeating or record["week"][weekday])):
+                weekday = (event.weekday() + 1) % 7
+                if (
+                    not record["enable"]
+                    and old < event <= new
+                    and event >= datetime(2018, 5, 22, 6, 10, 36)
+                    and (not repeating or record["week"][weekday])
+                ):
                     for command in record["cmd"]:
                         # The original software-timer executor uses the local cache, not a child route.
                         for name, command_value in zip(command["opt"], command["p"]):
@@ -279,8 +413,13 @@ class FiniteTables:
                     break
                 if name in self.fields or name in metadata:
                     columns.append(name)
-            response = {"t": "dat", "mac": device.mac, "r": 0, "cols": columns,
-                        "dat": [state[name] if name in self.fields else metadata[name] for name in columns]}
+            response = {
+                "t": "dat",
+                "mac": device.mac,
+                "r": 0,
+                "cols": columns,
+                "dat": [state[name] if name in self.fields else metadata[name] for name in columns],
+            }
         elif kind == "cmd":
             names, values = _columns(inner.get("opt")), inner.get("p")
             if not isinstance(values, list) or len(names) != len(values):
@@ -301,10 +440,10 @@ class FiniteTables:
             response = {"t": "listT", "total": count, "index": start}
             if runtime["timers"]:
                 response["list"] = [
-                    {field: deepcopy(record[field]) for field in
-                     ("id", "name", "enable", "hr", "min", "sec", "week", "cmd")}
+                    {field: deepcopy(record[field]) for field in ("id", "name", "enable", "hr", "min", "sec", "week", "cmd")}
                     for ordinal, record in enumerate(runtime["timers"].values())
-                    if start <= ordinal <= start+count]
+                    if start <= ordinal <= start + count
+                ]
             newline = False
         elif kind == "surver":
             return []  # Both original request-kind 9 builders have no reply case.
@@ -318,8 +457,15 @@ class FiniteTables:
 
 def _profile(table, mid, hid, sha, suffix):
     state = dict.fromkeys(TABLES[table], 0)
-    return Profile(id="sim-"+suffix, mids=(mid,), hid=hid, source_sha256=sha,
-                   initial_state=state, handler=FiniteTables(table), max_request_bytes=1024)
+    return Profile(
+        id="sim-" + suffix,
+        mids=(mid,),
+        hid=hid,
+        source_sha256=sha,
+        initial_state=state,
+        handler=FiniteTables(table),
+        max_request_bytes=1024,
+    )
 
 
 PROFILES = (

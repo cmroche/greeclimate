@@ -6,13 +6,14 @@ routing, atomic pending-state commits, device-key encryption and cached reply i.
 Timer output is a synthetic six-byte mainboard-facing register, NOT Pow/cache
 readback: the reachable scheduler never calls the root command dispatcher.
 """
+
 from datetime import datetime, timezone
 
 from ..wire import InvalidPacket
 
 
 OPERATIONS = frozenset(("setT", "updateT", "deleteT", "queryT"))
-_CLOCK_THRESHOLD = 0x5b03b45b
+_CLOCK_THRESHOLD = 0x5B03B45B
 _OFF = [23, 59, 59, 23, 59, 59]
 
 
@@ -51,7 +52,7 @@ def _array(value, name, maximum):
 
 
 def _signed(value):
-    value &= 0xffffffff
+    value &= 0xFFFFFFFF
     return value if value < 0x80000000 else value - 0x100000000
 
 
@@ -60,20 +61,19 @@ def _remaining(seconds, clock, valid):
 
 
 def _record(request, clock, valid):
-    seconds = sum(_integer(_member(request, key), key) * scale
-                  for key, scale in (("hr", 3600), ("min", 60), ("sec", 1))) & 0xffffffff
-    week = [_integer(value, "week") for value in
-            _array(_member(request, "week", []), "week", 7)]
+    seconds = (
+        sum(_integer(_member(request, key), key) * scale for key, scale in (("hr", 3600), ("min", 60), ("sec", 1)))
+        & 0xFFFFFFFF
+    )
+    week = [_integer(value, "week") for value in _array(_member(request, "week", []), "week", 7)]
     commands = []
     for item in _array(_member(request, "cmd"), "cmd", 10):
-        macs = [_string(value, "mac") for value in
-                _array(_member(item, "mac", []), "mac", 10)]
+        macs = [_string(value, "mac") for value in _array(_member(item, "mac", []), "mac", 10)]
         options = _member(item, "opt")
         if not isinstance(options, list) or not options:
             raise InvalidPacket("XR timer requires a first opt")
         option = _string(options[0], "opt")
-        parameters = [_integer(value, "p") for value in
-                      _array(_member(item, "p", []), "p", 30)]
+        parameters = [_integer(value, "p") for value in _array(_member(item, "p", []), "p", 30)]
         # Original stores up to30 values but hardcodes optcount1 at query/output.
         commands.append({"mac": macs, "opt": [option], "p": [parameters[0] if parameters else 0]})
     if not commands:
@@ -96,23 +96,29 @@ def _replacement(previous, record):
     if len(record["cmd"]) > len(previous["cmd"]):
         raise InvalidPacket("unsafe XR timer replacement cmd growth")
     for old, new in zip(previous["cmd"], record["cmd"]):
-        if (len(new["mac"]) > len(old["mac"])
-                or len(new["opt"][0].encode()) > len(old["opt"][0].encode())
-                or any(len(value.encode()) > len(before.encode())
-                       for before, value in zip(old["mac"], new["mac"]))):
+        if (
+            len(new["mac"]) > len(old["mac"])
+            or len(new["opt"][0].encode()) > len(old["opt"][0].encode())
+            or any(len(value.encode()) > len(before.encode()) for before, value in zip(old["mac"], new["mac"]))
+        ):
             raise InvalidPacket("unsafe XR timer replacement allocation growth")
-        new["p"][0] = _signed((old["p"][0] & 0xffffff00) | (new["p"][0] & 255))
+        new["p"][0] = _signed((old["p"][0] & 0xFFFFFF00) | (new["p"][0] & 255))
     return record
 
 
 def _query_record(record):
     seconds = record["_seconds"]
     return {
-        "id": record["id"], "name": record["name"], "enable": record["enable"],
-        "hr": seconds // 3600, "min": seconds % 3600 // 60, "sec": seconds % 60,
+        "id": record["id"],
+        "name": record["name"],
+        "enable": record["enable"],
+        "hr": seconds // 3600,
+        "min": seconds % 3600 // 60,
+        "sec": seconds % 60,
         "week": record["week"].copy(),
-        "cmd": [{"mac": command["mac"].copy(), "opt": command["opt"].copy(),
-                 "p": command["p"].copy()} for command in record["cmd"]],
+        "cmd": [
+            {"mac": command["mac"].copy(), "opt": command["opt"].copy(), "p": command["p"].copy()} for command in record["cmd"]
+        ],
     }
 
 
@@ -132,11 +138,10 @@ def handle_timer(device, state, request):
         count = _integer(_member(request, "count"), "count") & 255
         response = {"t": "listT", "total": count, "index": index}
         if records:
-            response["list"] = [_query_record(record) for record in records[index:index + count + 1]]
+            response["list"] = [_query_record(record) for record in records[index : index + count + 1]]
         return response
     identifier = _integer(_member(request, "id"), "id") & 255
-    position = next((index for index, record in enumerate(records)
-                     if record["id"] == identifier), None)
+    position = next((index for index, record in enumerate(records) if record["id"] == identifier), None)
     if operation == "deleteT":
         if position is None:
             return {"t": "resT", "r": 200}
@@ -151,12 +156,17 @@ def handle_timer(device, state, request):
             records = [*records, record]
         else:
             record = _replacement(records[position], record)
-            records = [*records[:position], record, *records[position + 1:]]
+            records = [*records[:position], record, *records[position + 1 :]]
         # Native flash window is <0x2000 and may overrun its last write; keep the
         # entire serialized list in bounds before committing any replacement.
-        size = sum(0x40 + sum(0x7a + len(command["opt"][0].encode()) + 1
-                             + sum(len(mac.encode()) + 1 for mac in command["mac"])
-                             for command in item["cmd"]) for item in records)
+        size = sum(
+            0x40
+            + sum(
+                0x7A + len(command["opt"][0].encode()) + 1 + sum(len(mac.encode()) + 1 for mac in command["mac"])
+                for command in item["cmd"]
+            )
+            for item in records
+        )
         if size > 0x2000:
             return {"t": "resT", "r": 500} if operation == "setT" else None
         if not record["enable"] and record["_remaining"] < 0:

@@ -20,9 +20,18 @@ GENERIC_KEY = b"a3K8Bx%2r8Y7#xDh"
 def device_for(monkeypatch):
     monkeypatch.setattr("gree_emulator.profiles.voice.time.monotonic", lambda: 1000)
     profile = PROFILES[VECTOR["profile"]]
-    return EmulatedDevice("voice368", VECTOR["mac"], "voice368", VECTOR["mid"],
-                          VECTOR["key"].encode(), profile, dict(profile.initial_state),
-                          room_c=None, ambient_c=None, last_step=1000)
+    return EmulatedDevice(
+        "voice368",
+        VECTOR["mac"],
+        "voice368",
+        VECTOR["mid"],
+        VECTOR["key"].encode(),
+        profile,
+        dict(profile.initial_state),
+        room_c=None,
+        ambient_c=None,
+        last_step=1000,
+    )
 
 
 def unpack(reply, key):
@@ -36,9 +45,15 @@ def unpack(reply, key):
 def exchange(device, inner, index=0):
     key = GENERIC_KEY if index else device.key
     ciphertext = AES.new(key, AES.MODE_ECB).encrypt(pad(json.dumps(inner, separators=(",", ":")).encode(), 16))
-    outer = {"t": "pack", "i": index, "uid": -7, "cid": "app", "tcid": device.mac,
-             "pack": base64.b64encode(ciphertext).decode()}
-    reply, = device.profile.handler.handle(device, outer)
+    outer = {
+        "t": "pack",
+        "i": index,
+        "uid": -7,
+        "cid": "app",
+        "tcid": device.mac,
+        "pack": base64.b64encode(ciphertext).decode(),
+    }
+    (reply,) = device.profile.handler.handle(device, outer)
     envelope, result = unpack(reply, key)
     assert envelope == {"t": "pack", "i": index, "uid": -7, "cid": device.mac, "tcid": ""}
     return result
@@ -46,17 +61,26 @@ def exchange(device, inner, index=0):
 
 def test_older_voice_discovery_bind_and_every_source_getter(monkeypatch):
     device = device_for(monkeypatch)
-    reply, = device.profile.handler.advertise(device, {"t": "scan"})
+    (reply,) = device.profile.handler.advertise(device, {"t": "scan"})
     _, advertisement = unpack(reply, GENERIC_KEY)
     assert advertisement == VECTOR["advertisement"]
     assert exchange(device, {"t": "bind", "mac": device.mac}, 1) == {
-        "t": "bindok", "mac": device.mac, "r": 200, "key": VECTOR["key"]}
+        "t": "bindok",
+        "mac": device.mac,
+        "r": 200,
+        "key": VECTOR["key"],
+    }
     names = list(VECTOR["initial_getters"])
     for start in range(0, len(names), 5):
-        selected = names[start:start + 5]
+        selected = names[start : start + 5]
         result = exchange(device, {"t": "status", "mac": device.mac, "cols": selected})
-        assert result == {"t": "dat", "mac": device.mac, "r": 200, "cols": selected,
-                          "dat": [value for name in selected for value in VECTOR["initial_getters"][name]]}
+        assert result == {
+            "t": "dat",
+            "mac": device.mac,
+            "r": 200,
+            "cols": selected,
+            "dat": [value for name in selected for value in VECTOR["initial_getters"][name]],
+        }
     assert device.room_c is device.ambient_c is None
 
 
@@ -64,8 +88,7 @@ def test_older_voice_requested_ack_and_independent_fresh_status(monkeypatch):
     device = device_for(monkeypatch)
     for vector in VECTOR["commands"]:
         result = exchange(device, {"t": "cmd", "opt": vector["opt"], "p": vector["p"]})
-        assert result == {"t": "res", "mac": device.mac, "r": 200,
-                          "opt": vector["opt"], "p": vector["expected_ack_p"]}
+        assert result == {"t": "res", "mac": device.mac, "r": 200, "opt": vector["opt"], "p": vector["expected_ack_p"]}
         result = exchange(device, {"t": "status", "mac": device.mac, "cols": vector["fresh_cols"]})
         assert result["dat"] == vector["fresh_dat"]
     other = device_for(monkeypatch)
@@ -90,10 +113,31 @@ def test_voice368_every_selector_has_source_specific_command_and_fresh_getter(mo
     result = exchange(device, {"t": "cmd", "opt": [name], "p": [value]})
     assert result["opt"] == [name]
     if name in (
-        "Pow", "Mod", "SwhSlp", "SwhSw", "WdSpd", "SetTem", "Blo", "Health",
-        "Lig", "TemUn", "TemRec", "Air", "SwUpDn", "SwingLfRig", "SvSt", "StHt",
-        "Intellblo1", "AirOpen", "SlpMod", "Tur", "Quiet", "VoltErr", "CurrErr",
-        "PowerErr", "RelayErr",
+        "Pow",
+        "Mod",
+        "SwhSlp",
+        "SwhSw",
+        "WdSpd",
+        "SetTem",
+        "Blo",
+        "Health",
+        "Lig",
+        "TemUn",
+        "TemRec",
+        "Air",
+        "SwUpDn",
+        "SwingLfRig",
+        "SvSt",
+        "StHt",
+        "Intellblo1",
+        "AirOpen",
+        "SlpMod",
+        "Tur",
+        "Quiet",
+        "VoltErr",
+        "CurrErr",
+        "PowerErr",
+        "RelayErr",
     ):
         expected = [65535]
     elif name in ("ProTimePow", "ProTimeLen", "ProTimeReminder", "SendButton", "Studied"):
@@ -124,40 +168,47 @@ def test_voice368_every_selector_has_source_specific_command_and_fresh_getter(mo
     assert fresh["dat"] == stored * 2
 
 
-@pytest.mark.parametrize(("power", "expected"), [
-    (-1.25, 0), (0.99, 0), (123.75, 123), (16777217, 16777216),
-    (4294967296, 4294967295),
-])
+@pytest.mark.parametrize(
+    ("power", "expected"),
+    [
+        (-1.25, 0),
+        (0.99, 0),
+        (123.75, 123),
+        (16777217, 16777216),
+        (4294967296, 4294967295),
+    ],
+)
 def test_voice368_original_unsigned_float32_energy_getter(monkeypatch, power, expected):
     device = device_for(monkeypatch)
     device.profile.handler.validate_state({"_power": power})
     device.state["_power"] = power
-    result = exchange(device, {"t": "status", "mac": device.mac,
-                               "cols": ["RealTimePower", "RealTimePower"]})
+    result = exchange(device, {"t": "status", "mac": device.mac, "cols": ["RealTimePower", "RealTimePower"]})
     assert result["dat"] == [expected, expected]
 
 
-@pytest.mark.parametrize(("power", "active", "ticks", "reminder", "expected"), [
-    (4, 1, 3599, 0, (0, 0, 0)),
-    (5, 0, 3599, 0, (0, 0, 0)),
-    (5, 1, 3599, 0, (1, 1, 0)),
-    (6, 0, 3599, 0, (1, 1, 0)),
-    (4, 1, 17, 1, (0, 1, 17)),
-    (5, 1, 17, 1, (1, 1, 17)),
-    (6, 1, 17, 2, (2, 1, 17)),
-])
-def test_voice368_guard_original_threshold_and_reminder_branches(
-        monkeypatch, power, active, ticks, reminder, expected):
+@pytest.mark.parametrize(
+    ("power", "active", "ticks", "reminder", "expected"),
+    [
+        (4, 1, 3599, 0, (0, 0, 0)),
+        (5, 0, 3599, 0, (0, 0, 0)),
+        (5, 1, 3599, 0, (1, 1, 0)),
+        (6, 0, 3599, 0, (1, 1, 0)),
+        (4, 1, 17, 1, (0, 1, 17)),
+        (5, 1, 17, 1, (1, 1, 17)),
+        (6, 1, 17, 2, (2, 1, 17)),
+    ],
+)
+def test_voice368_guard_original_threshold_and_reminder_branches(monkeypatch, power, active, ticks, reminder, expected):
     device = device_for(monkeypatch)
     now = [1000.0]
     monkeypatch.setattr("gree_emulator.profiles.voice.time.monotonic", lambda: now[0])
     exchange(device, {"t": "status", "mac": device.mac, "cols": []})
-    device.state.update(ProTimePow=1, ProTimeLen=1, ProTimeReminder=reminder,
-                        _power=power, _guard_active=active, _guard_ticks=ticks)
+    device.state.update(
+        ProTimePow=1, ProTimeLen=1, ProTimeReminder=reminder, _power=power, _guard_active=active, _guard_ticks=ticks
+    )
     now[0] += 1
     result = exchange(device, {"t": "status", "mac": device.mac, "cols": ["ProTimeReminder"]})
-    assert (result["dat"][0], device.state["_guard_active"],
-            device.state["_guard_ticks"]) == expected
+    assert (result["dat"][0], device.state["_guard_active"], device.state["_guard_ticks"]) == expected
 
 
 def test_voice368_ir_audio_guard_order_and_clock_are_per_device(monkeypatch):
@@ -166,12 +217,14 @@ def test_voice368_ir_audio_guard_order_and_clock_are_per_device(monkeypatch):
     assert device.state["_ir_state"] == 5
     assert exchange(device, {"t": "cmd", "opt": ["Studied"], "p": [2]})["p"] == [2]
     assert exchange(device, {"t": "cmd", "opt": ["DelButton"], "p": [[1, -1]]})["p"] == [26]
-    assert exchange(device, {"t": "status", "mac": device.mac,
-                             "cols": ["Studied", "AddButton", "RefBtnList"]})["dat"] == [0, 0, [], []]
-    assert exchange(device, {"t": "cmd", "opt": ["VoiceGate", "Unknown"],
-                             "p": [-1, 0]})["p"] == [-1]
-    assert exchange(device, {"t": "cmd", "opt": ["VoiceVolume", "Unknown"],
-                             "p": [65537, 0]})["p"] == [65537]
+    assert exchange(device, {"t": "status", "mac": device.mac, "cols": ["Studied", "AddButton", "RefBtnList"]})["dat"] == [
+        0,
+        0,
+        [],
+        [],
+    ]
+    assert exchange(device, {"t": "cmd", "opt": ["VoiceGate", "Unknown"], "p": [-1, 0]})["p"] == [-1]
+    assert exchange(device, {"t": "cmd", "opt": ["VoiceVolume", "Unknown"], "p": [65537, 0]})["p"] == [65537]
     assert device.state["_audio_count"] == 0
     assert (device.state["_saved_gate"], device.state["_saved_volume"]) == (65535, 1)
     assert exchange(device, {"t": "cmd", "opt": ["VoiceVolume"], "p": [9]})["p"] == []
@@ -182,9 +235,11 @@ def test_voice368_ir_audio_guard_order_and_clock_are_per_device(monkeypatch):
     assert (device.state["Tur"], device.state["Quiet"]) == (0, 0)
     exchange(device, {"t": "cmd", "opt": ["time"], "p": ["2024-02-29 23:59:59"]})
     other = device_for(monkeypatch)
-    assert exchange(other, {"t": "status", "mac": other.mac,
-                            "cols": ["VoiceGate", "ProTimePow", "time"]})["dat"] == [
-                                0, 0, "1970-01-01 00:00:00"]
+    assert exchange(other, {"t": "status", "mac": other.mac, "cols": ["VoiceGate", "ProTimePow", "time"]})["dat"] == [
+        0,
+        0,
+        "1970-01-01 00:00:00",
+    ]
 
 
 def test_voice368_ir_total_count_boundary_keeps_general_cache_without_action_ack(monkeypatch):
@@ -193,9 +248,7 @@ def test_voice368_ir_total_count_boundary_keeps_general_cache_without_action_ack
     result = exchange(device, {"t": "cmd", "opt": names, "p": [28] + [0] * 44})
     assert result["opt"] == names and result["p"] == [0] * 44
     assert "_ir_state" not in device.state
-    assert exchange(device, {"t": "status", "mac": device.mac,
-                             "cols": ["AddButton", "RefBtnList"]})["dat"] == [28, [], []]
+    assert exchange(device, {"t": "status", "mac": device.mac, "cols": ["AddButton", "RefBtnList"]})["dat"] == [28, [], []]
     assert exchange(device, {"t": "cmd", "opt": ["AddButton"], "p": [28]})["p"] == [26]
     assert device.state["_ir_state"] == 5
-    assert exchange(device, {"t": "status", "mac": device.mac,
-                             "cols": ["AddButton"]})["dat"] == [0]
+    assert exchange(device, {"t": "status", "mac": device.mac, "cols": ["AddButton"]})["dat"] == [0]

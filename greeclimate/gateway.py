@@ -115,7 +115,8 @@ class GatewayDevice(Device):
     def _bound_envelope(self, obj) -> bool:
         root = _canonical_mac(self.device_info.mac)
         return (
-            type(obj.get("i")) is int and obj["i"] == 0
+            type(obj.get("i")) is int
+            and obj["i"] == 0
             and _canonical_mac(obj.get("cid")) == root
             and obj.get("tcid") in (None, "", "app")
         )
@@ -132,7 +133,8 @@ class GatewayDevice(Device):
         if mac is not None and mac != root:
             child = self._children.get(mac)
             if (
-                response not in ("dat", "res") or child is None
+                response not in ("dat", "res")
+                or child is None
                 or not child._is_current_member()
                 or ("cid" in pack and _canonical_mac(pack["cid"]) != root)
             ):
@@ -225,7 +227,7 @@ class GatewayDevice(Device):
             await self._qualify(context)
             offset, total = 0, None
             while True:
-                if self._inventory_serial == 0x7fffffff:
+                if self._inventory_serial == 0x7FFFFFFF:
                     raise ValueError("Gateway inventory transaction UID space exhausted")
                 waiter = self._loop.create_future()
                 self._page_waiter = waiter
@@ -278,10 +280,7 @@ class GatewayDevice(Device):
             return
         envelope = self._response_envelope
         # Original wrappers echo the outer UID for every qualified dialect.
-        if (
-            not isinstance(envelope, dict) or type(envelope.get("uid")) is not int
-            or envelope["uid"] != self._page_uid
-        ):
+        if not isinstance(envelope, dict) or type(envelope.get("uid")) is not int or envelope["uid"] != self._page_uid:
             return
         page = parse_inventory_page(pack)
         if page is None or page["i"] != self._page_offset:
@@ -306,9 +305,12 @@ class GatewayDevice(Device):
         name = record.get("name")
         name = name if isinstance(name, str) and name else (child.device_info.mac if child else spelling)
         info = DeviceInfo(
-            self.device_info.ip, self.device_info.port,
-            child.device_info.mac if child else spelling, name,
-            model=record.get("model"), mid=mid,
+            self.device_info.ip,
+            self.device_info.port,
+            child.device_info.mac if child else spelling,
+            name,
+            model=record.get("model"),
+            mid=mid,
         )
         info.lock = record.get("lock")
         if child is None or child.device_info.mid != mid:
@@ -367,13 +369,19 @@ class GatewayChildDevice(Device):
 
     def _is_current_member(self) -> bool:
         return (
-            not self._closed and not self.gateway._closed and self._routable
+            not self._closed
+            and not self.gateway._closed
+            and self._routable
             and self._observed_context == self.gateway._context
-            and self.gateway._dialect is not None and self.gateway.ready.is_set()
-            and self.gateway._transport is not None and self.gateway.device_cipher is not None
+            and self.gateway._dialect is not None
+            and self.gateway.ready.is_set()
+            and self.gateway._transport is not None
+            and self.gateway.device_cipher is not None
             and self.gateway._children.get(_canonical_mac(self.device_info.mac)) is self
-            and (self.gateway._dialect != "commercial"
-                 or self.gateway._commercial_active == _canonical_mac(self.device_info.mac))
+            and (
+                self.gateway._dialect != "commercial"
+                or self.gateway._commercial_active == _canonical_mac(self.device_info.mac)
+            )
         )
 
     def _require_role(self) -> None:
@@ -460,9 +468,12 @@ class GatewayChildDevice(Device):
         pack = obj.get("pack") if isinstance(obj, dict) else None
         root, child = _canonical_mac(self.gateway.device_info.mac), _canonical_mac(self.device_info.mac)
         if (
-            not isinstance(pack, dict) or obj.get("t") != Commands.PACK.value
-            or obj.get("cid") != "app" or _canonical_mac(obj.get("tcid")) != root
-            or type(obj.get("i")) is not int or obj["i"] != 0
+            not isinstance(pack, dict)
+            or obj.get("t") != Commands.PACK.value
+            or obj.get("cid") != "app"
+            or _canonical_mac(obj.get("tcid")) != root
+            or type(obj.get("i")) is not int
+            or obj["i"] != 0
             or pack.get("t") not in (Commands.STATUS.value, Commands.CMD.value)
             or ("cid" in pack and _canonical_mac(pack["cid"]) != root)
         ):
@@ -471,8 +482,7 @@ class GatewayChildDevice(Device):
             valid_route = _canonical_mac(pack.get("mac")) == child and "sub" not in pack
         else:
             valid_route = _canonical_mac(pack.get("sub")) == child and (
-                "mac" not in pack if self.gateway._dialect == "commercial"
-                else _canonical_mac(pack.get("mac")) == root
+                "mac" not in pack if self.gateway._dialect == "commercial" else _canonical_mac(pack.get("mac")) == root
             )
         if not valid_route:
             raise ValueError("Gateway child packet has a conflicting routed identity")

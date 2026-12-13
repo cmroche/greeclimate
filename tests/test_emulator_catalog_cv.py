@@ -1,4 +1,5 @@
 """Independent source literals and declared synthetic CV readout policies."""
+
 import asyncio
 from copy import deepcopy
 import json
@@ -25,15 +26,18 @@ MAC = "020000000001"
 @pytest.mark.parametrize(("version", "source_index"), (("v2", 0), ("v7", 1)))
 async def test_cv_full_source_topology_unmodified_client_bind_and_hid(version, source_index):
     source = FIXTURE["sources"][source_index]
-    records = [{"id": "root", "profile": f"sim-w06c-{version}", "mid": "9100",
-                "name": "CV source fixture", "mac": MAC}]
-    for suffix, (mid, name) in enumerate(zip(
-            ("910001", "910002", "910003"), ("GreeHot", "GreeAc", "GreeHeat")), 1):
-        records.append({
-            "id": ("water", "ac", "heat")[suffix - 1],
-            "profile": f"sim-w06c-{version}-{mid}", "mid": mid,
-            "parent": "root", "name": name, "mac": MAC + f"{suffix:02x}",
-        })
+    records = [{"id": "root", "profile": f"sim-w06c-{version}", "mid": "9100", "name": "CV source fixture", "mac": MAC}]
+    for suffix, (mid, name) in enumerate(zip(("910001", "910002", "910003"), ("GreeHot", "GreeAc", "GreeHeat")), 1):
+        records.append(
+            {
+                "id": ("water", "ac", "heat")[suffix - 1],
+                "profile": f"sim-w06c-{version}-{mid}",
+                "mid": mid,
+                "parent": "root",
+                "name": name,
+                "mac": MAC + f"{suffix:02x}",
+            }
+        )
     with cli_server(records) as (address, identities):
         assert set(identities) == {"root", "water", "ac", "heat"}
         assert identities["root"]["mac"] == MAC
@@ -66,20 +70,26 @@ async def test_cv_full_source_topology_unmodified_client_bind_and_hid(version, s
 def devices(version="v2"):
     profiles = {profile.id: profile for profile in family.PROFILES}
     profile = profiles[f"sim-w06c-{version}"]
-    root = EmulatedDevice("root", MAC, "CV source fixture", "9100", KEY,
-                          profile, dict(profile.initial_state), room_c=None, ambient_c=None)
-    for suffix, (mid, name) in enumerate(zip(
-            ("910001", "910002", "910003"), ("GreeHot", "GreeAc", "GreeHeat")), 1):
+    root = EmulatedDevice(
+        "root", MAC, "CV source fixture", "9100", KEY, profile, dict(profile.initial_state), room_c=None, ambient_c=None
+    )
+    for suffix, (mid, name) in enumerate(zip(("910001", "910002", "910003"), ("GreeHot", "GreeAc", "GreeHeat")), 1):
         child = profiles[f"sim-w06c-{version}-{mid}"]
-        root.children.append(EmulatedDevice(
-            mid, MAC + f"{suffix:02x}", name, mid, KEY, child,
-            dict(child.initial_state), room_c=None, ambient_c=None))
+        root.children.append(
+            EmulatedDevice(
+                mid, MAC + f"{suffix:02x}", name, mid, KEY, child, dict(child.initial_state), room_c=None, ambient_c=None
+            )
+        )
     return root
 
 
 def exchange(root, inner, index=0, uid=17, peer="peer", target=MAC):
-    request = Reply({"t": "pack", "i": index, "uid": uid, "cid": peer, "tcid": target},
-                    inner, KEY if index & 255 == 0 else family.GENERIC_KEY, family.CODEC)
+    request = Reply(
+        {"t": "pack", "i": index, "uid": uid, "cid": peer, "tcid": target},
+        inner,
+        KEY if index & 255 == 0 else family.GENERIC_KEY,
+        family.CODEC,
+    )
     return root.profile.handler.handle(root, decode_outer(encode_reply(request)))
 
 
@@ -94,7 +104,7 @@ def test_every_finite_getter_and_ragged_metadata(version):
     assert list(family.NAMES) == FIXTURE["names"]
     for target in (root, *root.children):
         for start in range(0, len(FIXTURE["names"]), 10):
-            names = FIXTURE["names"][start:start + 10]
+            names = FIXTURE["names"][start : start + 10]
             response = exchange(root, {"t": "status", "mac": target.mac, "cols": names})[0]
             expected = []
             for name in names:
@@ -110,8 +120,7 @@ def test_every_finite_getter_and_ragged_metadata(version):
                         expected.append(FIXTURE["metadata_values"][name])
                 elif target is not root:
                     expected.append(0)
-            assert response.inner == {"t": "dat", "r": 200, "mac": target.mac,
-                                      "cols": names, "dat": expected}
+            assert response.inner == {"t": "dat", "r": 200, "mac": target.mac, "cols": names, "dat": expected}
             assert response.outer["i"] == 0
             assert response.key == KEY
 
@@ -120,10 +129,15 @@ def test_command_requested_ack_differs_from_byte_storage():
     root = devices()
     child = root.children[0]
     vector = FIXTURE["command_vector"]
-    response = exchange(root, {"t": "cmd", "sub": child.mac,
-                               "opt": vector["names"], "p": vector["requested"]})[0]
-    assert response.inner == {"t": "res", "r": 200, "mac": child.mac,
-                              "opt": vector["names"], "p": vector["ack_p"], "val": vector["ack_val"]}
+    response = exchange(root, {"t": "cmd", "sub": child.mac, "opt": vector["names"], "p": vector["requested"]})[0]
+    assert response.inner == {
+        "t": "res",
+        "r": 200,
+        "mac": child.mac,
+        "opt": vector["names"],
+        "p": vector["ack_p"],
+        "val": vector["ack_val"],
+    }
     assert exchange(root, {"t": "status", "mac": child.mac, "cols": ["Pow"]})[0].inner["dat"] == [1]
     response = exchange(root, {"t": "cmd", "sub": child.mac, "opt": ["Wstate"], "p": [257]})[0]
     assert response.inner["p"] == response.inner["val"] == [257]
@@ -134,16 +148,13 @@ def test_command_requested_ack_differs_from_byte_storage():
 def test_unknown_first_hole_duplicates_and_exact_capacity():
     root = devices()
     child = root.children[0]
-    response = exchange(root, {"t": "status", "mac": child.mac,
-                               "cols": ["Pow", "unknown", "country", "Pow"]})[0].inner
+    response = exchange(root, {"t": "status", "mac": child.mac, "cols": ["Pow", "unknown", "country", "Pow"]})[0].inner
     assert response["cols"] == ["Pow", "country", "Pow"]
     assert response["dat"] == [0, 0]
-    assert exchange(root, {"t": "status", "mac": child.mac,
-                           "cols": ["Pow", "", "Wstate"]})[0].inner["cols"] == ["Pow"]
+    assert exchange(root, {"t": "status", "mac": child.mac, "cols": ["Pow", "", "Wstate"]})[0].inner["cols"] == ["Pow"]
     response = exchange(root, {"t": "status", "mac": child.mac, "cols": ["Pow"] * 50})[0].inner
     assert response["cols"] == response["dat"] == []
-    response = exchange(root, {"t": "cmd", "sub": child.mac,
-                               "opt": ["Pow"] * 50, "p": [1] * 50})[0].inner
+    response = exchange(root, {"t": "cmd", "sub": child.mac, "opt": ["Pow"] * 50, "p": [1] * 50})[0].inner
     assert response["opt"] == response["p"] == response["val"] == []
     assert exchange(root, {"t": "status", "mac": child.mac, "cols": ["Pow"]})[0].inner["dat"] == [1]
 
@@ -153,8 +164,7 @@ def test_invalid_batch_is_atomic_and_recovery_works():
     root.profile.handler.advertise(root, {"t": "scan"})
     before = deepcopy(root.state), deepcopy(root.children[0].state)
     with pytest.raises(InvalidPacket):
-        exchange(root, {"t": "cmd", "sub": root.children[0].mac,
-                        "opt": ["Pow", "SetTemInt"], "p": [1, 999]})
+        exchange(root, {"t": "cmd", "sub": root.children[0].mac, "opt": ["Pow", "SetTemInt"], "p": [1, 999]})
     assert (root.state, root.children[0].state) == before
     with pytest.raises(InvalidPacket):
         exchange(root, {"t": "cmd", "sub": root.children[0].mac, "opt": ["Pow"], "p": [True]})
@@ -180,16 +190,14 @@ def test_topology_scan_enumeration_and_key_index_semantics():
     with pytest.raises(InvalidPacket):
         exchange(root, {"t": "status", "mac": MAC, "cols": ["hid"]}, target="ffffffffffff")
     with pytest.raises(InvalidPacket):
-        root.profile.handler.handle(root, {"t": "pack", "i": 2, "uid": 0,
-                                           "cid": "peer", "tcid": MAC, "pack": {"t": "bind"}})
+        root.profile.handler.handle(root, {"t": "pack", "i": 2, "uid": 0, "cid": "peer", "tcid": MAC, "pack": {"t": "bind"}})
 
 
 def test_metadata_clock_and_local_acceptance_are_not_external_actions():
     root = devices()
     root.profile.handler.handle(root, {"t": "tm", "time": "2026-10-01 12:34:56"})
     assert exchange(root, {"t": "status", "mac": MAC, "cols": ["time"]})[0].inner["dat"] == ["2026-00-01 12:34:56"]
-    response = root.profile.handler.handle(root, {"t": "wlan", "ssid": "synthetic",
-                                                 "psw": "synthetic", "host": ""})[0]
+    response = root.profile.handler.handle(root, {"t": "wlan", "ssid": "synthetic", "psw": "synthetic", "host": ""})[0]
     assert response.inner == {"t": "ret", "r": 200, "mac": MAC}
     assert response.outer["i"] == 2
     response = exchange(root, {"t": "upgrade", "url": "http://synthetic.invalid/device.bin"})[0]
@@ -201,14 +209,37 @@ def test_metadata_clock_and_local_acceptance_are_not_external_actions():
 
 def test_schedule_integration_and_independent_restart():
     root = devices()
-    request = {"t": "setT", "id": 2, "enable": 0, "hr": 0, "min": 0, "sec": 0,
-               "tz": 0, "name": "synthetic", "week": [0] * 7,
-               "cmd": [{"mac": [root.children[1].mac], "opt": ["Pow"], "p": [1]}]}
+    request = {
+        "t": "setT",
+        "id": 2,
+        "enable": 0,
+        "hr": 0,
+        "min": 0,
+        "sec": 0,
+        "tz": 0,
+        "name": "synthetic",
+        "week": [0] * 7,
+        "cmd": [{"mac": [root.children[1].mac], "opt": ["Pow"], "p": [1]}],
+    }
     assert exchange(root, request)[0].inner == {"t": "resT", "r": 200}
     listing = exchange(root, {"t": "queryT", "index": 2, "count": 3})[0].inner
-    assert listing == {"t": "listT", "total": 10, "index": 2, "list": [
-        {"id": 2, "name": "synthetic", "enable": 0, "hr": 0, "min": 0, "sec": 0,
-         "week": [0] * 7, "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [1]}]}]}
+    assert listing == {
+        "t": "listT",
+        "total": 10,
+        "index": 2,
+        "list": [
+            {
+                "id": 2,
+                "name": "synthetic",
+                "enable": 0,
+                "hr": 0,
+                "min": 0,
+                "sec": 0,
+                "week": [0] * 7,
+                "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [1]}],
+            }
+        ],
+    }
     assert exchange(root, {"t": "status", "mac": root.children[1].mac, "cols": ["Pow"]})[0].inner["dat"] == [0]
     assert root.state["_cv"]["queue"] == 3
     other = devices()
@@ -230,22 +261,26 @@ def test_generated_child_identity_follows_seeded_parent_across_reorder():
     assert first["water"].mac == first["root"].mac + "01"
     assert first["heat"].mac == first["root"].mac + "03"
     assert {name: (device.mac, device.key) for name, device in first.items()} == {
-        name: (device.mac, device.key) for name, device in reordered.items()}
+        name: (device.mac, device.key) for name, device in reordered.items()
+    }
 
 
 def test_explicit_child_identity_is_validated_not_rewritten():
     from gree_emulator.__main__ import load_config
 
-    config = {"seed": "cv-explicit", "devices": [
-        {"id": "root", "profile": "sim-w06c-v2", "mid": "9100", "mac": MAC},
-        {"id": "water", "profile": "sim-w06c-v2-910001", "mid": "910001",
-         "parent": "root", "mac": "02000000000201"},
-    ]}
+    config = {
+        "seed": "cv-explicit",
+        "devices": [
+            {"id": "root", "profile": "sim-w06c-v2", "mid": "9100", "mac": MAC},
+            {"id": "water", "profile": "sim-w06c-v2-910001", "mid": "910001", "parent": "root", "mac": "02000000000201"},
+        ],
+    }
     with pytest.raises(ValueError, match="root MAC"):
         load_config(config)
     config["devices"][1]["mac"] = MAC + "01"
     devices_by_id = {device.id: device for device in load_config(config)[2]}
     assert devices_by_id["water"].mac == MAC + "01"
+
 
 @pytest.mark.parametrize("version", ("v2", "v7"))
 async def test_source_plaintext_ingress_routes_only_to_admitted_families(version):
@@ -257,13 +292,21 @@ async def test_source_plaintext_ingress_routes_only_to_admitted_families(version
     profiles = {
         "small": SMALL_PROFILES[0],
         "old-dom": OLD_DOM_PROFILES[0],
-        "descriptor": next(profile for profile in SMALL_PROFILES
-                           if profile.id == "sim-w04r-v203-air"),
+        "descriptor": next(profile for profile in SMALL_PROFILES if profile.id == "sim-w04r-v203-air"),
         "builtin-wlan": M26S_PROFILES[0],
     }
     others = [
-        EmulatedDevice(name, f"02000000000{index}", name, profile.mids[0], KEY, profile,
-                       dict(profile.initial_state), room_c=None, ambient_c=None)
+        EmulatedDevice(
+            name,
+            f"02000000000{index}",
+            name,
+            profile.mids[0],
+            KEY,
+            profile,
+            dict(profile.initial_state),
+            room_c=None,
+            ambient_c=None,
+        )
         for index, (name, profile) in enumerate(profiles.items(), 2)
     ]
     strict = others
@@ -295,9 +338,10 @@ async def test_source_plaintext_ingress_routes_only_to_admitted_families(version
             await quiet(b'{"t":"surver"}')
             assert [device.state for device in strict] == before
 
-            wlan = json.dumps({"t": "wlan", "ssid": "synthetic", "psw": "synthetic",
-                               "host": "synthetic.local", "lat": "1", "lon": "2"},
-                              separators=(",", ":")).encode()
+            wlan = json.dumps(
+                {"t": "wlan", "ssid": "synthetic", "psw": "synthetic", "host": "synthetic.local", "lat": "1", "lon": "2"},
+                separators=(",", ":"),
+            ).encode()
             peer.sendto(wlan, endpoint)
             replies = [await asyncio.to_thread(peer.recvfrom, 65535) for _ in range(5)]
             assert all(address == endpoint for _, address in replies)
@@ -312,15 +356,12 @@ async def test_source_plaintext_ingress_routes_only_to_admitted_families(version
                     plain_replies[outer["mac"]] = outer
 
             assert cv_reply is not None and cv_reply["i"] == 2
-            assert decode_pack(cv_reply, family.GENERIC_KEY, family.CODEC) == {
-                "t": "ret", "r": 200, "mac": cv.mac}
+            assert decode_pack(cv_reply, family.GENERIC_KEY, family.CODEC) == {"t": "ret", "r": 200, "mac": cv.mac}
             assert set(plain_replies) == {device.mac for device in others}
-            assert all(reply == {"t": "ret", "r": 200, "mac": mac}
-                       for mac, reply in plain_replies.items())
+            assert all(reply == {"t": "ret", "r": 200, "mac": mac} for mac, reply in plain_replies.items())
 
             assert cv.state["_cv"]["ssid"] == "synthetic"
-            assert all(device.state["_small"]["host"] == "synthetic.local"
-                       for device in others[:3])
+            assert all(device.state["_small"]["host"] == "synthetic.local" for device in others[:3])
             assert others[3].state["_tables"]["wlan_host"] == "synthetic.local"
     finally:
         server.close()

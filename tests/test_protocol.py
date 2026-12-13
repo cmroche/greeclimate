@@ -35,17 +35,13 @@ def test_discovery_parser_rejects_non_object_packets(pack):
     ],
 )
 def test_result_val_precedence_and_fallback(val, expected):
-    assert parse_properties(
-        {"opt": ["Pow"], "val": val, "p": ["from-p"]}, "res"
-    ) == {"Pow": expected}
+    assert parse_properties({"opt": ["Pow"], "val": val, "p": ["from-p"]}, "res") == {"Pow": expected}
 
 
 @pytest.mark.parametrize("val", ["not-an-array", ["too", "many"]])
 def test_malformed_result_val_is_not_rescued_by_p(val):
     with pytest.raises(InvalidPacket):
-        parse_properties(
-            {"opt": ["Pow"], "val": val, "p": ["from-p"]}, "res"
-        )
+        parse_properties({"opt": ["Pow"], "val": val, "p": ["from-p"]}, "res")
 
 
 @pytest.mark.parametrize(
@@ -55,9 +51,7 @@ def test_malformed_result_val_is_not_rescued_by_p(val):
         ("res", "opt", "val"),
     ],
 )
-def test_parse_properties_retains_unknown_values_and_last_duplicate_wins(
-    kind, columns, values
-):
+def test_parse_properties_retains_unknown_values_and_last_duplicate_wins(kind, columns, values):
     raw = {"vendor-payload": [None, 7]}
     assert parse_properties(
         {

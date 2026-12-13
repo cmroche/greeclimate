@@ -33,10 +33,7 @@ async def lifecycle_loop_errors():
             loop.call_soon(barrier.set_result, None)
             await barrier
         assert not errors
-        assert not {
-            task for task in asyncio.all_tasks() - before
-            if task is not asyncio.current_task() and not task.done()
-        }
+        assert not {task for task in asyncio.all_tasks() - before if task is not asyncio.current_task() and not task.done()}
     finally:
         loop.set_exception_handler(previous)
 
@@ -58,10 +55,14 @@ async def _reported(peer, device, **properties):
     callback = updates.put_nowait
     device.add_handler(Response.DATA, callback)
     try:
-        peer.reply({
-            "t": "dat", "mac": device.device_info.mac,
-            "cols": list(properties), "dat": list(properties.values()),
-        })
+        peer.reply(
+            {
+                "t": "dat",
+                "mac": device.device_info.mac,
+                "cols": list(properties),
+                "dat": list(properties.values()),
+            }
+        )
         assert await asyncio.wait_for(updates.get(), 2) == properties
     finally:
         device.remove_handler(Response.DATA, callback)
@@ -167,7 +168,8 @@ async def test_gateway_close_during_child_send_wakes_owner_without_cancelling_si
         try:
             requests = [await peer.receive(), await peer.receive()]
             assert {request["inner"]["sub"] for request in requests} == {
-                first.device_info.mac, second.device_info.mac,
+                first.device_info.mac,
+                second.device_info.mac,
             }
             (gateway if closed_owner == "root" else first).close()
             with pytest.raises(DeviceNotBoundError):
@@ -248,8 +250,7 @@ async def test_gateway_shared_inventory_survives_one_callers_cancellation(phase)
                 await _reported(peer, gateway, hid=HID)
                 request = await peer.receive()
                 assert request["inner"]["i"] == 0
-            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 7, "i": 0,
-                        "list": records(5)})
+            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 7, "i": 0, "list": records(5)})
             await peer.page(records(7)[5:], 7)
             children = await asyncio.wait_for(second, 2)
             assert len(children) == 7 and len({id(child) for child in children}) == 7
@@ -285,8 +286,7 @@ async def test_gateway_root_close_fails_waiters_and_ignores_late_native_replies(
             peer.reply({"t": "bindok", "mac": ROOT, "key": KEY}, generic=True)
         else:
             peer.reply({"t": "dat", "mac": ROOT, "cols": ["hid"], "dat": [HID]})
-            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 7, "i": 5,
-                        "list": records(7)[5:]})
+            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 7, "i": 5, "list": records(7)[5:]})
         await asyncio.wait_for(gateway._transport_closed.wait(), 2)
         assert not gateway.ready.is_set() and not gateway.has_valid_state
         assert gateway.children == () and root_events.empty()
@@ -295,8 +295,7 @@ async def test_gateway_root_close_fails_waiters_and_ignores_late_native_replies(
         for operation in (gateway.bind, gateway.get_sub_devices, gateway.request_version):
             with pytest.raises(DeviceNotBoundError):
                 await operation()
-        await asyncio.gather(*gateway.tasks, *(task for child in retained for task in child.tasks),
-                             return_exceptions=True)
+        await asyncio.gather(*gateway.tasks, *(task for child in retained for task in child.tasks), return_exceptions=True)
         assert gateway.tasks == [] and all(child.tasks == [] for child in retained)
         assert peer.queue.empty()
 
@@ -341,8 +340,7 @@ async def test_gateway_close_during_child_rejoin_preserves_ownership(phase, clos
             if phase in {"bind", "metadata"}:
                 await _reported(peer, gateway, hid=HID)
                 await peer.receive()
-            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 1, "i": 0,
-                        "list": records(2)[1:]})
+            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 1, "i": 0, "list": records(2)[1:]})
             children = await asyncio.wait_for(parent_inventory, 2)
             assert len(children) == 1 and children[0] is second
             assert gateway.children == (second,) and second.ready.is_set()
@@ -384,10 +382,8 @@ async def test_gateway_transport_loss_requires_fresh_bind_and_observed_child_mem
             await _reported(peer, gateway, hid=HID)
             request = await peer.receive()
             assert request["inner"]["t"] == "subDev" and request["outer"]["uid"] > old_uid
-            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 2, "i": 0,
-                        "list": inventory}, outer={"uid": old_uid})
-            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 1, "i": 0,
-                        "list": inventory[1:]})
+            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 2, "i": 0, "list": inventory}, outer={"uid": old_uid})
+            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 1, "i": 0, "list": inventory[1:]})
             with pytest.raises(DeviceNotBoundError):
                 await asyncio.wait_for(pending, 2)
             assert peer.queue.empty()
@@ -424,9 +420,16 @@ async def test_gateway_transport_loss_requires_fresh_bind_and_observed_child_mem
             await asyncio.gather(pending, return_exceptions=True)
 
 
-@pytest.mark.parametrize("changed_hid", [
-    "362001066380+U-WB05BRV1.38.bin", "unknown+U-NOT-QUALIFIED.bin", "", None, 123,
-])
+@pytest.mark.parametrize(
+    "changed_hid",
+    [
+        "362001066380+U-WB05BRV1.38.bin",
+        "unknown+U-NOT-QUALIFIED.bin",
+        "",
+        None,
+        123,
+    ],
+)
 async def test_gateway_every_reported_hid_change_invalidates_old_child_context(changed_hid):
     async with gateway_peer() as (gateway, peer):
         inventory = records(2)
@@ -490,10 +493,13 @@ async def test_gateway_hid_change_during_send_fails_old_owner_and_keeps_intent()
             await asyncio.gather(pending, return_exceptions=True)
 
 
-@pytest.mark.parametrize("replacement", [
-    {"mac": ROOT + "01", "mid": "Filter"},
-    {"mac": ROOT + "00", "mid": "6200"},
-])
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        {"mac": ROOT + "01", "mid": "Filter"},
+        {"mac": ROOT + "00", "mid": "6200"},
+    ],
+)
 async def test_gateway_commercial_role_replacement_retires_old_shared_cache_route(replacement):
     async with gateway_peer(hid=COMMERCIAL_HID) as (gateway, peer):
         original = {"mac": ROOT + "00", "mid": "6400"}
@@ -508,8 +514,7 @@ async def test_gateway_commercial_role_replacement_retires_old_shared_cache_rout
         assert not current.ready.is_set() and not current.has_valid_state
         assert not child.ready.is_set() and not child.has_valid_state
         assert child.get_property("SetTem") == 24
-        for operation in (current.bind, current.request_version, current.update_state,
-                          current.push_state_update):
+        for operation in (current.bind, current.request_version, current.update_state, current.push_state_update):
             with pytest.raises(ValueError):
                 await operation()
         for operation in (child.bind, child.request_version, child.update_state, child.push_state_update):
@@ -527,8 +532,11 @@ async def test_gateway_commercial_role_replacement_retires_old_shared_cache_rout
             current.set_property("Pow", 0)
         child.close()
         await peer.enumerate([original])
-        restored = next(handle for handle in gateway.children
-                        if handle.device_info.mac == original["mac"] and handle.device_info.mid == "6400")
+        restored = next(
+            handle
+            for handle in gateway.children
+            if handle.device_info.mac == original["mac"] and handle.device_info.mid == "6400"
+        )
         assert restored is not child and restored.ready.is_set() and not restored.has_valid_state
         restored.set_property("Pow", 0)
         await restored.push_state_update()
@@ -615,11 +623,18 @@ async def test_gateway_hid_context_change_fails_page_and_old_uid_cannot_complete
         try:
             request = await peer.receive()
             assert request["outer"]["uid"] != old_uid
-            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 1, "i": 0,
-                        "list": [{"mac": records(2)[1]["mac"], "mid": "604a"}]},
-                       outer={"uid": old_uid})
-            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 1, "i": 0,
-                        "list": records(1)})
+            peer.reply(
+                {
+                    "t": "sublist",
+                    "mac": ROOT,
+                    "r": 200,
+                    "c": 1,
+                    "i": 0,
+                    "list": [{"mac": records(2)[1]["mac"], "mid": "604a"}],
+                },
+                outer={"uid": old_uid},
+            )
+            peer.reply({"t": "sublist", "mac": ROOT, "r": 200, "c": 1, "i": 0, "list": records(1)})
             children = await asyncio.wait_for(retry, 2)
             assert len(children) == 1 and children[0] is child
             assert child.ready.is_set() and not child.has_valid_state
@@ -637,7 +652,8 @@ async def test_gateway_endpoint_and_root_identity_replacement_are_caller_owned(r
         await _reported(old_peer, old_child, Pow=1)
         host, port = transport.get_extra_info("sockname")
         replacement = GatewayDevice(
-            DeviceInfo(host, port, replacement_mac, "moved", mid="60"), bind_timeout=1,
+            DeviceInfo(host, port, replacement_mac, "moved", mid="60"),
+            bind_timeout=1,
         )
         assert not replacement.ready.is_set() and replacement.children == ()
         assert queue.empty()
@@ -654,25 +670,36 @@ async def test_gateway_endpoint_and_root_identity_replacement_are_caller_owned(r
             data, source = await asyncio.wait_for(queue.get(), 2)
             request = peer_reply(data, b"a3K8Bx%2r8Y7#xDh")
             assert request["inner"] == {"t": "bind", "mac": replacement_mac, "uid": 0}
-            transport.sendto(peer_packet(
-                outer, {"t": "bindok", "mac": replacement_mac, "key": KEY},
-            ), source)
+            transport.sendto(
+                peer_packet(
+                    outer,
+                    {"t": "bindok", "mac": replacement_mac, "key": KEY},
+                ),
+                source,
+            )
             data, status_source = await asyncio.wait_for(queue.get(), 2)
             request = peer_reply(data, KEY.encode())
             assert status_source == source
             assert request["inner"] == {"t": "status", "mac": replacement_mac, "cols": ["hid"]}
-            transport.sendto(peer_packet(
-                outer, {"t": "dat", "mac": replacement_mac, "cols": ["hid"], "dat": [HID]},
-                KEY.encode(),
-            ), source)
+            transport.sendto(
+                peer_packet(
+                    outer,
+                    {"t": "dat", "mac": replacement_mac, "cols": ["hid"], "dat": [HID]},
+                    KEY.encode(),
+                ),
+                source,
+            )
             data, inventory_source = await asyncio.wait_for(queue.get(), 2)
             request = peer_reply(data, KEY.encode())
             assert inventory_source == source and request["outer"]["tcid"] == replacement_mac
-            transport.sendto(peer_packet(
-                {**outer, "uid": request["outer"]["uid"]},
-                {"t": "sublist", "mac": replacement_mac, "r": 200, "c": 1, "i": 0,
-                 "list": records(1)}, KEY.encode(),
-            ), source)
+            transport.sendto(
+                peer_packet(
+                    {**outer, "uid": request["outer"]["uid"]},
+                    {"t": "sublist", "mac": replacement_mac, "r": 200, "c": 1, "i": 0, "list": records(1)},
+                    KEY.encode(),
+                ),
+                source,
+            )
             children = await asyncio.wait_for(pending, 2)
             assert len(children) == 1 and children[0] is not old_child
             assert children[0].gateway is replacement
@@ -719,16 +746,29 @@ async def test_gateway_child_caller_cancellation_during_bind_join_keeps_parent_a
             await asyncio.gather(parent_inventory, join, return_exceptions=True)
 
 
-@pytest.mark.parametrize("invalid", [
-    "address", "cipher", "outer-target", "selector", "bind", "sibling-status", "sibling-command",
-])
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "address",
+        "cipher",
+        "outer-target",
+        "selector",
+        "bind",
+        "sibling-status",
+        "sibling-command",
+    ],
+)
 async def test_gateway_child_send_cannot_escape_owner_route_or_replace_session(invalid):
     async with gateway_peer() as (gateway, peer):
         await peer.enumerate(records(2))
         first, second = gateway.children
         root_cipher = gateway.device_cipher
         payload = {
-            "t": "pack", "cid": "app", "tcid": ROOT, "i": 0, "uid": 0,
+            "t": "pack",
+            "cid": "app",
+            "tcid": ROOT,
+            "i": 0,
+            "uid": 0,
             "pack": {"t": "status", "mac": first.device_info.mac, "cols": ["Pow"]},
         }
         kwargs = {}
@@ -746,7 +786,11 @@ async def test_gateway_child_send_cannot_escape_owner_route_or_replace_session(i
             payload["pack"]["mac"] = second.device_info.mac
         else:
             payload["pack"] = {
-                "t": "cmd", "mac": ROOT, "sub": second.device_info.mac, "opt": ["Pow"], "p": [0],
+                "t": "cmd",
+                "mac": ROOT,
+                "sub": second.device_info.mac,
+                "opt": ["Pow"],
+                "p": [0],
             }
         with pytest.raises(ValueError):
             await first.send(payload, **kwargs)

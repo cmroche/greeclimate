@@ -65,7 +65,6 @@ class DeviceProtocolBase2(asyncio.DatagramProtocol):
         self._transport_closed = asyncio.Event()
         self._transport_closed.set()
 
-
     # This event need to be implemented to handle incoming requests
     def packet_received(self, obj, addr: IPAddr) -> None:
         """Event called when a packet is received and decoded.
@@ -171,7 +170,7 @@ class DeviceProtocolBase2(asyncio.DatagramProtocol):
 
         Args:
             addr (object): (Optional) Address to send the message
-            cipher (object): (Optional) Initial cipher to use for SCANNING and BINDING 
+            cipher (object): (Optional) Initial cipher to use for SCANNING and BINDING
         """
         transport = self._transport
         if transport is None or self._closing:
@@ -221,7 +220,7 @@ class DeviceProtocol2(DeviceProtocolBase2):
         self._handlers = {}
         self._ready = asyncio.Event()
         self._ready.clear()
-        
+
     @property
     def ready(self) -> asyncio.Event:
         return self._ready
@@ -292,7 +291,7 @@ class DeviceProtocol2(DeviceProtocolBase2):
         self.handle_device_bound(key)
 
     def handle_device_bound(self, key: str) -> None:
-        """ Implement this function to handle device bound events. """
+        """Implement this function to handle device bound events."""
         self._ready.set()
 
     def handle_data_update(self, **data) -> None:
@@ -308,12 +307,10 @@ class DeviceProtocol2(DeviceProtocolBase2):
         pass
 
     def handle_state_update(self, **kwargs) -> None:
-        """ Implement this function to handle device state updates. """
+        """Implement this function to handle device state updates."""
         pass
 
-    def _generate_payload(
-        self, command: Commands, device_info: DeviceInfo, data: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    def _generate_payload(self, command: Commands, device_info: DeviceInfo, data: Dict[str, Any]) -> Dict[str, Any]:
         bind_or_scan = command in (Commands.BIND, Commands.SCAN)
         return build_envelope(command, device_info, data, bind_or_scan)
 

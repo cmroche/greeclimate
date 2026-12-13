@@ -24,10 +24,10 @@ from tests.test_emulator_firmware_cli import (
 )
 
 
-FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "emulator" /
-                      "catalog-realtek-middle-wb-mf4_research.json").read_text())
-SOURCES = tuple(row for row in FIXTURE["profiles"]
-                if row["assessment_index"] in (5, 6, 16))
+FIXTURE = json.loads(
+    (Path(__file__).parent / "fixtures" / "emulator" / "catalog-realtek-middle-wb-mf4_research.json").read_text()
+)
+SOURCES = tuple(row for row in FIXTURE["profiles"] if row["assessment_index"] in (5, 6, 16))
 CLI_SOURCES = tuple(row for row in SOURCES if row["assessment_index"] in (5, 16))
 SOURCE_BY_INDEX = {row["assessment_index"]: row for row in SOURCES}
 MAC = "020000000001"
@@ -35,19 +35,55 @@ PEER = "mf4-cli-independent-peer"
 GENERIC_KEY = b"a3K8Bx%2r8Y7#xDh"
 MAX_DATAGRAM = 1460
 EXPECTED_OPERATIONS = {
-    5: ["bind", "status", "freqCount", "cmd", "upgrade", "ReportCtrl",
-        "ReportLimit", "reset", "lifeCycle", "binCmd", "scan", "UBindok", "hbok",
-        "setT", "queryT", "deleteT", "updateT"],
-    6: ["bind", "status", "freqCount", "cmd", "upgrade", "dump", "ReportCtrl",
-        "ReportLimit", "reset", "lifeCycle", "binCmd", "scan", "UBindok", "hbok",
-        "networkInfo", "loginInfoRes", "statusCheck", "setT", "queryT", "deleteT", "updateT"],
-    16: ["bind", "status", "cmd", "upgrade", "dump",
-         "setT", "queryT", "deleteT", "updateT"],
+    5: [
+        "bind",
+        "status",
+        "freqCount",
+        "cmd",
+        "upgrade",
+        "ReportCtrl",
+        "ReportLimit",
+        "reset",
+        "lifeCycle",
+        "binCmd",
+        "scan",
+        "UBindok",
+        "hbok",
+        "setT",
+        "queryT",
+        "deleteT",
+        "updateT",
+    ],
+    6: [
+        "bind",
+        "status",
+        "freqCount",
+        "cmd",
+        "upgrade",
+        "dump",
+        "ReportCtrl",
+        "ReportLimit",
+        "reset",
+        "lifeCycle",
+        "binCmd",
+        "scan",
+        "UBindok",
+        "hbok",
+        "networkInfo",
+        "loginInfoRes",
+        "statusCheck",
+        "setT",
+        "queryT",
+        "deleteT",
+        "updateT",
+    ],
+    16: ["bind", "status", "cmd", "upgrade", "dump", "setT", "queryT", "deleteT", "updateT"],
 }
 
 # Independent finite source-table expectations, kept literal rather than read
 # from the production handler. HR inserts its four source-specific names before Dmod.
-MA_NAMES = tuple("""
+MA_NAMES = tuple(
+    """
 Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
 SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor CurTmMin
 TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt SwhFreAir AllErr
@@ -74,11 +110,10 @@ SwhWifi SwhWifiRe SwhWifiCo datDump datRep datFailRe datPeroid subCnt HidDownPer
 ACStupPos SaveGuid NoiseSet RoomLen RoomWid RoomHigh CoolNoise HeatNoise ElcErg ElcGear Elc1Kwh AutoUpdate
 AutoComnCloud lock apssid appsw host name time lat lon vender bc mid model series brand catalog country hid mac
 ver HidSvrVer InHid InHidSvrVer OEEPHid OEEPHidSvrVer DevID MafIdf MidType rssi
-""".split())
+""".split()
+)
 Dmod_index = MA_NAMES.index("Dmod")
-HR_NAMES = (MA_NAMES[:Dmod_index] +
-            ("OutEnvTem", "InEvaTem", "CompressorTem", "CompressorFqy") +
-            MA_NAMES[Dmod_index:])
+HR_NAMES = MA_NAMES[:Dmod_index] + ("OutEnvTem", "InEvaTem", "CompressorTem", "CompressorFqy") + MA_NAMES[Dmod_index:]
 NAMES_BY_INDEX = {5: MA_NAMES, 6: MA_NAMES, 16: HR_NAMES}
 
 
@@ -125,8 +160,7 @@ def _wire_reply(sock, address, key):
 
 def _exchange(sock, address, inner, key, *, selector=0, outer=None, gcm=False):
     if outer is None:
-        outer = {"t": "pack", "i": selector, "uid": 7,
-                 "cid": PEER, "tcid": MAC}
+        outer = {"t": "pack", "i": selector, "uid": 7, "cid": PEER, "tcid": MAC}
     encoded = packet(outer, inner, key, gcm=gcm)
     assert len(encoded) <= MAX_DATAGRAM
     sock.sendto(encoded, address)
@@ -136,8 +170,7 @@ def _exchange(sock, address, inner, key, *, selector=0, outer=None, gcm=False):
 def _exchange_raw(sock, address, outer, inner_json, key):
     plain = inner_json.encode("utf-8") if isinstance(inner_json, str) else inner_json
     encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(plain, AES.block_size))
-    encoded = json.dumps({**outer, "pack": base64.b64encode(encrypted).decode("ascii")},
-                         separators=(",", ":")).encode("ascii")
+    encoded = json.dumps({**outer, "pack": base64.b64encode(encrypted).decode("ascii")}, separators=(",", ":")).encode("ascii")
     assert len(encoded) <= MAX_DATAGRAM
     sock.sendto(encoded, address)
     return _wire_reply(sock, address, key)
@@ -161,21 +194,37 @@ def _no_reply(sock, address, encoded):
 def _raw_request(inner_json, *, selector, key, uid=7, cid=PEER):
     plain = inner_json.encode("utf-8") if isinstance(inner_json, str) else inner_json
     encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(plain, AES.block_size))
-    return json.dumps({"t": "pack", "i": selector, "uid": uid, "cid": cid,
-                       "tcid": MAC, "pack": base64.b64encode(encrypted).decode("ascii")},
-                      separators=(",", ":")).encode("ascii")
+    return json.dumps(
+        {"t": "pack", "i": selector, "uid": uid, "cid": cid, "tcid": MAC, "pack": base64.b64encode(encrypted).decode("ascii")},
+        separators=(",", ":"),
+    ).encode("ascii")
 
 
 def _scan(sock, address, source, *, mid, version):
     sock.sendto(b'{"t":"scan"}', address)
     outer, advertisement = _wire_reply(sock, address, GENERIC_KEY)
     assert {name: value for name, value in outer.items() if name != "pack"} == {
-        "t": "pack", "i": 1, "uid": 0, "cid": "", "tcid": "",
+        "t": "pack",
+        "i": 1,
+        "uid": 0,
+        "cid": "",
+        "tcid": "",
     }
     assert advertisement == {
-        "t": "dev", "cid": "", "bc": "", "brand": "gree", "catalog": "gree",
-        "mac": MAC, "mid": mid, "model": "gree", "name": "Synthetic module",
-        "lock": 0, "series": "gree", "vender": "", "ver": version, "hid": source["hid"],
+        "t": "dev",
+        "cid": "",
+        "bc": "",
+        "brand": "gree",
+        "catalog": "gree",
+        "mac": MAC,
+        "mid": mid,
+        "model": "gree",
+        "name": "Synthetic module",
+        "lock": 0,
+        "series": "gree",
+        "vender": "",
+        "ver": version,
+        "hid": source["hid"],
     }
 
 
@@ -188,48 +237,67 @@ def _expected_status(source, names, *, version=None):
     metadata = dict(view["status_text"])
     metadata.update(view["special"])
     metadata["hid"] = source["hid"]
-    metadata["ver"] = (view["constructor_versions"]["row_16"]["dev_version_initial"]
-                        if source["assessment_index"] == 16 else
-                        view["constructor_versions"]["rows_5_6"]["dev_version_initial"])
+    metadata["ver"] = (
+        view["constructor_versions"]["row_16"]["dev_version_initial"]
+        if source["assessment_index"] == 16
+        else view["constructor_versions"]["rows_5_6"]["dev_version_initial"]
+    )
     if version is not None:
         metadata["ver"] = version
     if source["assessment_index"] == 16:
         metadata.update(view["strings"])
     raw_defaults = view["raw"]
-    return (
-        [metadata[name] for name in names if name in metadata and name not in EMPTY_GETTERS]
-        + [raw_defaults.get(name, 0) for name in names
-           if name not in metadata and name not in EMPTY_GETTERS]
-    )
+    return [metadata[name] for name in names if name in metadata and name not in EMPTY_GETTERS] + [
+        raw_defaults.get(name, 0) for name in names if name not in metadata and name not in EMPTY_GETTERS
+    ]
 
 
 def _query_names(sock, address, source, key, names, *, selector=0):
     for start in range(0, len(names), 22):
-        columns = list(names[start:start + 22])
-        _, response = _exchange(sock, address, {
-            "t": "status", "mac": MAC, "cols": columns,
-        }, key, selector=selector)
+        columns = list(names[start : start + 22])
+        _, response = _exchange(
+            sock,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": columns,
+            },
+            key,
+            selector=selector,
+        )
         assert response == {
-            "t": "dat", "uid": 0, "mac": MAC, "cid": MAC,
-            "dat": _expected_status(source, columns), "cols": columns, "r": 200,
+            "t": "dat",
+            "uid": 0,
+            "mac": MAC,
+            "cid": MAC,
+            "dat": _expected_status(source, columns),
+            "cols": columns,
+            "r": 200,
         }
 
 
-def _schedule(timer_id, *, name, enable, hour, minute, week, option="Pow", value=4,
-              kind="setT"):
+def _schedule(timer_id, *, name, enable, hour, minute, week, option="Pow", value=4, kind="setT"):
     return {
-        "t": kind, "mac": MAC, "id": timer_id, "name": name,
-        "enable": enable, "tz": 9, "hr": hour, "min": minute, "sec": 41,
-        "week": week, "cmd": [{"opt": [option], "p": [value]}],
+        "t": kind,
+        "mac": MAC,
+        "id": timer_id,
+        "name": name,
+        "enable": enable,
+        "tz": 9,
+        "hr": hour,
+        "min": minute,
+        "sec": 41,
+        "week": week,
+        "cmd": [{"opt": [option], "p": [value]}],
     }
 
 
-def _expected_ubind(*, route_word, word2, readouts, identities, client_text=None,
-                    first_frame=bytes(3)):
+def _expected_ubind(*, route_word, word2, readouts, identities, client_text=None, first_frame=bytes(3)):
     header = bytearray(39)
     header[:2] = b"fg"
     for offset, identity in zip((4, 10, 16), identities):
-        header[offset:offset + 6] = bytes.fromhex(identity)
+        header[offset : offset + 6] = bytes.fromhex(identity)
     header[22:26] = route_word.to_bytes(4, "big")
     header[26:30] = word2.to_bytes(4, "big")
     header[30], header[32] = 2, 0x32
@@ -239,18 +307,20 @@ def _expected_ubind(*, route_word, word2, readouts, identities, client_text=None
     if client_text is not None:
         client = bytearray(30)
         client[:4] = b"\x7e\x7e\x12\x6a"
-        client[4:4 + len(client_text)] = client_text.encode("utf-8")
-        payload += bytes(client[:client[2] + 3])
+        client[4 : 4 + len(client_text)] = client_text.encode("utf-8")
+        payload += bytes(client[: client[2] + 3])
     length = len(payload) + 2
     encoded_length = bytearray()
     while length >= 0x80:
-        encoded_length.append((length & 0x7f) | 0x80)
+        encoded_length.append((length & 0x7F) | 0x80)
         length >>= 7
     encoded_length.append(length)
     packet_bytes = b"\x00\x01\x00" + bytes(encoded_length) + b"\x01\x00" + payload
     return {
-        "t": "binStatus", "binStatus": base64.b64encode(packet_bytes).decode("ascii"),
-        "header": base64.b64encode(header).decode("ascii"), "mac": MAC,
+        "t": "binStatus",
+        "binStatus": base64.b64encode(packet_bytes).decode("ascii"),
+        "header": base64.b64encode(header).decode("ascii"),
+        "mac": MAC,
     }
 
 
@@ -279,48 +349,70 @@ def test_mf4_actual_cli_complete_native_getter_namespace_and_ragged_columns(sour
     names = NAMES_BY_INDEX[index]
     assert len(names) == source["raw_name_count"]
     record = _record(source)
-    with cli_server([record]) as (address, identities), socket.socket(
-            socket.AF_INET, socket.SOCK_DGRAM) as peer:
+    with cli_server([record]) as (address, identities), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.settimeout(2)
         assert identities[record["id"]]["mid"] == "10001"
         # The configured zero MCU word takes the exact-source retry-count >5
         # fallback; it is not a firmware-wide or physical MID default.
-        _scan(peer, address, source, mid="10001",
-              version="V3.0.0" if index == 16 else "V3.4.M")
+        _scan(peer, address, source, mid="10001", version="V3.0.0" if index == 16 else "V3.4.M")
 
         outer, bound = _bind(peer, address, selector=1, key=GENERIC_KEY)
         assert {name: value for name, value in outer.items() if name != "pack"} == {
-            "t": "pack", "i": 1, "uid": 7, "cid": MAC, "tcid": PEER,
+            "t": "pack",
+            "i": 1,
+            "uid": 7,
+            "cid": MAC,
+            "tcid": PEER,
         }
         assert bound["r"] == 200 and bound["t"] == "bindok" and bound["mac"] == MAC
         key = bound["key"].encode("ascii")
         assert len(key) == 16
         _, paired = _bind(peer, address, selector=0, key=key)
         assert paired["t"] == "bindok" and paired["key"] == bound["key"]
-        _, generic_status = _exchange(peer, address, {
-            "t": "status", "mac": MAC, "cols": ["Pow"],
-        }, GENERIC_KEY, selector=1)
+        _, generic_status = _exchange(
+            peer,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": ["Pow"],
+            },
+            GENERIC_KEY,
+            selector=1,
+        )
         assert generic_status["dat"] == [0]
 
         _query_names(peer, address, source, key, names)
-        _, repeated = _exchange(peer, address, {
-            "t": "status", "mac": MAC,
-            "cols": ["Pow", "mid", "DevID", "SetTem", "Pow", "MafIdf", "NoD", "rssi"],
-        }, key)
+        _, repeated = _exchange(
+            peer,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": ["Pow", "mid", "DevID", "SetTem", "Pow", "MafIdf", "NoD", "rssi"],
+            },
+            key,
+        )
         assert repeated["cols"] == ["Pow", "mid", "DevID", "SetTem", "Pow", "MafIdf", "NoD", "rssi"]
         assert repeated["dat"] == ["", -55, 0, 24, 0, 0]
         assert "val" not in repeated
-        _, unknown = _exchange(peer, address, {
-            "t": "status", "mac": MAC, "cols": ["unlisted-mf4-name"],
-        }, key)
+        _, unknown = _exchange(
+            peer,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": ["unlisted-mf4-name"],
+            },
+            key,
+        )
         assert unknown["cols"] == ["unlisted-mf4-name"] and unknown["dat"] == []
 
 
 @pytest.mark.parametrize("source", CLI_SOURCES, ids=lambda row: row["id"])
 def test_mf4_actual_cli_advertised_mid_is_separate_from_profile_and_status_mid(source):
-    record = _record(source, state={"mcu_mid_raw": 0x1234abcd})
-    with cli_server([record]) as (address, identities), socket.socket(
-            socket.AF_INET, socket.SOCK_DGRAM) as peer:
+    record = _record(source, state={"mcu_mid_raw": 0x1234ABCD})
+    with cli_server([record]) as (address, identities), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.settimeout(2)
         # 10001 is only this profile's configured selection/fallback value.
         assert identities[record["id"]]["mid"] == "10001"
@@ -328,9 +420,16 @@ def test_mf4_actual_cli_advertised_mid_is_separate_from_profile_and_status_mid(s
         _scan(peer, address, source, mid="1234abcd", version=version)
         _, bound = _bind(peer, address, selector=1, key=GENERIC_KEY)
         key = bound["key"].encode("ascii")
-        _, status = _exchange(peer, address, {
-            "t": "status", "mac": MAC, "cols": ["mid", "hid"],
-        }, key)
+        _, status = _exchange(
+            peer,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": ["mid", "hid"],
+            },
+            key,
+        )
         assert status["dat"] == ["", source["hid"]]
         assert status["dat"][0] != identities[record["id"]]["mid"]
 
@@ -351,67 +450,131 @@ def test_mf4_actual_cli_numeric_command_shapes_and_source_operations(source):
             ubind_readouts=[0x101, 0x202, 0x303, 0x404, 0x505],
         )
     else:
-        state["hr_persist_gate_word"] = 0x5b03b45c
+        state["hr_persist_gate_word"] = 0x5B03B45C
     record = _record(source, state=state)
     operations = source["registered_operations"]
     assert operations == EXPECTED_OPERATIONS[index]
     assert "bind" in operations and "status" in operations and "cmd" in operations
     assert "setT" in operations and "queryT" in operations
-    with cli_server([record]) as (address, identities), socket.socket(
-            socket.AF_INET, socket.SOCK_DGRAM) as peer:
+    with cli_server([record]) as (address, identities), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.settimeout(2)
-        _scan(peer, address, source, mid="10001",
-              version=("V3.4.MF4" if index == 5 else "V3.0.0"))
+        _scan(peer, address, source, mid="10001", version=("V3.4.MF4" if index == 5 else "V3.0.0"))
         _, bound = _bind(peer, address, selector=1, key=GENERIC_KEY)
         key = bound["key"].encode("ascii")
         outer = {"t": "pack", "i": 0, "uid": 7, "cid": PEER, "tcid": MAC}
 
         # Row 5/16 accept selector 0 private and selector 1 static a3 generic keys.
-        header, command = _exchange(peer, address, {
-            "t": "cmd", "mac": MAC, "opt": ["Pow", "Mod", "SetTem"],
-            "p": [2147483648, 1000, 4294967295],
-        }, key)
+        header, command = _exchange(
+            peer,
+            address,
+            {
+                "t": "cmd",
+                "mac": MAC,
+                "opt": ["Pow", "Mod", "SetTem"],
+                "p": [2147483648, 1000, 4294967295],
+            },
+            key,
+        )
         assert header["i"] == 0
-        assert command == {"t": "res", "mac": MAC, "opt": ["Pow", "Mod", "SetTem"],
-                          "p": [-2147483648, 1000, -1], "r": 200}
-        _, precedence = _exchange(peer, address, {
-            "t": "cmd", "mac": MAC, "cols": ["Pow"], "opt": ["Mod"], "p": [9],
-        }, key)
+        assert command == {"t": "res", "mac": MAC, "opt": ["Pow", "Mod", "SetTem"], "p": [-2147483648, 1000, -1], "r": 200}
+        _, precedence = _exchange(
+            peer,
+            address,
+            {
+                "t": "cmd",
+                "mac": MAC,
+                "cols": ["Pow"],
+                "opt": ["Mod"],
+                "p": [9],
+            },
+            key,
+        )
         assert precedence == {"t": "res", "mac": MAC, "opt": ["Pow"], "p": [9], "r": 200}
-        _, readback = _exchange(peer, address, {
-            "t": "status", "mac": MAC, "cols": ["Pow", "Mod", "SetTem"],
-        }, key)
+        _, readback = _exchange(
+            peer,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": ["Pow", "Mod", "SetTem"],
+            },
+            key,
+        )
         assert readback["dat"] == [9, 1000, 65535]
-        _, lexical = _exchange_raw(peer, address, outer,
-                                   '{"t":"cmd","mac":"020000000001","opt":["Pow","Mod"],"p":[1e3,2]}',
-                                   key)
+        _, lexical = _exchange_raw(
+            peer, address, outer, '{"t":"cmd","mac":"020000000001","opt":["Pow","Mod"],"p":[1e3,2]}', key
+        )
         assert lexical["p"] == [1, 2]
-        _, lexical_state = _exchange(peer, address, {
-            "t": "status", "mac": MAC, "cols": ["Pow", "Mod"],
-        }, key)
+        _, lexical_state = _exchange(
+            peer,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": ["Pow", "Mod"],
+            },
+            key,
+        )
         assert lexical_state["dat"] == [1, 2]
-        _, metadata_write = _exchange(peer, address, {
-            "t": "cmd", "mac": MAC, "opt": ["name", "AppTimer"],
-            "p": ["ignored name", "ignored timer"],
-        }, key)
+        _, metadata_write = _exchange(
+            peer,
+            address,
+            {
+                "t": "cmd",
+                "mac": MAC,
+                "opt": ["name", "AppTimer"],
+                "p": ["ignored name", "ignored timer"],
+            },
+            key,
+        )
         assert metadata_write["p"] == ["Synthetic module", 0]
-        _, metadata_read = _exchange(peer, address, {
-            "t": "status", "mac": MAC, "cols": ["name", "AppTimer"],
-        }, key)
+        _, metadata_read = _exchange(
+            peer,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": ["name", "AppTimer"],
+            },
+            key,
+        )
         assert metadata_read["dat"] == ["Synthetic module", 0]
 
         if index == 16:
-            _, modeltype = _exchange(peer, address, {
-                "t": "cmd", "mac": MAC, "opt": ["ModelType"], "p": ["ignored"],
-            }, key)
+            _, modeltype = _exchange(
+                peer,
+                address,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["ModelType"],
+                    "p": ["ignored"],
+                },
+                key,
+            )
             assert modeltype["p"] == [""]
-            _, time_ack = _exchange(peer, address, {
-                "t": "cmd", "mac": MAC, "opt": ["time"], "p": ["2026-01-01 12:34:56"],
-            }, key)
+            _, time_ack = _exchange(
+                peer,
+                address,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["time"],
+                    "p": ["2026-01-01 12:34:56"],
+                },
+                key,
+            )
             assert time_ack["p"] == ["2026-01-01 12:34:56"]
-            _, time_read = _exchange(peer, address, {
-                "t": "status", "mac": MAC, "cols": ["time"],
-            }, key)
+            _, time_read = _exchange(
+                peer,
+                address,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["time"],
+                },
+                key,
+            )
             assert time_read["dat"] == ["2026-01-01 12:34:56"]
             assert "dump" in operations
             _, dump = _exchange(peer, address, {"t": "dump", "period": 1, "cnt": 40000}, key)
@@ -421,29 +584,58 @@ def test_mf4_actual_cli_numeric_command_shapes_and_source_operations(source):
             assert upgrade == {"t": "ret", "r": 200}
         else:
             # MA time is a source config request and returns the unchanged virtual RTC.
-            _, time_ack = _exchange(peer, address, {
-                "t": "cmd", "mac": MAC, "opt": ["time"], "p": ["ignored time text"],
-            }, key)
+            _, time_ack = _exchange(
+                peer,
+                address,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["time"],
+                    "p": ["ignored time text"],
+                },
+                key,
+            )
             assert time_ack["p"] == ["2026-01-01 00:00:00"]
-            _, time_read = _exchange(peer, address, {
-                "t": "status", "mac": MAC, "cols": ["time"],
-            }, key)
+            _, time_read = _exchange(
+                peer,
+                address,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["time"],
+                },
+                key,
+            )
             assert time_read["dat"] == ["2026-01-01 00:00:00"]
             assert "freqCount" in operations
-            _no_reply(peer, address, packet(outer, {
-                "t": "freqCount", "cols": ["SendFreq", "FreqTime", "Pow"],
-                "p": [1, 30, 4],
-            }, key))
-            _, freq_read = _exchange(peer, address, {
-                "t": "status", "mac": MAC, "cols": ["Pow"],
-            }, key)
+            _no_reply(
+                peer,
+                address,
+                packet(
+                    outer,
+                    {
+                        "t": "freqCount",
+                        "cols": ["SendFreq", "FreqTime", "Pow"],
+                        "p": [1, 30, 4],
+                    },
+                    key,
+                ),
+            )
+            _, freq_read = _exchange(
+                peer,
+                address,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow"],
+                },
+                key,
+            )
             assert freq_read["dat"] == [4]
             for operation, body in (
-                ("ReportCtrl", {"t": "ReportCtrl", "ActiveTime": 2,
-                                 "ReportInterval": 3, "reportAnyway": True}),
+                ("ReportCtrl", {"t": "ReportCtrl", "ActiveTime": 2, "ReportInterval": 3, "reportAnyway": True}),
                 ("ReportLimit", {"t": "ReportLimit", "NRA": [[1, 2, 3], [4, 5, 6]]}),
-                ("lifeCycle", {"t": "lifeCycle", "LifeCycleFlag": 0x101,
-                                "LifeCycleSwitch": 2}),
+                ("lifeCycle", {"t": "lifeCycle", "LifeCycleFlag": 0x101, "LifeCycleSwitch": 2}),
                 ("hbok", {"t": "hbok"}),
             ):
                 assert operation in operations
@@ -452,20 +644,40 @@ def test_mf4_actual_cli_numeric_command_shapes_and_source_operations(source):
             _no_reply(peer, address, packet(outer, {"t": "reset"}, key))
             assert "scan" in operations and "UBindok" in operations and "binCmd" in operations
             _, ubind = _exchange(peer, address, {"t": "scan"}, key)
-            assert ubind == {"t": "UBind", "mid": "10001", "ver": "V3.4.MF4",
-                             "lock": 0, "devkey": key.decode("ascii"),
-                             "hid": source["hid"], "GnetID": 1, "scene": 0}
-            _, client_ack = _exchange(peer, address, {
-                "t": "cmd", "mac": MAC, "opt": ["ReportClientID"],
-                "p": ["source-cli-client"],
-            }, key)
+            assert ubind == {
+                "t": "UBind",
+                "mid": "10001",
+                "ver": "V3.4.MF4",
+                "lock": 0,
+                "devkey": key.decode("ascii"),
+                "hid": source["hid"],
+                "GnetID": 1,
+                "scene": 0,
+            }
+            _, client_ack = _exchange(
+                peer,
+                address,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["ReportClientID"],
+                    "p": ["source-cli-client"],
+                },
+                key,
+            )
             assert client_ack["p"] == []
             _, bin_status = _exchange(peer, address, {"t": "UBindok"}, key)
             assert bin_status["t"] == "binStatus"
             frame = b"~~" + bytes([45]) + bytes(range(44))
-            _, staged = _exchange(peer, address, {
-                "t": "binCmd", "hex01": base64.b64encode(frame).decode("ascii"),
-            }, key)
+            _, staged = _exchange(
+                peer,
+                address,
+                {
+                    "t": "binCmd",
+                    "hex01": base64.b64encode(frame).decode("ascii"),
+                },
+                key,
+            )
             assert staged == {"t": "res", "r": 200}
             assert "upgrade" in operations
             _, upgrade = _exchange(peer, address, {"t": "upgrade", "url": "synthetic-firmware"}, key)
@@ -477,8 +689,7 @@ def test_mf4_actual_cli_numeric_command_shapes_and_source_operations(source):
 @pytest.mark.parametrize("source", CLI_SOURCES, ids=lambda row: row["id"])
 def test_mf4_actual_cli_schedule_lexing_order_crud_and_native_capacity(source):
     record = _record(source)
-    with cli_server([record]) as (address, _), socket.socket(
-            socket.AF_INET, socket.SOCK_DGRAM) as peer:
+    with cli_server([record]) as (address, _), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.settimeout(2)
         _, bound = _bind(peer, address, selector=1, key=GENERIC_KEY)
         key = bound["key"].encode("ascii")
@@ -494,93 +705,231 @@ def test_mf4_actual_cli_schedule_lexing_order_crud_and_native_capacity(source):
         )
         _, created = _exchange_raw(peer, address, outer, lexical, key)
         assert created == {"t": "resT", "r": 200}
-        _, first = _exchange(peer, address, {
-            "t": "queryT", "mac": MAC, "index": 0, "count": 10,
-        }, key)
+        _, first = _exchange(
+            peer,
+            address,
+            {
+                "t": "queryT",
+                "mac": MAC,
+                "index": 0,
+                "count": 10,
+            },
+            key,
+        )
         first_item = {
-            "id": 1, "name": "lexical schedule", "enable": 1,
-            "week": [1, 1, 1, 1, 0, 0, 0], "hr": 7, "min": 8, "sec": 0,
+            "id": 1,
+            "name": "lexical schedule",
+            "enable": 1,
+            "week": [1, 1, 1, 1, 0, 0, 0],
+            "hr": 7,
+            "min": 8,
+            "sec": 0,
             "cmd": [{"opt": ["Pow", "Mod"], "p": [1, 3]}],
-            "mac": MAC, "opt": ["Pow", "Mod"], "Pow": 1, "p": [1, 3],
+            "mac": MAC,
+            "opt": ["Pow", "Mod"],
+            "Pow": 1,
+            "p": [1, 3],
         }
         assert first == {"t": "listT", "total": 1, "index": 0, "list": [first_item]}
 
-        _, created_seven = _exchange(peer, address, _schedule(
-            7, name="seven", enable=2, hour=5, minute=6,
-            week=[0, 1, 0, 1, 0, 1, 0], value=9,
-        ), key)
+        _, created_seven = _exchange(
+            peer,
+            address,
+            _schedule(
+                7,
+                name="seven",
+                enable=2,
+                hour=5,
+                minute=6,
+                week=[0, 1, 0, 1, 0, 1, 0],
+                value=9,
+            ),
+            key,
+        )
         assert created_seven == {"t": "resT", "r": 200}
-        _, page = _exchange(peer, address, {
-            "t": "queryT", "mac": MAC, "index": 2, "count": 2,
-        }, key)
+        _, page = _exchange(
+            peer,
+            address,
+            {
+                "t": "queryT",
+                "mac": MAC,
+                "index": 2,
+                "count": 2,
+            },
+            key,
+        )
         assert page == {"t": "listT", "total": 2, "index": 2, "list": []}
 
-        _, replaced = _exchange(peer, address, _schedule(
-            1, name="replacement", enable=0, hour=1, minute=2,
-            week=[0, 0, 0, 0, 0, 0, 0], value=8,
-        ), key)
+        _, replaced = _exchange(
+            peer,
+            address,
+            _schedule(
+                1,
+                name="replacement",
+                enable=0,
+                hour=1,
+                minute=2,
+                week=[0, 0, 0, 0, 0, 0, 0],
+                value=8,
+            ),
+            key,
+        )
         assert replaced == {"t": "resT", "r": 200}
-        _, updated = _exchange(peer, address, _schedule(
-            1, name="updated", enable=1, hour=8, minute=9,
-            week=[1, 0, 0, 0, 0, 0, 0], value=7, kind="updateT",
-        ), key)
+        _, updated = _exchange(
+            peer,
+            address,
+            _schedule(
+                1,
+                name="updated",
+                enable=1,
+                hour=8,
+                minute=9,
+                week=[1, 0, 0, 0, 0, 0, 0],
+                value=7,
+                kind="updateT",
+            ),
+            key,
+        )
         assert updated == {"t": "resT", "r": 200}
-        _, missing_update = _exchange(peer, address, _schedule(
-            9, name="not inserted", enable=1, hour=8, minute=9,
-            week=[0, 0, 0, 0, 0, 0, 0], value=7, kind="updateT",
-        ), key)
+        _, missing_update = _exchange(
+            peer,
+            address,
+            _schedule(
+                9,
+                name="not inserted",
+                enable=1,
+                hour=8,
+                minute=9,
+                week=[0, 0, 0, 0, 0, 0, 0],
+                value=7,
+                kind="updateT",
+            ),
+            key,
+        )
         assert missing_update == {"t": "resT", "r": 200}
-        _, ordered = _exchange(peer, address, {
-            "t": "queryT", "mac": MAC, "index": 0, "count": 10,
-        }, key)
+        _, ordered = _exchange(
+            peer,
+            address,
+            {
+                "t": "queryT",
+                "mac": MAC,
+                "index": 0,
+                "count": 10,
+            },
+            key,
+        )
         assert ordered["total"] == 2
         assert [item["id"] for item in ordered["list"]] == [1, 7]
         assert ordered["list"][0] == {
-            "id": 1, "name": "updated", "enable": 1,
-            "week": [1, 0, 0, 0, 0, 0, 0], "hr": 8, "min": 9, "sec": 0,
+            "id": 1,
+            "name": "updated",
+            "enable": 1,
+            "week": [1, 0, 0, 0, 0, 0, 0],
+            "hr": 8,
+            "min": 9,
+            "sec": 0,
             "cmd": [{"opt": ["Pow"], "p": [7]}],
-            "mac": MAC, "opt": ["Pow"], "Pow": 7, "p": [7],
+            "mac": MAC,
+            "opt": ["Pow"],
+            "Pow": 7,
+            "p": [7],
         }
-        _, missing_delete = _exchange(peer, address, {
-            "t": "deleteT", "mac": MAC, "id": 99,
-        }, key)
+        _, missing_delete = _exchange(
+            peer,
+            address,
+            {
+                "t": "deleteT",
+                "mac": MAC,
+                "id": 99,
+            },
+            key,
+        )
         assert missing_delete == {"t": "resT", "r": 200}
-        _, undercount = _exchange(peer, address, {
-            "t": "queryT", "mac": MAC, "index": 0, "count": 10,
-        }, key)
+        _, undercount = _exchange(
+            peer,
+            address,
+            {
+                "t": "queryT",
+                "mac": MAC,
+                "index": 0,
+                "count": 10,
+            },
+            key,
+        )
         assert undercount["total"] == 1 and [item["id"] for item in undercount["list"]] == [1, 7]
-        _, non_head_delete = _exchange(peer, address, {
-            "t": "deleteT", "mac": MAC, "id": 1,
-        }, key)
+        _, non_head_delete = _exchange(
+            peer,
+            address,
+            {
+                "t": "deleteT",
+                "mac": MAC,
+                "id": 1,
+            },
+            key,
+        )
         assert non_head_delete == {"t": "resT", "r": 200}
-        _, empty = _exchange(peer, address, {
-            "t": "queryT", "mac": MAC, "index": 0, "count": 10,
-        }, key)
+        _, empty = _exchange(
+            peer,
+            address,
+            {
+                "t": "queryT",
+                "mac": MAC,
+                "index": 0,
+                "count": 10,
+            },
+            key,
+        )
         assert empty == {"t": "listT", "total": 0, "index": 0, "list": []}
 
     # Capacity is a separate fresh process so its ten-record boundary is exact.
-    with cli_server([record]) as (address, _), socket.socket(
-            socket.AF_INET, socket.SOCK_DGRAM) as peer:
+    with cli_server([record]) as (address, _), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.settimeout(2)
         _, bound = _bind(peer, address, selector=1, key=GENERIC_KEY)
         key = bound["key"].encode("ascii")
         outer = {"t": "pack", "i": 0, "uid": 7, "cid": PEER, "tcid": MAC}
         for timer_id in range(10):
-            _, ack = _exchange(peer, address, _schedule(
-                timer_id, name=f"timer-{timer_id}", enable=1, hour=1, minute=2,
-                week=[0, 0, 0, 0, 0, 0, 0], value=4,
-            ), key)
+            _, ack = _exchange(
+                peer,
+                address,
+                _schedule(
+                    timer_id,
+                    name=f"timer-{timer_id}",
+                    enable=1,
+                    hour=1,
+                    minute=2,
+                    week=[0, 0, 0, 0, 0, 0, 0],
+                    value=4,
+                ),
+                key,
+            )
             assert ack == {"t": "resT", "r": 200}
-        full_request = packet(outer, _schedule(
-            0, name="cannot replace at capacity", enable=1, hour=3, minute=4,
-            week=[0, 0, 0, 0, 0, 0, 0], value=5,
-        ), key)
+        full_request = packet(
+            outer,
+            _schedule(
+                0,
+                name="cannot replace at capacity",
+                enable=1,
+                hour=3,
+                minute=4,
+                week=[0, 0, 0, 0, 0, 0, 0],
+                value=5,
+            ),
+            key,
+        )
         _no_reply(peer, address, full_request)
         pages = []
         for index in range(10):
-            _, page = _exchange(peer, address, {
-                "t": "queryT", "mac": MAC, "index": index, "count": 1,
-            }, key)
+            _, page = _exchange(
+                peer,
+                address,
+                {
+                    "t": "queryT",
+                    "mac": MAC,
+                    "index": index,
+                    "count": 1,
+                },
+                key,
+            )
             assert page["total"] == 10 and page["index"] == index
             assert len(page["list"]) == 1
             pages.extend(page["list"])
@@ -591,59 +940,207 @@ def test_mf4_actual_cli_schedule_lexing_order_crud_and_native_capacity(source):
 @pytest.mark.parametrize("source", CLI_SOURCES, ids=lambda row: row["id"])
 def test_mf4_actual_cli_rejects_bad_crypto_schema_and_recovers_at_native_limit(source):
     record = _record(source)
-    with cli_server([record]) as (address, _), socket.socket(
-            socket.AF_INET, socket.SOCK_DGRAM) as peer:
+    with cli_server([record]) as (address, _), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.settimeout(2)
         _, bound = _bind(peer, address, selector=1, key=GENERIC_KEY)
         key = bound["key"].encode("ascii")
         outer = {"t": "pack", "i": 0, "uid": 7, "cid": PEER, "tcid": MAC}
-        _, changed = _exchange(peer, address, {
-            "t": "cmd", "mac": MAC, "opt": ["Pow"], "p": [7],
-        }, key)
+        _, changed = _exchange(
+            peer,
+            address,
+            {
+                "t": "cmd",
+                "mac": MAC,
+                "opt": ["Pow"],
+                "p": [7],
+            },
+            key,
+        )
         assert changed["p"] == [7]
 
-        _no_reply(peer, address, packet(outer, {
-            "t": "status", "mac": MAC, "cols": ["Pow"],
-        }, b"0000000000000000"))
-        _no_reply(peer, address, packet({**outer, "i": 1}, {
-            "t": "bind", "mac": MAC,
-        }, b"0000000000000000"))
-        _no_reply(peer, address, packet(outer, {
-            "t": "status", "mac": MAC, "cols": ["Pow"],
-        }, key, gcm=True))
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow"],
+                },
+                b"0000000000000000",
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                {**outer, "i": 1},
+                {
+                    "t": "bind",
+                    "mac": MAC,
+                },
+                b"0000000000000000",
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow"],
+                },
+                key,
+                gcm=True,
+            ),
+        )
         _no_reply(peer, address, json.dumps({**outer, "pack": "%%%"}).encode("ascii"))
-        _no_reply(peer, address, packet({**outer, "i": 2}, {
-            "t": "status", "mac": MAC, "cols": ["Pow"],
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "cmd", "mac": MAC, "opt": ["Pow"], "p": [],
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "cmd", "mac": MAC, "opt": ["host"], "p": ["forged"],
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "cmd", "mac": MAC, "opt": ["Pow"], "p": [-1],
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "cmd", "mac": MAC, "opt": ["Pow"], "p": [12.9],
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "cmd", "mac": MAC, "opt": ["Pow"], "p": ["1"],
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "cmd", "mac": MAC, "opt": ["Pow"], "p": [True],
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "cmd", "mac": MAC, "opt": ["Pow"], "p": [None],
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "status", "mac": MAC, "cols": ["Pow"] * 65,
-        }, key))
-        _no_reply(peer, address, packet(outer, {
-            "t": "setT", "id": 1, "name": "bad", "enable": 1,
-            "week": [1], "hr": 1, "min": 2, "sec": 3,
-            "cmd": [{"opt": ["Pow"], "p": [1]}],
-        }, key))
+        _no_reply(
+            peer,
+            address,
+            packet(
+                {**outer, "i": 2},
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow"],
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["Pow"],
+                    "p": [],
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["host"],
+                    "p": ["forged"],
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["Pow"],
+                    "p": [-1],
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["Pow"],
+                    "p": [12.9],
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["Pow"],
+                    "p": ["1"],
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["Pow"],
+                    "p": [True],
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["Pow"],
+                    "p": [None],
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow"] * 65,
+                },
+                key,
+            ),
+        )
+        _no_reply(
+            peer,
+            address,
+            packet(
+                outer,
+                {
+                    "t": "setT",
+                    "id": 1,
+                    "name": "bad",
+                    "enable": 1,
+                    "week": [1],
+                    "hr": 1,
+                    "min": 2,
+                    "sec": 3,
+                    "cmd": [{"opt": ["Pow"], "p": [1]}],
+                },
+                key,
+            ),
+        )
         _no_reply(peer, address, b"{invalid JSON")
 
         at_limit = packet(outer, {"t": "status", "mac": MAC, "cols": ["Pow"]}, key)
@@ -653,9 +1150,16 @@ def test_mf4_actual_cli_rejects_bad_crypto_schema_and_recovers_at_native_limit(s
         assert accepted["dat"] == [7]
         oversized = at_limit + b" " * (MAX_DATAGRAM + 1 - len(at_limit))
         _no_reply(peer, address, oversized)
-        _, recovered = _exchange(peer, address, {
-            "t": "status", "mac": MAC, "cols": ["Pow"],
-        }, key)
+        _, recovered = _exchange(
+            peer,
+            address,
+            {
+                "t": "status",
+                "mac": MAC,
+                "cols": ["Pow"],
+            },
+            key,
+        )
         assert recovered["dat"] == [7]
 
 
@@ -664,8 +1168,7 @@ def test_mf4_actual_cli_clean_restart_reseeds_private_key_and_raw_state(source):
     record = _record(source, logical_id=f"mf4-restart-{source['assessment_index']}")
     old_key = None
     for restart in range(2):
-        with cli_server([record]) as (address, identities), socket.socket(
-                socket.AF_INET, socket.SOCK_DGRAM) as peer:
+        with cli_server([record]) as (address, identities), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
             peer.settimeout(2)
             identity = identities[record["id"]]
             assert identity["profile"] == source["id"]
@@ -674,17 +1177,39 @@ def test_mf4_actual_cli_clean_restart_reseeds_private_key_and_raw_state(source):
             key = bound["key"].encode("ascii")
             assert old_key is None or key == old_key
             old_key = key
-            _, initial = _exchange(peer, address, {
-                "t": "status", "mac": MAC, "cols": ["Pow", "SetTem"],
-            }, key)
+            _, initial = _exchange(
+                peer,
+                address,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow", "SetTem"],
+                },
+                key,
+            )
             assert initial["dat"] == [0, 24]
             if restart == 0:
-                _exchange(peer, address, {
-                    "t": "cmd", "mac": MAC, "opt": ["Pow"], "p": [7],
-                }, key)
-                _, changed = _exchange(peer, address, {
-                    "t": "status", "mac": MAC, "cols": ["Pow"],
-                }, key)
+                _exchange(
+                    peer,
+                    address,
+                    {
+                        "t": "cmd",
+                        "mac": MAC,
+                        "opt": ["Pow"],
+                        "p": [7],
+                    },
+                    key,
+                )
+                _, changed = _exchange(
+                    peer,
+                    address,
+                    {
+                        "t": "status",
+                        "mac": MAC,
+                        "cols": ["Pow"],
+                    },
+                    key,
+                )
                 assert changed["dat"] == [7]
 
 
@@ -693,8 +1218,7 @@ async def test_mf4_unmodified_device_cipher_v1_and_native_ragged_limit(source):
     record = _record(source)
     with cli_server([record]) as (address, identities):
         mac = identities[record["id"]]["mac"]
-        client = Device(DeviceInfo(address[0], address[1], mac, "MF4 CLI consumer",
-                                   mid="10001"), timeout=2, bind_timeout=1)
+        client = Device(DeviceInfo(address[0], address[1], mac, "MF4 CLI consumer", mid="10001"), timeout=2, bind_timeout=1)
         try:
             await client.bind(cipher=CipherV1())
             await asyncio.wait_for(client._valid_state.wait(), 2)
@@ -747,16 +1271,13 @@ class _CaptureTransport:
 def _capture_request(outer, inner, key):
     plain = json.dumps(inner, separators=(",", ":"), allow_nan=False).encode("utf-8")
     encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(plain, AES.block_size))
-    return json.dumps({**outer, "pack": base64.b64encode(encrypted).decode("ascii")},
-                      separators=(",", ":")).encode("ascii")
+    return json.dumps({**outer, "pack": base64.b64encode(encrypted).decode("ascii")}, separators=(",", ":")).encode("ascii")
 
 
-def _capture_exchange(server, transport, source_addr, inner, key, *, selector=0,
-                      raw_inner=None, expect_reply=True):
+def _capture_exchange(server, transport, source_addr, inner, key, *, selector=0, raw_inner=None, expect_reply=True):
     before = len(transport.sent)
     outer = {"t": "pack", "i": selector, "uid": 7, "cid": PEER, "tcid": MAC}
-    request = _capture_request(outer, inner, key) if raw_inner is None else _raw_request(
-        raw_inner, selector=selector, key=key)
+    request = _capture_request(outer, inner, key) if raw_inner is None else _raw_request(raw_inner, selector=selector, key=key)
     server.datagram_received(request, source_addr)
     emitted = transport.sent[before:]
     if not expect_reply:
@@ -767,7 +1288,11 @@ def _capture_exchange(server, transport, source_addr, inner, key, *, selector=0,
     assert destination == ("255.255.255.255", 5000)
     outer_reply, reply, plaintext = _decrypt_wire(data, GENERIC_KEY if selector else key)
     assert {name: value for name, value in outer_reply.items() if name != "pack"} == {
-        "t": "pack", "i": selector, "uid": 7, "cid": MAC, "tcid": PEER,
+        "t": "pack",
+        "i": selector,
+        "uid": 7,
+        "cid": MAC,
+        "tcid": PEER,
     }
     assert plaintext.endswith(b"}") and not plaintext.endswith(b"}\n")
     return outer_reply, reply
@@ -784,23 +1309,25 @@ def test_mf4_row6_capture_boundary_covers_broadcast_payloads_namespace_and_recov
     identities = ("010203040506", "111213141516", "a1a2a3a4a5a6")
     route_word, word2 = 255, 0x87654321
     readouts = [0x101, 0x202, 0x303, 0x404, 0x505]
-    record = _record(source, state={
-        "mcu_mid_raw": 0x1234abcd,
-        "mcu_mode": 2,
-        "ubind_lock": 255,
-        "report_route_word": route_word,
-        "ubind_word2": word2,
-        "ubind_readouts": readouts,
-        "ubind_identity1": identities[0],
-        "ubind_identity2": identities[1],
-        "ubind_identity3": identities[2],
-        "freq_secondary_ready": True,
-    })
+    record = _record(
+        source,
+        state={
+            "mcu_mid_raw": 0x1234ABCD,
+            "mcu_mode": 2,
+            "ubind_lock": 255,
+            "report_route_word": route_word,
+            "ubind_word2": word2,
+            "ubind_readouts": readouts,
+            "ubind_identity1": identities[0],
+            "ubind_identity2": identities[1],
+            "ubind_identity3": identities[2],
+            "freq_secondary_ready": True,
+        },
+    )
     assert source["registered_operations"] == EXPECTED_OPERATIONS[6]
 
     async def scenario():
-        _, _, devices = load_config({"listen": "127.0.0.1", "port": 0,
-                                     "seed": "mf4-row6-capture-only", "devices": [record]})
+        _, _, devices = load_config({"listen": "127.0.0.1", "port": 0, "seed": "mf4-row6-capture-only", "devices": [record]})
         device = devices[0]
         assert device.mid == "10001"
         server = EmulatorServer(devices)
@@ -815,19 +1342,36 @@ def test_mf4_row6_capture_boundary_covers_broadcast_payloads_namespace_and_recov
             assert destination == ("255.255.255.255", 5000)
             outer, tdev, _ = _decrypt_wire(data, GENERIC_KEY)
             assert {name: value for name, value in outer.items() if name != "pack"} == {
-                "t": "pack", "i": 1, "uid": 0, "cid": "", "tcid": "",
+                "t": "pack",
+                "i": 1,
+                "uid": 0,
+                "cid": "",
+                "tcid": "",
             }
             assert tdev == {
-                "t": "dev", "cid": "", "bc": "", "brand": "gree", "catalog": "gree",
-                "mac": MAC, "mid": "1234abcd", "model": "gree", "name": "Synthetic module",
-                "lock": 0, "series": "gree", "vender": "", "ver": "V3.4.MF4", "hid": source["hid"],
+                "t": "dev",
+                "cid": "",
+                "bc": "",
+                "brand": "gree",
+                "catalog": "gree",
+                "mac": MAC,
+                "mid": "1234abcd",
+                "model": "gree",
+                "name": "Synthetic module",
+                "lock": 0,
+                "series": "gree",
+                "vender": "",
+                "ver": "V3.4.MF4",
+                "hid": source["hid"],
             }
 
             # A complete 1460-byte request reaches the actual parser; 1461 bytes
             # is rejected there, while the capture transport prevents any real send.
             generic_status = _capture_request(
                 {"t": "pack", "i": 1, "uid": 7, "cid": PEER, "tcid": MAC},
-                {"t": "status", "mac": MAC, "cols": ["Pow"]}, GENERIC_KEY)
+                {"t": "status", "mac": MAC, "cols": ["Pow"]},
+                GENERIC_KEY,
+            )
             assert len(generic_status) < MAX_DATAGRAM
             before = len(transport.sent)
             padded_status = generic_status + b" " * (MAX_DATAGRAM - len(generic_status))
@@ -836,7 +1380,11 @@ def test_mf4_row6_capture_boundary_covers_broadcast_payloads_namespace_and_recov
             assert transport.sent[-1][1] == ("255.255.255.255", 5000)
             padded_outer, padded_inner, _ = _decrypt_wire(transport.sent[-1][0], GENERIC_KEY)
             assert {name: value for name, value in padded_outer.items() if name != "pack"} == {
-                "t": "pack", "i": 1, "uid": 7, "cid": MAC, "tcid": PEER,
+                "t": "pack",
+                "i": 1,
+                "uid": 7,
+                "cid": MAC,
+                "tcid": PEER,
             }
             assert padded_inner["dat"] == [0]
             before = len(transport.sent)
@@ -845,168 +1393,339 @@ def test_mf4_row6_capture_boundary_covers_broadcast_payloads_namespace_and_recov
             assert transport.sent[before:] == []
 
             outer_reply, generic_bind = _capture_exchange(
-                server, transport, source_addr, {"t": "bind", "mac": MAC},
-                GENERIC_KEY, selector=1)
+                server, transport, source_addr, {"t": "bind", "mac": MAC}, GENERIC_KEY, selector=1
+            )
             private_key = generic_bind["key"].encode("ascii")
             assert len(private_key) == 16
-            assert generic_bind == {"r": 200, "t": "bindok", "mac": MAC,
-                                    "key": device.key.decode("ascii")}
+            assert generic_bind == {"r": 200, "t": "bindok", "mac": MAC, "key": device.key.decode("ascii")}
             outer_reply, private_bind = _capture_exchange(
-                server, transport, source_addr, {"t": "bind", "mac": MAC},
-                private_key, selector=0)
+                server, transport, source_addr, {"t": "bind", "mac": MAC}, private_key, selector=0
+            )
             assert private_bind == generic_bind
 
             for selector, key in ((0, private_key), (1, GENERIC_KEY)):
-                _, status = _capture_exchange(server, transport, source_addr, {
-                    "t": "status", "mac": MAC,
-                    "cols": ["Pow", "mid", "hid", "ver", "DevID", "MafIdf"],
-                }, key, selector=selector)
+                _, status = _capture_exchange(
+                    server,
+                    transport,
+                    source_addr,
+                    {
+                        "t": "status",
+                        "mac": MAC,
+                        "cols": ["Pow", "mid", "hid", "ver", "DevID", "MafIdf"],
+                    },
+                    key,
+                    selector=selector,
+                )
                 assert status == {
-                    "t": "dat", "uid": 0, "mac": MAC, "cid": MAC,
+                    "t": "dat",
+                    "uid": 0,
+                    "mac": MAC,
+                    "cid": MAC,
                     "cols": ["Pow", "mid", "hid", "ver", "DevID", "MafIdf"],
-                    "dat": ["", source["hid"], "V3.4.MF4", 0], "r": 200,
+                    "dat": ["", source["hid"], "V3.4.MF4", 0],
+                    "r": 200,
                 }
             # Row 6 cannot use the ordinary client facade because every reply
             # is broadcast; query the full native namespace through the capture boundary.
             for start in range(0, len(MA_NAMES), 22):
-                columns = MA_NAMES[start:start + 22]
-                _, namespace = _capture_exchange(server, transport, source_addr, {
-                    "t": "status", "mac": MAC, "cols": columns,
-                }, private_key)
+                columns = MA_NAMES[start : start + 22]
+                _, namespace = _capture_exchange(
+                    server,
+                    transport,
+                    source_addr,
+                    {
+                        "t": "status",
+                        "mac": MAC,
+                        "cols": columns,
+                    },
+                    private_key,
+                )
                 assert namespace == {
-                    "t": "dat", "uid": 0, "mac": MAC, "cid": MAC,
+                    "t": "dat",
+                    "uid": 0,
+                    "mac": MAC,
+                    "cid": MAC,
                     "dat": _expected_status(source, columns, version="V3.4.MF4"),
-                    "cols": list(columns), "r": 200,
+                    "cols": list(columns),
+                    "r": 200,
                 }
 
-            _, ubind = _capture_exchange(server, transport, source_addr,
-                                         {"t": "scan"}, private_key)
-            assert ubind == {"t": "UBind", "mid": "1234abcd", "ver": "V3.4.MF4",
-                             "lock": -1, "devkey": private_key.decode("ascii"),
-                             "hid": source["hid"], "GnetID": 0, "scene": 0}
+            _, ubind = _capture_exchange(server, transport, source_addr, {"t": "scan"}, private_key)
+            assert ubind == {
+                "t": "UBind",
+                "mid": "1234abcd",
+                "ver": "V3.4.MF4",
+                "lock": -1,
+                "devkey": private_key.decode("ascii"),
+                "hid": source["hid"],
+                "GnetID": 0,
+                "scene": 0,
+            }
 
-            _, precedence = _capture_exchange(server, transport, source_addr, {
-                "t": "cmd", "mac": MAC, "cols": ["Pow"], "opt": ["Mod"], "p": [9],
-            }, private_key)
-            assert precedence == {"t": "res", "mac": MAC, "opt": ["Pow"],
-                                  "p": [9], "r": 200}
-            _, precedence_read = _capture_exchange(server, transport, source_addr, {
-                "t": "status", "mac": MAC, "cols": ["Pow"],
-            }, private_key)
+            _, precedence = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "cols": ["Pow"],
+                    "opt": ["Mod"],
+                    "p": [9],
+                },
+                private_key,
+            )
+            assert precedence == {"t": "res", "mac": MAC, "opt": ["Pow"], "p": [9], "r": 200}
+            _, precedence_read = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow"],
+                },
+                private_key,
+            )
             assert precedence_read == {
-                "t": "dat", "uid": 0, "mac": MAC, "cid": MAC,
-                "dat": [9], "cols": ["Pow"], "r": 200,
+                "t": "dat",
+                "uid": 0,
+                "mac": MAC,
+                "cid": MAC,
+                "dat": [9],
+                "cols": ["Pow"],
+                "r": 200,
             }
-            _, metadata_write = _capture_exchange(server, transport, source_addr, {
-                "t": "cmd", "mac": MAC, "opt": ["name", "AppTimer"],
-                "p": ["ignored name", "ignored timer"],
-            }, private_key)
+            _, metadata_write = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["name", "AppTimer"],
+                    "p": ["ignored name", "ignored timer"],
+                },
+                private_key,
+            )
             assert metadata_write == {
-                "t": "res", "mac": MAC, "opt": ["name", "AppTimer"],
-                "p": ["Synthetic module", 0], "r": 200,
+                "t": "res",
+                "mac": MAC,
+                "opt": ["name", "AppTimer"],
+                "p": ["Synthetic module", 0],
+                "r": 200,
             }
-            _, command = _capture_exchange(server, transport, source_addr, {
-                "t": "cmd", "mac": MAC, "opt": ["Pow", "Mod", "SetTem"],
-                "p": [65537, 1000, 4294967295],
-            }, private_key)
-            assert command == {"t": "res", "mac": MAC, "opt": ["Pow", "Mod", "SetTem"],
-                               "p": [65537, 1000, -1], "r": 200}
-            _, time_ack = _capture_exchange(server, transport, source_addr, {
-                "t": "cmd", "mac": MAC, "opt": ["time"], "p": ["ignored time text"],
-            }, private_key)
-            assert time_ack == {"t": "res", "mac": MAC, "opt": ["time"],
-                                "p": ["2026-01-01 00:00:00"], "r": 200}
-            _, time_read = _capture_exchange(server, transport, source_addr, {
-                "t": "status", "mac": MAC, "cols": ["time"],
-            }, private_key)
-            assert time_read == {"t": "dat", "uid": 0, "mac": MAC, "cid": MAC,
-                                 "dat": ["2026-01-01 00:00:00"], "cols": ["time"], "r": 200}
-            _, exponent = _capture_exchange(server, transport, source_addr, {}, private_key,
-                                             raw_inner='{"t":"cmd","mac":"020000000001",'
-                                                        '"opt":["Pow","Mod"],"p":[1e3,2]}')
-            assert exponent == {"t": "res", "mac": MAC, "opt": ["Pow", "Mod"],
-                                "p": [1, 2], "r": 200}
-            _, state = _capture_exchange(server, transport, source_addr, {
-                "t": "status", "mac": MAC, "cols": ["Pow", "Mod", "SetTem"],
-            }, private_key)
-            assert state == {"t": "dat", "uid": 0, "mac": MAC, "cid": MAC,
-                             "dat": [1, 2, 65535],
-                             "cols": ["Pow", "Mod", "SetTem"], "r": 200}
+            _, command = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["Pow", "Mod", "SetTem"],
+                    "p": [65537, 1000, 4294967295],
+                },
+                private_key,
+            )
+            assert command == {"t": "res", "mac": MAC, "opt": ["Pow", "Mod", "SetTem"], "p": [65537, 1000, -1], "r": 200}
+            _, time_ack = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["time"],
+                    "p": ["ignored time text"],
+                },
+                private_key,
+            )
+            assert time_ack == {"t": "res", "mac": MAC, "opt": ["time"], "p": ["2026-01-01 00:00:00"], "r": 200}
+            _, time_read = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["time"],
+                },
+                private_key,
+            )
+            assert time_read == {
+                "t": "dat",
+                "uid": 0,
+                "mac": MAC,
+                "cid": MAC,
+                "dat": ["2026-01-01 00:00:00"],
+                "cols": ["time"],
+                "r": 200,
+            }
+            _, exponent = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {},
+                private_key,
+                raw_inner='{"t":"cmd","mac":"020000000001","opt":["Pow","Mod"],"p":[1e3,2]}',
+            )
+            assert exponent == {"t": "res", "mac": MAC, "opt": ["Pow", "Mod"], "p": [1, 2], "r": 200}
+            _, state = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow", "Mod", "SetTem"],
+                },
+                private_key,
+            )
+            assert state == {
+                "t": "dat",
+                "uid": 0,
+                "mac": MAC,
+                "cid": MAC,
+                "dat": [1, 2, 65535],
+                "cols": ["Pow", "Mod", "SetTem"],
+                "r": 200,
+            }
 
-            _capture_exchange(server, transport, source_addr, {
-                "t": "freqCount", "cols": ["SendFreq", "FreqTime", "Pow"],
-                "p": [1, 30, 4],
-            }, private_key, expect_reply=False)
+            _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "freqCount",
+                    "cols": ["SendFreq", "FreqTime", "Pow"],
+                    "p": [1, 30, 4],
+                },
+                private_key,
+                expect_reply=False,
+            )
             runtime = device.state["_wb_mf4_runtime"]
             assert runtime["request_ready"] is True and runtime["freq_time"] == 30
             assert runtime["freq_secondary_timer"] == 0x4001
-            _, freq_read = _capture_exchange(server, transport, source_addr, {
-                "t": "status", "mac": MAC, "cols": ["Pow"],
-            }, private_key)
-            assert freq_read == {"t": "dat", "uid": 0, "mac": MAC, "cid": MAC,
-                                 "dat": [4], "cols": ["Pow"], "r": 200}
+            _, freq_read = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow"],
+                },
+                private_key,
+            )
+            assert freq_read == {"t": "dat", "uid": 0, "mac": MAC, "cid": MAC, "dat": [4], "cols": ["Pow"], "r": 200}
 
-            _, upgrade = _capture_exchange(server, transport, source_addr,
-                                            {"t": "upgrade", "url": "synthetic-firmware"},
-                                            private_key)
+            _, upgrade = _capture_exchange(
+                server, transport, source_addr, {"t": "upgrade", "url": "synthetic-firmware"}, private_key
+            )
             assert upgrade == {"t": "ret", "r": 200}
-            _, dump = _capture_exchange(server, transport, source_addr,
-                                         {"t": "dump", "period": 1, "cnt": 40000}, private_key)
+            _, dump = _capture_exchange(server, transport, source_addr, {"t": "dump", "period": 1, "cnt": 40000}, private_key)
             assert dump == {"t": "ret", "r": 200}
             assert runtime["upgrade_url"] == "synthetic-firmware"
             assert (runtime["dump_period"], runtime["dump_count"]) == (5, 36000)
 
-            _capture_exchange(server, transport, source_addr, {
-                "t": "ReportCtrl", "ActiveTime": 2, "ReportInterval": 3,
-                "reportAnyway": True,
-            }, private_key, expect_reply=False)
+            _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "ReportCtrl",
+                    "ActiveTime": 2,
+                    "ReportInterval": 3,
+                    "reportAnyway": True,
+                },
+                private_key,
+                expect_reply=False,
+            )
             assert runtime["report_state"] == 2
             assert (runtime["report_active"], runtime["report_interval"]) == (2, 3)
-            _capture_exchange(server, transport, source_addr, {
-                "t": "ReportLimit", "NRA": [[1, 2, 3], [4, 5, 6]],
-            }, private_key, expect_reply=False)
+            _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "ReportLimit",
+                    "NRA": [[1, 2, 3], [4, 5, 6]],
+                },
+                private_key,
+                expect_reply=False,
+            )
             assert runtime["nra"] == [[1, 2, 3, 2], [4, 5, 6, 2]]
-            _capture_exchange(server, transport, source_addr, {
-                "t": "lifeCycle", "LifeCycleFlag": 0x101, "LifeCycleSwitch": 2,
-            }, private_key, expect_reply=False)
+            _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "lifeCycle",
+                    "LifeCycleFlag": 0x101,
+                    "LifeCycleSwitch": 2,
+                },
+                private_key,
+                expect_reply=False,
+            )
             assert runtime["lifecycle"] == {"LifeCycleFlag": 1, "LifeCycleSwitch": 2}
-            _capture_exchange(server, transport, source_addr, {"t": "hbok"}, private_key,
-                              expect_reply=False)
+            _capture_exchange(server, transport, source_addr, {"t": "hbok"}, private_key, expect_reply=False)
             assert runtime["heartbeat_ready"] is True
-            _capture_exchange(server, transport, source_addr,
-                              {"t": "networkInfo", "gnetkey": "ABCDEFGH"}, private_key,
-                              expect_reply=False)
+            _capture_exchange(
+                server, transport, source_addr, {"t": "networkInfo", "gnetkey": "ABCDEFGH"}, private_key, expect_reply=False
+            )
             assert runtime["gnet_key"] == b"ABCDEFGH" and runtime["network_ready"] is True
-            _capture_exchange(server, transport, source_addr, {
-                "t": "loginInfoRes", "r": 200, "loginInfo": {"GnetID": 0},
-            }, private_key, expect_reply=False)
+            _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "loginInfoRes",
+                    "r": 200,
+                    "loginInfo": {"GnetID": 0},
+                },
+                private_key,
+                expect_reply=False,
+            )
             assert runtime["login_result"] == 0
 
-            _, report_client = _capture_exchange(server, transport, source_addr, {
-                "t": "cmd", "mac": MAC, "opt": ["ReportClientID"],
-                "p": ["source-cli-client"],
-            }, private_key)
-            assert report_client == {"t": "res", "mac": MAC, "opt": ["ReportClientID"],
-                                     "p": [], "r": 200}
-            _, binary = _capture_exchange(server, transport, source_addr,
-                                          {"t": "UBindok"}, private_key)
+            _, report_client = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "cmd",
+                    "mac": MAC,
+                    "opt": ["ReportClientID"],
+                    "p": ["source-cli-client"],
+                },
+                private_key,
+            )
+            assert report_client == {"t": "res", "mac": MAC, "opt": ["ReportClientID"], "p": [], "r": 200}
+            _, binary = _capture_exchange(server, transport, source_addr, {"t": "UBindok"}, private_key)
             assert binary == _expected_ubind(
-                route_word=route_word, word2=word2, readouts=readouts,
-                identities=identities, client_text="source-cli-client")
+                route_word=route_word, word2=word2, readouts=readouts, identities=identities, client_text="source-cli-client"
+            )
             assert runtime["report_client_pending"] is False
 
             # This source gate word is a permitted public virtual input. Change it
             # only in capture-backed state to cover binCmd's independent frequency branch.
             device.state["report_route_word"] = 0x13800
             frame = b"~~" + bytes([45]) + bytes(range(44))
-            _, binary_ack = _capture_exchange(server, transport, source_addr, {
-                "t": "binCmd", "hex01": base64.b64encode(frame).decode("ascii"),
-                "ReportFreq": 255, "ReportClientID": "bin-client",
-            }, private_key)
+            _, binary_ack = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "binCmd",
+                    "hex01": base64.b64encode(frame).decode("ascii"),
+                    "ReportFreq": 255,
+                    "ReportClientID": "bin-client",
+                },
+                private_key,
+            )
             assert binary_ack == {"t": "res", "r": 200}
             assert runtime["report_freq"] == 44 and runtime["report_client_pending"] is True
-            _, binary = _capture_exchange(server, transport, source_addr,
-                                          {"t": "UBindok"}, private_key)
+            _, binary = _capture_exchange(server, transport, source_addr, {"t": "UBindok"}, private_key)
             # Source ReportFreq frame before UBind copies byte2 + 3 bytes.
             expected_staged_frame = bytes.fromhex(
                 "7e7e2d000102030005060708090a0b0c0d0e0f101112131415161718191a"
@@ -1014,84 +1733,183 @@ def test_mf4_row6_capture_boundary_covers_broadcast_payloads_namespace_and_recov
             )
             assert len(expected_staged_frame) == 60
             assert binary == _expected_ubind(
-                route_word=0x13800, word2=word2, readouts=readouts,
-                identities=identities, client_text="bin-client",
-                first_frame=expected_staged_frame[:48])
+                route_word=0x13800,
+                word2=word2,
+                readouts=readouts,
+                identities=identities,
+                client_text="bin-client",
+                first_frame=expected_staged_frame[:48],
+            )
 
             # The unsafe native branches are rejected atomically; valid traffic still recovers.
-            for invalid in ({"t": "reset"}, {"t": "statusCheck"},
-                            {"t": "networkInfo", "gnetkey": "short"},
-                            {"t": "loginInfoRes", "loginInfo": {"GnetID": 1}},
-                            {"t": "cmd", "mac": MAC, "opt": ["host"], "p": ["forged"]},
-                            {"t": "status", "mac": MAC, "cols": ["Pow"] * 65}):
+            for invalid in (
+                {"t": "reset"},
+                {"t": "statusCheck"},
+                {"t": "networkInfo", "gnetkey": "short"},
+                {"t": "loginInfoRes", "loginInfo": {"GnetID": 1}},
+                {"t": "cmd", "mac": MAC, "opt": ["host"], "p": ["forged"]},
+                {"t": "status", "mac": MAC, "cols": ["Pow"] * 65},
+            ):
                 before = copy.deepcopy(device.state)
-                _capture_no_reply(server, transport, source_addr,
-                                  _capture_request({"t": "pack", "i": 0, "uid": 7,
-                                                    "cid": PEER, "tcid": MAC},
-                                                   invalid, private_key))
+                _capture_no_reply(
+                    server,
+                    transport,
+                    source_addr,
+                    _capture_request({"t": "pack", "i": 0, "uid": 7, "cid": PEER, "tcid": MAC}, invalid, private_key),
+                )
                 assert device.state == before
             wrong_key = _capture_request(
                 {"t": "pack", "i": 0, "uid": 7, "cid": PEER, "tcid": MAC},
-                {"t": "status", "mac": MAC, "cols": ["Pow"]}, b"0000000000000000")
+                {"t": "status", "mac": MAC, "cols": ["Pow"]},
+                b"0000000000000000",
+            )
             _capture_no_reply(server, transport, source_addr, wrong_key)
-            _capture_no_reply(server, transport, source_addr,
-                              json.dumps({"t": "pack", "i": 0, "uid": 7,
-                                          "cid": PEER, "tcid": MAC, "pack": "%%%"}).encode())
-            gcm_request = packet({"t": "pack", "i": 0, "uid": 7,
-                                  "cid": PEER, "tcid": MAC},
-                                 {"t": "status", "mac": MAC, "cols": ["Pow"]},
-                                 private_key, gcm=True)
+            _capture_no_reply(
+                server,
+                transport,
+                source_addr,
+                json.dumps({"t": "pack", "i": 0, "uid": 7, "cid": PEER, "tcid": MAC, "pack": "%%%"}).encode(),
+            )
+            gcm_request = packet(
+                {"t": "pack", "i": 0, "uid": 7, "cid": PEER, "tcid": MAC},
+                {"t": "status", "mac": MAC, "cols": ["Pow"]},
+                private_key,
+                gcm=True,
+            )
             _capture_no_reply(server, transport, source_addr, gcm_request)
-            _, recovery = _capture_exchange(server, transport, source_addr, {
-                "t": "status", "mac": MAC, "cols": ["Pow", "Mod", "SetTem"],
-            }, private_key)
-            assert recovery == {"t": "dat", "uid": 0, "mac": MAC, "cid": MAC,
-                                "dat": [4, 2, 65535],
-                                "cols": ["Pow", "Mod", "SetTem"], "r": 200}
+            _, recovery = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "status",
+                    "mac": MAC,
+                    "cols": ["Pow", "Mod", "SetTem"],
+                },
+                private_key,
+            )
+            assert recovery == {
+                "t": "dat",
+                "uid": 0,
+                "mac": MAC,
+                "cid": MAC,
+                "dat": [4, 2, 65535],
+                "cols": ["Pow", "Mod", "SetTem"],
+                "r": 200,
+            }
 
-            schedule = _schedule(3, name="row six timer", enable=1, hour=7, minute=8,
-                                 week=[1, 0, 1, 0, 1, 0, 1], value=6)
+            schedule = _schedule(3, name="row six timer", enable=1, hour=7, minute=8, week=[1, 0, 1, 0, 1, 0, 1], value=6)
             _, created = _capture_exchange(server, transport, source_addr, schedule, private_key)
             assert created == {"t": "resT", "r": 200}
-            _, listed = _capture_exchange(server, transport, source_addr, {
-                "t": "queryT", "mac": MAC, "index": 0, "count": 10,
-            }, private_key)
+            _, listed = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "queryT",
+                    "mac": MAC,
+                    "index": 0,
+                    "count": 10,
+                },
+                private_key,
+            )
             assert listed == {
-                "t": "listT", "total": 1, "index": 0,
-                "list": [{
-                    "id": 3, "name": "row six timer", "enable": 1,
-                    "week": [1, 0, 1, 0, 1, 0, 1], "hr": 7, "min": 8, "sec": 0,
-                    "cmd": [{"opt": ["Pow"], "p": [6]}],
-                    "mac": MAC, "opt": ["Pow"], "Pow": 6, "p": [6],
-                }],
+                "t": "listT",
+                "total": 1,
+                "index": 0,
+                "list": [
+                    {
+                        "id": 3,
+                        "name": "row six timer",
+                        "enable": 1,
+                        "week": [1, 0, 1, 0, 1, 0, 1],
+                        "hr": 7,
+                        "min": 8,
+                        "sec": 0,
+                        "cmd": [{"opt": ["Pow"], "p": [6]}],
+                        "mac": MAC,
+                        "opt": ["Pow"],
+                        "Pow": 6,
+                        "p": [6],
+                    }
+                ],
             }
-            _, update = _capture_exchange(server, transport, source_addr, _schedule(
-                3, name="row six updated", enable=0, hour=9, minute=10,
-                week=[0, 1, 0, 1, 0, 1, 0], value=8, kind="updateT",
-            ), private_key)
+            _, update = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                _schedule(
+                    3,
+                    name="row six updated",
+                    enable=0,
+                    hour=9,
+                    minute=10,
+                    week=[0, 1, 0, 1, 0, 1, 0],
+                    value=8,
+                    kind="updateT",
+                ),
+                private_key,
+            )
             assert update == {"t": "resT", "r": 200}
-            _, updated_list = _capture_exchange(server, transport, source_addr, {
-                "t": "queryT", "mac": MAC, "index": 0, "count": 10,
-            }, private_key)
+            _, updated_list = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "queryT",
+                    "mac": MAC,
+                    "index": 0,
+                    "count": 10,
+                },
+                private_key,
+            )
             assert updated_list == {
-                "t": "listT", "total": 1, "index": 0,
-                "list": [{
-                    "id": 3, "name": "row six updated", "enable": 0,
-                    "week": [0, 1, 0, 1, 0, 1, 0], "hr": 9, "min": 10, "sec": 0,
-                    "cmd": [{"opt": ["Pow"], "p": [8]}],
-                    "mac": MAC, "opt": ["Pow"], "Pow": 8, "p": [8],
-                }],
+                "t": "listT",
+                "total": 1,
+                "index": 0,
+                "list": [
+                    {
+                        "id": 3,
+                        "name": "row six updated",
+                        "enable": 0,
+                        "week": [0, 1, 0, 1, 0, 1, 0],
+                        "hr": 9,
+                        "min": 10,
+                        "sec": 0,
+                        "cmd": [{"opt": ["Pow"], "p": [8]}],
+                        "mac": MAC,
+                        "opt": ["Pow"],
+                        "Pow": 8,
+                        "p": [8],
+                    }
+                ],
             }
-            _, deleted = _capture_exchange(server, transport, source_addr, {
-                "t": "deleteT", "mac": MAC, "id": 3,
-            }, private_key)
+            _, deleted = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "deleteT",
+                    "mac": MAC,
+                    "id": 3,
+                },
+                private_key,
+            )
             assert deleted == {"t": "resT", "r": 200}
-            _, empty = _capture_exchange(server, transport, source_addr, {
-                "t": "queryT", "mac": MAC, "index": 0, "count": 10,
-            }, private_key)
+            _, empty = _capture_exchange(
+                server,
+                transport,
+                source_addr,
+                {
+                    "t": "queryT",
+                    "mac": MAC,
+                    "index": 0,
+                    "count": 10,
+                },
+                private_key,
+            )
             assert empty == {"t": "listT", "total": 0, "index": 0, "list": []}
-            assert all(destination == ("255.255.255.255", 5000)
-                       for _, destination in transport.sent)
+            assert all(destination == ("255.255.255.255", 5000) for _, destination in transport.sent)
         finally:
             server.transport = None
             server.connection_lost(None)

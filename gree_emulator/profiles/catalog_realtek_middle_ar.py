@@ -29,12 +29,9 @@ _HID = {
 LAN_BIND_PORTS = {0: 7000, 1: 5001, 7: 5001}
 _CHANNEL1_AR0 = b"a3K8Bx%2r8Y7#xDh"  # Exact source-0 literal.
 _CHANNEL_FLAGS = {
-    0: {"scan": 2, "bind": 1, "status": 0, "cmd": 0, "binCmd": 0,
-        "upgrade": 0, "queryT": 0, "wlan": 2, "tm": 2},
-    1: {"scan": 1, "hbok": 1, "UBindok": 0, "ret": 0, "binCmd": 0,
-        "reset": 0, "Utm": 0, "loginInfoRes": 0, "statusCheck": 0},
-    7: {"scan": 1, "hbok": 1, "UBindok": 0, "ret": 0, "binCmd": 0,
-        "reset": 0, "Utm": 0, "loginInfoRes": 0, "statusCheck": 0},
+    0: {"scan": 2, "bind": 1, "status": 0, "cmd": 0, "binCmd": 0, "upgrade": 0, "queryT": 0, "wlan": 2, "tm": 2},
+    1: {"scan": 1, "hbok": 1, "UBindok": 0, "ret": 0, "binCmd": 0, "reset": 0, "Utm": 0, "loginInfoRes": 0, "statusCheck": 0},
+    7: {"scan": 1, "hbok": 1, "UBindok": 0, "ret": 0, "binCmd": 0, "reset": 0, "Utm": 0, "loginInfoRes": 0, "statusCheck": 0},
 }
 _METADATA_FIELDS = ("host", "ver", "name", "hid", "rssi", "mid", "bc", "time")
 _TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -44,8 +41,7 @@ _UINT32_MAX = (1 << 32) - 1
 
 
 def _text(value, maximum, *, empty=True):
-    if (not isinstance(value, str) or (not empty and not value)
-            or "\x00" in value or len(value.encode("utf-8")) > maximum):
+    if not isinstance(value, str) or (not empty and not value) or "\x00" in value or len(value.encode("utf-8")) > maximum:
         raise InvalidPacket("invalid bounded source text")
     return value
 
@@ -180,7 +176,8 @@ def _metadata_defaults(index, udp_key1):
 
 def _valid_state(index, state):
     allowed = set(_metadata_defaults(index, state.get("udp_key1"))) | {
-        "wlan_config", "_wb_ar_runtime",
+        "wlan_config",
+        "_wb_ar_runtime",
     }
     for name, value in state.items():
         if name not in allowed:
@@ -206,18 +203,40 @@ def _valid_state(index, state):
         elif name == "lock_word":
             if type(value) is not int or not -(1 << 31) <= value < (1 << 31):
                 raise ValueError("AR UBind lock readout must be a signed int32")
-        elif name in ("lock", "scene_enable", "group_id", "gnet_id",
-                      "report_transport_ready", "report_mode", "report_active",
-                      "report_interval", "active_time", "active_timer", "report_timer",
-                      "report_selector", "local_uid", "local_msg_id",
-                      "gnet_config", "gnet_restart_marker", "saved_gnet_config",
-                      "gnet_ready", "no_host_managed"):
-            maximum = 0xffff if name in ("active_timer", "report_timer", "group_id") else _UINT32_MAX
+        elif name in (
+            "lock",
+            "scene_enable",
+            "group_id",
+            "gnet_id",
+            "report_transport_ready",
+            "report_mode",
+            "report_active",
+            "report_interval",
+            "active_time",
+            "active_timer",
+            "report_timer",
+            "report_selector",
+            "local_uid",
+            "local_msg_id",
+            "gnet_config",
+            "gnet_restart_marker",
+            "saved_gnet_config",
+            "gnet_ready",
+            "no_host_managed",
+        ):
+            maximum = 0xFFFF if name in ("active_timer", "report_timer", "group_id") else _UINT32_MAX
             if type(value) is not int or not 0 <= value <= maximum:
                 raise ValueError(f"AR {name} is outside its source storage width")
-            if name in ("report_transport_ready", "report_active", "report_selector",
-                        "gnet_config", "gnet_restart_marker", "saved_gnet_config",
-                        "gnet_ready", "no_host_managed") and value not in (0, 1):
+            if name in (
+                "report_transport_ready",
+                "report_active",
+                "report_selector",
+                "gnet_config",
+                "gnet_restart_marker",
+                "saved_gnet_config",
+                "gnet_ready",
+                "no_host_managed",
+            ) and value not in (0, 1):
                 raise ValueError(f"AR {name} must be a source byte value 0 or 1")
             if name == "report_mode" and value > 3:
                 raise ValueError("AR report mode must be 0..3")
@@ -228,10 +247,14 @@ def _valid_state(index, state):
             if not isinstance(value, list) or len(value) != 8:
                 raise ValueError("AR raw report cache requires eight ordered records")
             for record in value:
-                if (not isinstance(record, dict) or set(record) != {"mask", "frame_hex"}
-                        or type(record["mask"]) is not int or not 0 <= record["mask"] <= 0xffff
-                        or not isinstance(record["frame_hex"], str)
-                        or len(record["frame_hex"]) > 516):
+                if (
+                    not isinstance(record, dict)
+                    or set(record) != {"mask", "frame_hex"}
+                    or type(record["mask"]) is not int
+                    or not 0 <= record["mask"] <= 0xFFFF
+                    or not isinstance(record["frame_hex"], str)
+                    or len(record["frame_hex"]) > 516
+                ):
                     raise ValueError("invalid bounded AR raw report record")
                 try:
                     bytes.fromhex(record["frame_hex"])
@@ -250,6 +273,7 @@ def _valid_state(index, state):
 
     if index in (1, 7) and "udp_key1" not in state:
         raise ValueError("AR1/7 require an explicit virtual channel-1 key input")
+
 
 def _runtime(state):
     runtime = state.get("_wb_ar_runtime")
@@ -279,9 +303,7 @@ def _runtime(state):
             "outbound_requests": [],
             "global_frames": {0x91: bytes(0x37), 0x92: bytes(0x37), 0x93: bytes(0x37)},
             "scene_rows": [
-                {"scene_id": 0, "hex91": bytes(0x37), "hex92": bytes(0x37),
-                 "hex93": bytes(0x37)}
-                for _ in range(20)
+                {"scene_id": 0, "hex91": bytes(0x37), "hex92": bytes(0x37), "hex93": bytes(0x37)} for _ in range(20)
             ],
             "bin_cache": {},
             "bin_cmd_flags": 0,
@@ -297,6 +319,7 @@ def _runtime(state):
         state["_wb_ar_runtime"] = runtime
     return runtime
 
+
 def _key(device, state, channel):
     if channel == 0:
         key = device.key
@@ -304,8 +327,7 @@ def _key(device, state, channel):
         key = _CHANNEL1_AR0
     else:
         key = state.get("udp_key1")
-    if (type(key) is not bytes or len(key) != 16
-            or any(byte < 0x21 or byte > 0x7e for byte in key)):
+    if type(key) is not bytes or len(key) != 16 or any(byte < 0x21 or byte > 0x7E for byte in key):
         raise InvalidPacket("required exact-source printable 16-byte AES key is unavailable")
     return key
 
@@ -313,17 +335,21 @@ def _key(device, state, channel):
 def _reply(device, state, inner, channel, request):
     source = device.profile.handler.source_index
     if channel == 2:
-        return Reply({"t": "pack", "i": 2, "uid": state["local_uid"],
-                      "cid": device.mac, "pack": inner, "tcid": "app"})
+        return Reply({"t": "pack", "i": 2, "uid": state["local_uid"], "cid": device.mac, "pack": inner, "tcid": "app"})
     if source == 0:
-        outer = {"t": "pack", "i": channel, "uid": state["local_uid"],
-                 "cid": device.mac, "pack": "", "tcid": "asvr"}
+        outer = {"t": "pack", "i": channel, "uid": state["local_uid"], "cid": device.mac, "pack": "", "tcid": "asvr"}
         key = _key(device, state, channel)
         destination_port = None
     else:
         request_outer = state["_wb_ar_runtime"].get("request_outer", {})
-        outer = {"t": "pack", "i": channel, "uid": request_outer.get("uid", 0),
-                 "cid": device.mac, "tcid": request_outer.get("cid", ""), "pack": ""}
+        outer = {
+            "t": "pack",
+            "i": channel,
+            "uid": request_outer.get("uid", 0),
+            "cid": device.mac,
+            "tcid": request_outer.get("cid", ""),
+            "pack": "",
+        }
         key = _key(device, state, channel)
         destination_port = 5000
     return Reply(outer, inner, key, "aes-ecb-pkcs7-lf", destination_port=destination_port)
@@ -343,8 +369,6 @@ def _time_update(state, runtime, value):
     del runtime["task_requests"][:-16]
 
 
-
-
 def _hbok(state, runtime):
     _increment(runtime)
     runtime["heartbeat_failure"] = 0
@@ -360,14 +384,24 @@ def _hbok(state, runtime):
 def _outbound_request(device, state, runtime, inner):
     msg_id = runtime["message_id"]
     runtime["message_id"] = (msg_id + 1) & _UINT32_MAX
-    outer = {"t": "pack", "i": 0, "uid": state["local_uid"], "cid": device.mac,
-             "tcid": runtime["host_mac"], "msgId": msg_id, "pack": ""}
-    packet = encode_reply(Reply(outer, inner, _key(device, state, 0),
-                                "aes-ecb-pkcs7-lf", destination_port=5000))
-    runtime["outbound_requests"].append({
-        "msgId": msg_id, "inner": deepcopy(inner), "packet": packet,
-        "destination_port": 5000,
-    })
+    outer = {
+        "t": "pack",
+        "i": 0,
+        "uid": state["local_uid"],
+        "cid": device.mac,
+        "tcid": runtime["host_mac"],
+        "msgId": msg_id,
+        "pack": "",
+    }
+    packet = encode_reply(Reply(outer, inner, _key(device, state, 0), "aes-ecb-pkcs7-lf", destination_port=5000))
+    runtime["outbound_requests"].append(
+        {
+            "msgId": msg_id,
+            "inner": deepcopy(inner),
+            "packet": packet,
+            "destination_port": 5000,
+        }
+    )
     del runtime["outbound_requests"][:-16]
 
 
@@ -381,27 +415,25 @@ def _report_body(state, runtime):
             state["report_mode"] = 0
             return None
         if mode == 1 and not active:
-            state["active_timer"] = (0x4000 + 60 * state["active_time"]) & 0xffff
+            state["active_timer"] = (0x4000 + 60 * state["active_time"]) & 0xFFFF
             state["report_active"] = 1
         elif mode == 2 and not active:
             if state["report_timer"] != 0:
                 return None
-            state["report_timer"] = (0x4000 + 60 * state["report_interval"]) & 0xffff
-    special = (state["report_selector"] == 1 and len(state["raw_global_6a"]) > 3
-               and state["raw_global_6a"][3] == 0x6a)
-    selection = 0xbce if special else 0x3ce
+            state["report_timer"] = (0x4000 + 60 * state["report_interval"]) & 0xFFFF
+    special = state["report_selector"] == 1 and len(state["raw_global_6a"]) > 3 and state["raw_global_6a"][3] == 0x6A
+    selection = 0xBCE if special else 0x3CE
     output = bytearray()
     for record in state["raw_report_records"]:
         frame = bytes.fromhex(record["frame_hex"])
-        if (len(frame) < 3 or frame[:2] != b"~~" or frame[2] == 0
-                or record["mask"] & selection == 0 or len(output) >= 512):
+        if len(frame) < 3 or frame[:2] != b"~~" or frame[2] == 0 or record["mask"] & selection == 0 or len(output) >= 512:
             continue
         size = frame[2] + 3
         if size > len(frame) or len(output) + size > 512:
             raise InvalidPacket("AR raw report would exceed its source cache or 512-byte frame")
         output.extend(frame[:size])
     if special:
-        runtime["report_completion"] = 0x4b
+        runtime["report_completion"] = 0x4B
         if state["report_timer"]:
             state["report_timer"] = 0x4005
     elif state["report_timer"] and state["report_state"] >= 0:
@@ -431,8 +463,13 @@ def _status0(device, state, request, channel, mid):
         "bc": _json_value(state["bc"]),
         "time": _json_value(state["time"]),
     }
-    response = {"t": "dat", "r": 200, "mac": device.mac,
-                "cols": names, "dat": [values[name] for name in names if name in _METADATA_FIELDS]}
+    response = {
+        "t": "dat",
+        "r": 200,
+        "mac": device.mac,
+        "cols": names,
+        "dat": [values[name] for name in names if name in _METADATA_FIELDS],
+    }
     return [_reply(device, state, response, channel, request)]
 
 
@@ -449,8 +486,7 @@ def _atoi(value):
 
 def _command0(device, state, runtime, request, channel):
     options, params = request.get("opt"), request.get("p")
-    if (not isinstance(options, list) or not isinstance(params, list)
-            or len(options) != len(params) or len(options) > 255):
+    if not isinstance(options, list) or not isinstance(params, list) or len(options) != len(params) or len(options) > 255:
         raise InvalidPacket("AR0 cmd requires bounded parallel opt and p arrays")
     options = [_text(name, 255, empty=False) for name in options]
     if any(not isinstance(value, str) for value in params):
@@ -464,8 +500,7 @@ def _command0(device, state, runtime, request, channel):
             parsed.append((name, _text(value, 255)))
         else:
             parsed.append((name, _atoi(value)))
-    response = {"t": "res", "r": 200, "mac": device.mac, "opt": options,
-                "p": [value for _, value in parsed]}
+    response = {"t": "res", "r": 200, "mac": device.mac, "opt": options, "p": [value for _, value in parsed]}
     response["val"] = list(response["p"])
     reply = _reply(device, state, response, channel, request)
     for name, value in parsed:
@@ -484,8 +519,7 @@ def _raw_cache(runtime, name, data):
 
 def _store_product_fragment(records, cmd_type, offset, mask, value, initval):
     key = (cmd_type, offset, mask)
-    record = {"cmd_type": cmd_type, "byte": offset, "mask": mask,
-              "value": value, "initval": initval}
+    record = {"cmd_type": cmd_type, "byte": offset, "mask": mask, "value": value, "initval": initval}
     for index, current in enumerate(records):
         if (current["cmd_type"], current["byte"], current["mask"]) == key:
             records[index] = record
@@ -521,8 +555,7 @@ def _fragment_update(runtime, records, source_index):
         if source_index == 0:
             flags |= {0x91: 0x20, 0x92: 0x40, 0x93: 0x80}[cmd_type]
         if "initval" in record:
-            _store_product_fragment(product_fragments, cmd_type, offset, mask, value,
-                                    _cjson_int(record["initval"]))
+            _store_product_fragment(product_fragments, cmd_type, offset, mask, value, _cjson_int(record["initval"]))
     runtime["global_frames"] = frames
     runtime["product_fragments"] = product_fragments
     runtime["bin_cmd_flags"] = flags
@@ -578,8 +611,6 @@ def _bin_cmd0(device, state, runtime, request, channel):
     return [_reply(device, state, response, channel, request)]
 
 
-
-
 def _add_scene_payload(row, request):
     for name in ("hex91", "hex92", "hex93"):
         if name in request:
@@ -598,9 +629,9 @@ def _scene_response(device, state, request, channel, *, code=False):
 
 
 def _scene_bin_cmd(device, state, runtime, request, channel):
-    operation = _cjson_int(request.get("operType", 0)) & 0xff
+    operation = _cjson_int(request.get("operType", 0)) & 0xFF
     scene_id = _cjson_int(request.get("sceneId", 0))
-    enabled = _cjson_int(request.get("sence_enable", 0)) & 0xff
+    enabled = _cjson_int(request.get("sence_enable", 0)) & 0xFF
     if not 0 <= scene_id <= _UINT32_MAX:
         raise InvalidPacket("AR sceneId is outside its source uint32 field")
     rows = deepcopy(runtime["scene_rows"])
@@ -650,9 +681,7 @@ def _scene_bin_cmd(device, state, runtime, request, channel):
                 current[offset + 3] = (current[offset + 3] & ~mask) | ((value << shift) & mask)
                 row[f"hex{cmd_type:02X}"] = bytes(current)
                 if len(values) == 5 and row["scene_id"] == 2:
-                    _store_product_fragment(
-                        product_fragments, cmd_type, offset, mask, value,
-                        _cjson_int(values[4]))
+                    _store_product_fragment(product_fragments, cmd_type, offset, mask, value, _cjson_int(values[4]))
         runtime["product_fragments"] = product_fragments
     runtime["scene_rows"] = rows
     return [_scene_response(device, state, request, channel, code=code)]
@@ -680,7 +709,7 @@ def _bin_cmd_c1r(device, state, runtime, request, channel):
     if fragments is not None and not isinstance(fragments, list):
         raise InvalidPacket("AR1/7 fragment must be an array")
     if "roomId" in request:
-        new_group_id = _cjson_int(request["roomId"]) & 0xff
+        new_group_id = _cjson_int(request["roomId"]) & 0xFF
         if state["group_id"] != new_group_id:
             runtime["group_save_requested"] = True
             state["group_id"] = new_group_id
@@ -694,7 +723,7 @@ def _bin_cmd_c1r(device, state, runtime, request, channel):
         runtime["city_set_pending"] = True
     if "hex6E" in raw_fields:
         frame = raw_fields["hex6E"]
-        if frame[:2] == b"~~" and frame[3] == 0x6e:
+        if frame[:2] == b"~~" and frame[3] == 0x6E:
             if frame[4:6] == b"\x01\x01" and frame[6] != 0:
                 runtime["data_curve_value"] = 0x4000 + frame[6]
     if "hex6C" in raw_fields:
@@ -741,7 +770,7 @@ class ARHandler:
             raise InvalidPacket("AR UDP accepts only its source pack envelope")
         if self.source_index == 0 and "i" not in outer:
             raise InvalidPacket("AR0 source channel is not established without its outer i field")
-        channel = _outer_valueint(outer.get("i", 0)) & 0xff
+        channel = _outer_valueint(outer.get("i", 0)) & 0xFF
         uid = _outer_valueint(outer.get("uid", 0))
         cid = outer.get("cid", "")
         tcid = outer.get("tcid", "")
@@ -752,9 +781,7 @@ class ARHandler:
         pack = outer.get("pack")
         if isinstance(pack, str):
             pack = _text(pack, maximum)
-        return {"t": "pack", "i": channel, "uid": uid,
-                "cid": _text(cid, maximum), "tcid": _text(tcid, maximum),
-                "pack": pack}
+        return {"t": "pack", "i": channel, "uid": uid, "cid": _text(cid, maximum), "tcid": _text(tcid, maximum), "pack": pack}
 
     def decode_outer(self, data):
         """Normalize exact cJSON outer valueint fields before shared validation."""
@@ -779,11 +806,18 @@ class ARHandler:
     def _scan(self, device, state, runtime, request, channel):
         if self.source_index == 0:
             response = {
-                "t": "dev", "mac": device.mac, "mid": _mid(self),
-                "name": state["name"], "ver": state["ver"], "lock": state["lock"],
-                "bc": state["bc"], "brand": state["tdev_brand"],
-                "catalog": state["tdev_catalog"], "model": state["tdev_model"],
-                "series": state["tdev_series"], "vender": "gree",
+                "t": "dev",
+                "mac": device.mac,
+                "mid": _mid(self),
+                "name": state["name"],
+                "ver": state["ver"],
+                "lock": state["lock"],
+                "bc": state["bc"],
+                "brand": state["tdev_brand"],
+                "catalog": state["tdev_catalog"],
+                "model": state["tdev_model"],
+                "series": state["tdev_series"],
+                "vender": "gree",
             }
             return [_reply(device, state, response, channel, request)]
         if state["gnet_ready"] and _cjson_int(request.get("allRange", 0)) != 1:
@@ -797,10 +831,15 @@ class ARHandler:
             response["scene"] = int(state["scene_enable"] == 0)
         # AR7's mode-100 scene writer appends to the parser's decrypted input
         # buffer, not this output object; the outer frame allocation has room.
-        response.update({
-            "mid": _mid(self), "ver": state["ver"], "lock": state["lock_word"],
-            "devkey": device_key, "hid": _HID[self.source_index],
-        })
+        response.update(
+            {
+                "mid": _mid(self),
+                "ver": state["ver"],
+                "lock": state["lock_word"],
+                "devkey": device_key,
+                "hid": _HID[self.source_index],
+            }
+        )
         return [_reply(device, state, response, channel, request)]
 
     def _wlan(self, device, state, request, channel):
@@ -830,9 +869,10 @@ class ARHandler:
 
     def _ubindok(self, device, state, runtime, request, channel):
         host = _text(request.get("mac", ""), 16)
-        room_id = (_cjson_int(request["roomId"]) & 0xff) if "roomId" in request else state["group_id"]
-        host_managed = (_cjson_int(request["hostManaged"]) & 0xff) if (
-            self.source_index == 1 and "hostManaged" in request) else None
+        room_id = (_cjson_int(request["roomId"]) & 0xFF) if "roomId" in request else state["group_id"]
+        host_managed = (
+            (_cjson_int(request["hostManaged"]) & 0xFF) if (self.source_index == 1 and "hostManaged" in request) else None
+        )
         if host:
             state["host_mac"] = host
             runtime["host_mac"] = host
@@ -849,16 +889,16 @@ class ARHandler:
         state["lock_word"] = 1
         runtime["device_time_request_pending"] = True
         runtime["login_request_pending"] = True
-        runtime["timer_id_byte"] = 0x4f
+        runtime["timer_id_byte"] = 0x4F
         runtime["heartbeat_running"] = True
         runtime["heartbeat_period_ms"] = 60000
         runtime["heartbeat_remaining_ms"] = 60000
         _hbok(state, runtime)
         _increment(runtime)
         _outbound_request(device, state, runtime, {"t": "Utm"})
-        _outbound_request(device, state, runtime,
-                          {"t": "getLoginInfo", "loginInfo": ["GnetID"],
-                           "curGnetID": state["gnet_id"]})
+        _outbound_request(
+            device, state, runtime, {"t": "getLoginInfo", "loginInfo": ["GnetID"], "curGnetID": state["gnet_id"]}
+        )
         _report_body(state, runtime)
         return []
 
@@ -871,13 +911,12 @@ class ARHandler:
             info = request.get("loginInfo")
             if not isinstance(info, dict) or "GnetID" not in info:
                 raise InvalidPacket("AR loginInfoRes requires its bounded nested GnetID readout")
-            gnet_id = _cjson_int(info["GnetID"]) & 0xff
+            gnet_id = _cjson_int(info["GnetID"]) & 0xFF
             previous = state["gnet_id"]
             state["gnet_id"] = gnet_id
             runtime["login_saved_gnet_id"] = gnet_id
             runtime["login_marker"] = 0
-            if (state["gnet_config"] == 1 and state["gnet_restart_marker"] == 0
-                    and gnet_id != 0):
+            if state["gnet_config"] == 1 and state["gnet_restart_marker"] == 0 and gnet_id != 0:
                 state["gnet_restart_marker"] = 1
                 runtime["login_restart_requested"] = True
                 runtime["restart_delay_ms"] = 1000
@@ -924,10 +963,9 @@ class ARHandler:
             if kind == "upgrade":
                 return self._upgrade(device, state, runtime, request, channel)
             if kind == "queryT":
-                index = _cjson_int(request.get("index", 0)) & 0xff
+                index = _cjson_int(request.get("index", 0)) & 0xFF
                 _cjson_int(request.get("count", 0))
-                return [_reply(device, state, {"t": "listT", "total": 0, "index": index},
-                               channel, request)]
+                return [_reply(device, state, {"t": "listT", "total": 0, "index": index}, channel, request)]
             if kind == "wlan":
                 return self._wlan(device, state, request, channel)
             if kind == "tm":
@@ -939,7 +977,7 @@ class ARHandler:
             if kind == "hbok":
                 return _hbok(state, runtime)
             if kind == "ret":
-                result = _cjson_int(request.get("r", 0)) & 0xff
+                result = _cjson_int(request.get("r", 0)) & 0xFF
                 if result == 200:
                     runtime["response_marker"] = 0
                 runtime["context_length"] = 0
@@ -1038,8 +1076,11 @@ def profile_for_mcu_input(index, mcu_mid_input, *, channel1_key=None, saved_gnet
             raise ValueError("AR0 has no configurable channel-1 key or saved-Gnet version branch")
         udp_key1 = None
     else:
-        if (type(channel1_key) is not bytes or len(channel1_key) != 16
-                or any(byte < 0x21 or byte > 0x7e for byte in channel1_key)):
+        if (
+            type(channel1_key) is not bytes
+            or len(channel1_key) != 16
+            or any(byte < 0x21 or byte > 0x7E for byte in channel1_key)
+        ):
             raise ValueError("AR1/7 require an explicit printable 16-byte channel-1 key readout")
         udp_key1 = channel1_key
     state = _metadata_defaults(index, udp_key1)
@@ -1048,8 +1089,12 @@ def profile_for_mcu_input(index, mcu_mid_input, *, channel1_key=None, saved_gnet
         state["ver"] = "V3.5.MF4"
     handler = ARHandler(index, mcu_mid_input)
     return Profile(
-        id=f"sim-realtek-middle-ar{index}", mids=(f"{mcu_mid_input:x}",), hid=_HID[index],
-        source_sha256=SOURCE_SHA256[index], initial_state=state, handler=handler,
+        id=f"sim-realtek-middle-ar{index}",
+        mids=(f"{mcu_mid_input:x}",),
+        hid=_HID[index],
+        source_sha256=SOURCE_SHA256[index],
+        initial_state=state,
+        handler=handler,
         max_request_bytes=1024 if index == 0 else 1536,
     )
 

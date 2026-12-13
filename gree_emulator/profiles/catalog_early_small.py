@@ -7,6 +7,7 @@ Strict atomic validation replaces unchecked input. Commands retain their finite
 mutation prefix but send no ACK: the original inclusive loop faults at its NULL
 tail before the reply builder. The server stays alive for independent status.
 """
+
 from copy import deepcopy
 from datetime import datetime, timedelta
 import json
@@ -24,7 +25,8 @@ XF_SHA = "02a696d3067afadf5460417d8c21a85a49ea8eb3dd870ca81f58e0829ce4c77a"
 N_HID = "362001061394+U-W05NV1.03.bin"
 W_HID = "362001061895+U-W05WV1.2.bin"
 XF_HID = "362001062992+U-W05XFV1.1.bin"
-COMMON = tuple("""
+COMMON = tuple(
+    """
 Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo
 Health SvSt SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms
 TmrOff TmrOn CurTmHor CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf
@@ -50,25 +52,34 @@ Defrost Antifreeze FavorMode ImgUpdateSta VocUpdateSta SwhWifi SwhWifiCo datDump
 datRep datFailRe datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer ACStupPos
 SaveGuid NoiseSet RoomLen RoomWid RoomHigh CoolNoise HeatNoise ElcErg ElcGear
 Elc1Kwh AutoUpdate AutoComnCloud lock
-""".split())
-N_FIELDS = COMMON + tuple("""
+""".split()
+)
+N_FIELDS = COMMON + tuple(
+    """
 Wstate WschTyp Sch1 Sch2 Wtmr1StartHr Wtmr1StartMin Wtmr1EndHr Wtmr1EndMin
 Wtmr2StartHr Wtmr2StartMin Wtmr2EndHr Wtmr2EndMin SetTemInt SetTemDec SwhBw
 Watpercent BwErr BwBoard SwhWifiRes
-""".split())
-W_FIELDS = COMMON + tuple("""
+""".split()
+)
+W_FIELDS = COMMON + tuple(
+    """
 NewWind AssistHeat Rinse TemRecC TemRecH TimerOnT SetTimerOn TimerOffT SetTimerOff
 AppTimer AutoTemFlag SwhWifiRe
-""".split())
-XF_FIELDS = tuple("""
+""".split()
+)
+XF_FIELDS = tuple(
+    """
 Pow Mod SetTem WdSpd Blo SvSt Humi TemUn OutHome LoopMod OutEnvTem InAirTem
 InAirHumi WdSupTem ActualElec WdSupPM AirCO2 SieveState ErrCode1 ErrCode2 JFerr
 NoD ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock
-""".split())
-METADATA = tuple("""
+""".split()
+)
+METADATA = tuple(
+    """
 apssid appsw host name time lat lon vender bc mid model series brand catalog country
 hid mac ver HidSvrVer InHid InHidSvrVer OEEPHid OEEPHidSvrVer
-""".split())
+""".split()
+)
 
 
 def _integer(value):
@@ -78,8 +89,7 @@ def _integer(value):
 
 
 def _text(value, maximum):
-    if (not isinstance(value, str) or len(value.encode()) > maximum
-            or any(ord(character) < 32 for character in value)):
+    if not isinstance(value, str) or len(value.encode()) > maximum or any(ord(character) < 32 for character in value):
         raise InvalidPacket("small-controller text is invalid or too long")
     return value
 
@@ -116,14 +126,20 @@ def _reply(device, inner, uid=0, selector=0, *, newline=True):
     encrypted = (len(plain) // 16 + 1) * 16
     if encrypted > 1024 or 4 * ((encrypted + 2) // 3) + 1 > 1024:
         raise InvalidPacket("small-controller reply exceeds native 1024-byte scratch")
-    reply = Reply({"t": "pack", "i": selector, "uid": uid, "cid": device.mac, "tcid": ""},
-                  inner, KEY if selector else device.key, CODEC, trailing_newline=newline)
+    reply = Reply(
+        {"t": "pack", "i": selector, "uid": uid, "cid": device.mac, "tcid": ""},
+        inner,
+        KEY if selector else device.key,
+        CODEC,
+        trailing_newline=newline,
+    )
     encode_reply(reply)
     return reply
 
 
 class SmallScalar:
     """One exact source namespace; N child aliases deliberately share its cache."""
+
     plaintext_types = ("wlan",)
 
     def __init__(self, source):
@@ -145,13 +161,28 @@ class SmallScalar:
     def _runtime(self, device, state):
         if "_small" not in state:
             # Synthetic configured board identity, not a recovered boot default.
-            state["_small"] = {"time": "1970-01-01 00:00:00", "at": device.last_step,
-                               "fraction": 0.0, "timers": {}, "uid": 0, "shadow": {},
-                               "host": "", "lat": "", "lon": "", "name": device.name,
-                               "mid": "910001" if self.source == "n" else device.mid,
-                               "vender": "0", "bc": "0" * 32, "ver": "", "pending": {},
-                               "ssid": "", "psw": "", "upgrade": "",
-                               "hid": device.profile.hid, "mac": device.mac}
+            state["_small"] = {
+                "time": "1970-01-01 00:00:00",
+                "at": device.last_step,
+                "fraction": 0.0,
+                "timers": {},
+                "uid": 0,
+                "shadow": {},
+                "host": "",
+                "lat": "",
+                "lon": "",
+                "name": device.name,
+                "mid": "910001" if self.source == "n" else device.mid,
+                "vender": "0",
+                "bc": "0" * 32,
+                "ver": "",
+                "pending": {},
+                "ssid": "",
+                "psw": "",
+                "upgrade": "",
+                "hid": device.profile.hid,
+                "mac": device.mac,
+            }
         return state["_small"]
 
     def _metadata(self, device, runtime):
@@ -161,11 +192,21 @@ class SmallScalar:
         state = deepcopy(device.state)
         runtime = self._runtime(device, state)
         label = "gree"
-        inner = {"t": "dev", "cid": device.mac,
-                 "bc": runtime["bc"] if self.source == "n" else label,
-                 "catalog": label, "mid": device.mid, "lock": 0,
-                 "model": label, "name": runtime["name"], "series": label,
-                 "vender": runtime["vender"], "ver": runtime["ver"], "brand": label, "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": device.mac,
+            "bc": runtime["bc"] if self.source == "n" else label,
+            "catalog": label,
+            "mid": device.mid,
+            "lock": 0,
+            "model": label,
+            "name": runtime["name"],
+            "series": label,
+            "vender": runtime["vender"],
+            "ver": runtime["ver"],
+            "brand": label,
+            "mac": device.mac,
+        }
         if self.source == "n":
             inner["subCnt"] = 1
         else:
@@ -181,8 +222,7 @@ class SmallScalar:
             for timer in runtime["timers"].values():
                 event = day.replace(hour=timer["hr"], minute=timer["min"], second=timer["sec"])
                 repeating = any(timer["week"])
-                if (not timer["enable"] and old < event <= new
-                        and (not repeating or timer["week"][(event.weekday() + 1) % 7])):
+                if not timer["enable"] and old < event <= new and (not repeating or timer["week"][(event.weekday() + 1) % 7]):
                     for command in timer["cmd"]:
                         self._command(state, runtime, command["opt"], command["p"])
                     if not repeating:
@@ -228,8 +268,7 @@ class SmallScalar:
                 raise InvalidPacket("small-controller commands require integer or string values")
 
     def _metadata_values(self, runtime):
-        values = {name: runtime[name] for name in
-                  ("host", "name", "time", "vender", "bc", "mid", "ver", "hid", "mac")}
+        values = {name: runtime[name] for name in ("host", "name", "time", "vender", "bc", "mid", "ver", "hid", "mac")}
         if self.source != "n":
             values.update(lat=runtime["lat"], lon=runtime["lon"])
         if self.source == "w":
@@ -265,10 +304,17 @@ class SmallScalar:
                 # These three original parsers hardcode descriptor opt-count one.
                 names, values = names[:1], values[:1]
             parsed.append({"mac": [_text(mac, 19) for mac in macs], "opt": names, "p": values})
-        return timer_id, {"id": timer_id, "name": _text(inner.get("name"), 19),
-                          "enable": int(bool(_integer(inner.get("enable")))), "hr": hour,
-                          "min": minute, "sec": second, "tz": _integer(inner.get("tz")) & 255,
-                          "week": week, "cmd": parsed}
+        return timer_id, {
+            "id": timer_id,
+            "name": _text(inner.get("name"), 19),
+            "enable": int(bool(_integer(inner.get("enable")))),
+            "hr": hour,
+            "min": minute,
+            "sec": second,
+            "tz": _integer(inner.get("tz")) & 255,
+            "week": week,
+            "cmd": parsed,
+        }
 
     def _dispatch(self, device, state, runtime, inner):
         kind = inner.get("t")
@@ -311,8 +357,7 @@ class SmallScalar:
             start = _integer(inner.get("i")) & 65535
             response = {"t": "subList", "c": 1, "i": start, "r": 200, "list": []}
             if start == 0:
-                response["list"] = [{"mac": device.mac + "01", "mid": "910001",
-                                     "name": "GreeHot", "model": "gree", "lock": 0}]
+                response["list"] = [{"mac": device.mac + "01", "mid": "910001", "name": "GreeHot", "model": "gree", "lock": 0}]
             return response, 0, True
         if kind in ("setT", "updateT"):
             timer_id, timer = self._timer(inner)
@@ -327,17 +372,17 @@ class SmallScalar:
             start, count = (_integer(inner.get(field)) & 255 for field in ("index", "count"))
             response = {"t": "listT", "total": count, "index": start}
             if runtime["timers"]:
-                response["list"] = [{name: deepcopy(timer[name]) for name in
-                                     ("id", "name", "enable", "hr", "min", "sec", "week", "cmd")}
-                                    for ordinal, timer in enumerate(runtime["timers"].values())
-                                    if start <= ordinal <= start + count]
+                response["list"] = [
+                    {name: deepcopy(timer[name]) for name in ("id", "name", "enable", "hr", "min", "sec", "week", "cmd")}
+                    for ordinal, timer in enumerate(runtime["timers"].values())
+                    if start <= ordinal <= start + count
+                ]
             return response, 0, False
         if kind == "surver" and self.source != "n":
             return {"t": "ret", "r": 200, "mac": device.mac}, None, True
         if kind == "upgrade":
             runtime["upgrade"] = _text(inner.get("url"), 159)
-            return ((None, 0, True) if self.source == "n" else
-                    ({"t": "ret", "r": 200, "mac": device.mac}, None, True))
+            return (None, 0, True) if self.source == "n" else ({"t": "ret", "r": 200, "mac": device.mac}, None, True)
         return None, 0, True
 
     def handle(self, device, outer):
@@ -346,8 +391,10 @@ class SmallScalar:
         runtime = self._runtime(device, state)
         now = monotonic()
         if outer.get("t") == "wlan":
-            ssid, psw, host, lat, lon = (_text(outer.get(name), maximum) for name, maximum in
-                                        (("ssid", 31), ("psw", 31), ("host", 19), ("lat", 11), ("lon", 11)))
+            ssid, psw, host, lat, lon = (
+                _text(outer.get(name), maximum)
+                for name, maximum in (("ssid", 31), ("psw", 31), ("host", 19), ("lat", 11), ("lon", 11))
+            )
             self._advance(state, runtime, now)
             runtime.update(ssid=ssid, psw=psw, host=host, lat=lat, lon=lon)
             reply = Reply({"t": "ret", "r": 200, "mac": device.mac}, trailing_newline=True)
@@ -358,8 +405,7 @@ class SmallScalar:
                     raise InvalidPacket("small-controller request must be packed")
                 tcid = outer.get("tcid")
                 # Limit replay to the TCID buffer; native strcpy overflow is out of scope.
-                if (not isinstance(tcid, str) or len(tcid) > 12
-                        or not tcid.isascii() or "\0" in tcid):
+                if not isinstance(tcid, str) or len(tcid) > 12 or not tcid.isascii() or "\0" in tcid:
                     raise InvalidPacket("W04R TCID exceeds the normal-operation boundary")
             elif outer.get("t") != "pack" or outer.get("tcid") != device.mac:
                 raise InvalidPacket("small-controller request must target this root")
@@ -367,8 +413,7 @@ class SmallScalar:
             uid = _integer(outer.get("uid", runtime["uid"]))
             inner = decode_pack(outer, KEY if index else device.key, CODEC)
             _members(inner)
-            if (self.source == "r-descriptor"
-                    and inner.get("mac", outer.get("tcid")) != device.mac):
+            if self.source == "r-descriptor" and inner.get("mac", outer.get("tcid")) != device.mac:
                 raise InvalidPacket("W04R request must target this MAC")
             self._advance(state, runtime, now)
             response, selector, newline = self._dispatch(device, state, runtime, inner)
@@ -398,43 +443,67 @@ R_HID = "362001061329+U-W04RV2.03.bin"
 RW_HID = "362001061704+U-W04WV1.25.bin"
 # These are separately selected source tables, not a union of polling presets.
 DESCRIPTORS = {
-    "r-air": ("Pow Wspd Mode PM25 PM25Level Light SetHumidity EnvHumidity ReplaceFilter "
-              "RefreshWater AirChildLock FiltUPercent TmrHour TmrMin TmrOn TmrAction "
-              "estate estate1 estate2 estate3 MidType").split(),
-    "r-sdk-air": ("WindSpeed WorkMode PowerSwitch ChildLockSwitch PM25 PM25Level LightSwitch "
-                  "HumiditySetting CurrentHumidity TimeMeter WaterTankMin WaterTankHour "
-                  "FilterScreen1 ReplaceFilterReminder RefreshWaterReminder").split(),
-    "r-fan": ("Pow WdSpd Mod Rotate Cycle TmrHour TmrMin TmrOn TmrAction SwUpDn SwingLfRig "
-              "Wet Anion HotWind estate estate1 estate2 estate3 MidType").split(),
-    "r-sdk-fan": ("WindSpeed Humidification WorkMode OscillatingSwitch PowerSwitch WaterShortage "
-                  "VerticalAngle HorizontalAngle SmartMode").split(),
-    "w-air": ("Pow Wspd Mode PM25 PM25Level Light SetHumidity EnvHumidity ReplaceFilter "
-              "RefreshWater AirChildLock FiltUPercent TmrHour TmrMin TmrOn TmrAction "
-              "estate estate1 estate2 estate3 MidType").split(),
-    "w-sdk-air": ("WindSpeed WorkMode PowerSwitch ChildLockSwitch PM25 PM25Level LightSwitch "
-                  "HumiditySetting CurrentHumidity FilterScreen1 ReplaceFilterReminder "
-                  "RefreshWaterReminder").split(),
-    "w-fan": ("Pow WdSpd Mod Rotate Cycle TmrHour TmrMin TmrOn TmrAction SwUpDn SwingLfRig "
-              "UpDnAngle LRAngle Wet Anion HotWind estate estate1 estate2 estate3 JFerr MidType").split(),
-    "w-sdk-fan-basic": ("WindSpeed Humidification WorkMode OscillatingSwitch PowerSwitch WaterShortage "
-                        "VerticalAngle HorizontalAngle SmartMode").split(),
+    "r-air": (
+        "Pow Wspd Mode PM25 PM25Level Light SetHumidity EnvHumidity ReplaceFilter "
+        "RefreshWater AirChildLock FiltUPercent TmrHour TmrMin TmrOn TmrAction "
+        "estate estate1 estate2 estate3 MidType"
+    ).split(),
+    "r-sdk-air": (
+        "WindSpeed WorkMode PowerSwitch ChildLockSwitch PM25 PM25Level LightSwitch "
+        "HumiditySetting CurrentHumidity TimeMeter WaterTankMin WaterTankHour "
+        "FilterScreen1 ReplaceFilterReminder RefreshWaterReminder"
+    ).split(),
+    "r-fan": (
+        "Pow WdSpd Mod Rotate Cycle TmrHour TmrMin TmrOn TmrAction SwUpDn SwingLfRig "
+        "Wet Anion HotWind estate estate1 estate2 estate3 MidType"
+    ).split(),
+    "r-sdk-fan": (
+        "WindSpeed Humidification WorkMode OscillatingSwitch PowerSwitch WaterShortage VerticalAngle HorizontalAngle SmartMode"
+    ).split(),
+    "w-air": (
+        "Pow Wspd Mode PM25 PM25Level Light SetHumidity EnvHumidity ReplaceFilter "
+        "RefreshWater AirChildLock FiltUPercent TmrHour TmrMin TmrOn TmrAction "
+        "estate estate1 estate2 estate3 MidType"
+    ).split(),
+    "w-sdk-air": (
+        "WindSpeed WorkMode PowerSwitch ChildLockSwitch PM25 PM25Level LightSwitch "
+        "HumiditySetting CurrentHumidity FilterScreen1 ReplaceFilterReminder "
+        "RefreshWaterReminder"
+    ).split(),
+    "w-fan": (
+        "Pow WdSpd Mod Rotate Cycle TmrHour TmrMin TmrOn TmrAction SwUpDn SwingLfRig "
+        "UpDnAngle LRAngle Wet Anion HotWind estate estate1 estate2 estate3 JFerr MidType"
+    ).split(),
+    "w-sdk-fan-basic": (
+        "WindSpeed Humidification WorkMode OscillatingSwitch PowerSwitch WaterShortage VerticalAngle HorizontalAngle SmartMode"
+    ).split(),
     "w-sdk-fan": ("powerstate windspeed mode angleAutoLROnOff angleAutoUDOnOff angleLR errorCode").split(),
     "w-humidifier": "Pow Mode FogLevel WaterTankLight Humidity Estate1 Estate2 Estate3 MidType".split(),
     "w-sdk-humidifier": "powerstate mode fog illumination humidity errorCode".split(),
-    "w-heater": ("Pow Humidification Swing ChildLock Anion HeatLevel SetTemp EnvTemp WorkTimeHour "
-                 "WorkTimeSec RealHeatLevel FanLevel HeatMode TmrOn TmrAction TmrHour TmrMin "
-                 "estate estate2 estate3 JFerr MidType").split(),
-    "w-heater-04": ("Pow Humidification Swing AirChildLock Anion HeatLevel SetTemp EnvTemp WorkTimeHour "
-                    "WorkTimeSec RealHeatLevel FanLevel HeatMod TimeStart TmrAction TmrHour TmrMin "
-                    "estate estate2 estate3 JFerr MidType").split(),
+    "w-heater": (
+        "Pow Humidification Swing ChildLock Anion HeatLevel SetTemp EnvTemp WorkTimeHour "
+        "WorkTimeSec RealHeatLevel FanLevel HeatMode TmrOn TmrAction TmrHour TmrMin "
+        "estate estate2 estate3 JFerr MidType"
+    ).split(),
+    "w-heater-04": (
+        "Pow Humidification Swing AirChildLock Anion HeatLevel SetTemp EnvTemp WorkTimeHour "
+        "WorkTimeSec RealHeatLevel FanLevel HeatMod TimeStart TmrAction TmrHour TmrMin "
+        "estate estate2 estate3 JFerr MidType"
+    ).split(),
     "w-sdk-heater": "powerstate angleAutoLROnOff childLockOnOff anionOnOff targetTemperature mode errorCode".split(),
-    "w-gas": ("SetTemp Cruise Mode HotMode Pow PreBoost CruiseState BurnState EnvironmentTemp KitRecomTemp "
-              "BathRecomTemp BathtubTemp HotBacKValue OutWaterTemp InWaterTemp MaximumTime UsedTime "
-              "GasSafeLife CasSafeTimes ErrorCode1 ErrorCode2 ErrorCode3 JFerr MidType").split(),
-    "w-sdk-gas": ("singleCycle stepActionOnOff allDay noneColdWater mode waterHeaterCondition turboMode "
-                  "targetTemperature powerstate errorCode").split(),
-    "w-fridge": ("intel fastFrz fastCool deepFrz coldSto coldStoSetTem freezeSetTem temVarSetTem "
-                 "ErrorCode1 ErrorCode2 ErrorCode3 JFerr MidType").split(),
+    "w-gas": (
+        "SetTemp Cruise Mode HotMode Pow PreBoost CruiseState BurnState EnvironmentTemp KitRecomTemp "
+        "BathRecomTemp BathtubTemp HotBacKValue OutWaterTemp InWaterTemp MaximumTime UsedTime "
+        "GasSafeLife CasSafeTimes ErrorCode1 ErrorCode2 ErrorCode3 JFerr MidType"
+    ).split(),
+    "w-sdk-gas": (
+        "singleCycle stepActionOnOff allDay noneColdWater mode waterHeaterCondition turboMode "
+        "targetTemperature powerstate errorCode"
+    ).split(),
+    "w-fridge": (
+        "intel fastFrz fastCool deepFrz coldSto coldStoSetTem freezeSetTem temVarSetTem "
+        "ErrorCode1 ErrorCode2 ErrorCode3 JFerr MidType"
+    ).split(),
     "w-sdk-fridge": "mode fridgeSwitch fridgeTargetTemperature freezerTargetTemperature errorCode".split(),
 }
 _TIMER_ZERO = dict.fromkeys(("TmrHour", "TmrMin", "TmrOn", "TmrAction"), 0)
@@ -456,25 +525,37 @@ RELOAD = {
     "w-heater": {**_TIMER_ZERO, **_BOARD_ZERO},
     "w-heater-04": {**_TIMER_ZERO, **_BOARD_ZERO, "TimeStart": 0},
     "w-sdk-heater": {"errorCode": 149},
-    "w-gas": {**_BOARD_ZERO, "GasSafeLife": 0, "CasSafeTimes": 0,
-              "ErrorCode1": 0, "ErrorCode2": 0, "ErrorCode3": 0},
-    "w-sdk-gas": {"singleCycle": 0, "stepActionOnOff": 0, "allDay": 0, "noneColdWater": 0,
-                  "mode": 39, "waterHeaterCondition": 0, "targetTemperature": -100, "errorCode": 149},
+    "w-gas": {**_BOARD_ZERO, "GasSafeLife": 0, "CasSafeTimes": 0, "ErrorCode1": 0, "ErrorCode2": 0, "ErrorCode3": 0},
+    "w-sdk-gas": {
+        "singleCycle": 0,
+        "stepActionOnOff": 0,
+        "allDay": 0,
+        "noneColdWater": 0,
+        "mode": 39,
+        "waterHeaterCondition": 0,
+        "targetTemperature": -100,
+        "errorCode": 149,
+    },
     "w-fridge": {**_BOARD_ZERO, "ErrorCode1": 0, "ErrorCode2": 0, "ErrorCode3": 0},
-    "w-sdk-fridge": {"mode": 16, "fridgeSwitch": 1, "fridgeTargetTemperature": -50,
-                     "freezerTargetTemperature": -50, "errorCode": 149},
+    "w-sdk-fridge": {
+        "mode": 16,
+        "fridgeSwitch": 1,
+        "fridgeTargetTemperature": -50,
+        "freezerTargetTemperature": -50,
+        "errorCode": 149,
+    },
 }
 
 
 class SmallDescriptor(SmallScalar):
     """Mutable int32 descriptor cache with explicitly frozen companion inputs."""
+
     def __init__(self, table):
         self.table = table
         self.source = "r-descriptor" if table.startswith("r-") else "w-descriptor"
         self.fields = tuple(DESCRIPTORS[table])
         self.accept_any_target = self.source == "r-descriptor"
-        self.names = frozenset((*self.fields, *METADATA,
-                                *(("rssi",) if self.source == "w-descriptor" else ())))
+        self.names = frozenset((*self.fields, *METADATA, *(("rssi",) if self.source == "w-descriptor" else ())))
 
     def validate_state(self, state):
         for name, value in state.items():
@@ -496,10 +577,21 @@ class SmallDescriptor(SmallScalar):
     def advertise(self, device, outer):
         state = deepcopy(device.state)
         runtime = self._runtime(device, state)
-        inner = {"t": "dev", "cid": "", "bc": "gree", "catalog": "gree",
-                 "mid": device.mid, "lock": 0, "model": "gree", "name": runtime["name"],
-                 "series": "gree", "vender": runtime["vender"], "ver": runtime["ver"],
-                 "brand": "gree", "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "gree",
+            "catalog": "gree",
+            "mid": device.mid,
+            "lock": 0,
+            "model": "gree",
+            "name": runtime["name"],
+            "series": "gree",
+            "vender": runtime["vender"],
+            "ver": runtime["ver"],
+            "brand": "gree",
+            "mac": device.mac,
+        }
         return [_reply(device, inner, runtime["uid"], 1)]
 
     def _command(self, state, runtime, names, values):
@@ -578,9 +670,14 @@ class SmallDescriptor(SmallScalar):
 
 def _descriptor_profile(table, mids):
     old = table.startswith("r-")
-    return Profile("sim-" + ("w04r-v203-" if old else "w04w-v125-") + table.split("-", 1)[1],
-                   mids, R_HID if old else RW_HID, R_SHA if old else RW_SHA,
-                   dict.fromkeys(DESCRIPTORS[table], 0), SmallDescriptor(table))
+    return Profile(
+        "sim-" + ("w04r-v203-" if old else "w04w-v125-") + table.split("-", 1)[1],
+        mids,
+        R_HID if old else RW_HID,
+        R_SHA if old else RW_SHA,
+        dict.fromkeys(DESCRIPTORS[table], 0),
+        SmallDescriptor(table),
+    )
 
 
 PROFILES += (

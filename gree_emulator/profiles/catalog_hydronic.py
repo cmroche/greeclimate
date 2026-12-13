@@ -16,35 +16,81 @@ CODEC = "aes-ecb-pkcs7"
 HID = "362001060629+W05F(QCOM)V4.2.bin"
 SHA = "c8b8bc33f76cc835d2b265dd56d6ed320353f647d3e6bfa1253815e4e32035ba"
 
-_BITS = {"Pow": (0x60, 1), "Quiet": (0x60, 8), "OutMode": (0x60, 0x20),
-         "AssHt": (0x61, 1), "SvSt": (0x60, 0x80), "AcSvSt": (0x60, 0x40),
-         "SvStDebug": (0x64, 2), "DebugOK": (0x64, 0x10),
-         "AntiF": (0x67, 8), "Machine": (0x0c, 0xf0)}
-_TEMPERATURES = {"ColWtSetTem": 0x10, "HtWtSetTem": 0x11,
-                 "ColSetTem": 0x13, "HtSetTem": 0x14,
-                 "HSMax": 0x18, "HSMin": 0x19, "HWMax": 0x1a,
-                 "HWMin": 0x1b, "CWMax": 0x1c, "CWMin": 0x1d,
-                 "CSMax": 0x1e, "CSMin": 0x1f}
+_BITS = {
+    "Pow": (0x60, 1),
+    "Quiet": (0x60, 8),
+    "OutMode": (0x60, 0x20),
+    "AssHt": (0x61, 1),
+    "SvSt": (0x60, 0x80),
+    "AcSvSt": (0x60, 0x40),
+    "SvStDebug": (0x64, 2),
+    "DebugOK": (0x64, 0x10),
+    "AntiF": (0x67, 8),
+    "Machine": (0x0C, 0xF0),
+}
+_TEMPERATURES = {
+    "ColWtSetTem": 0x10,
+    "HtWtSetTem": 0x11,
+    "ColSetTem": 0x13,
+    "HtSetTem": 0x14,
+    "HSMax": 0x18,
+    "HSMin": 0x19,
+    "HWMax": 0x1A,
+    "HWMin": 0x1B,
+    "CWMax": 0x1C,
+    "CWMin": 0x1D,
+    "CSMax": 0x1E,
+    "CSMin": 0x1F,
+}
 _OVERRIDES = ("Pow", "Mod", "ColWtSetTem", "HtWtSetTem", "HtSetTem", "ColSetTem")
-_FLAGS = {"Pow": 1, "Quiet": 2, "AssHt": 4, "SvSt": 8,
-          "OutMode": 0x10, "AcSvSt": 0x20, "Ocmd": 0x80}
-_SETPOINTS = {"ColWtSetTem": (2, 0x1d), "HtWtSetTem": (4, 0x1e),
-              "HtSetTem": (0x10, 0x20), "ColSetTem": (0x20, 0x21)}
+_FLAGS = {"Pow": 1, "Quiet": 2, "AssHt": 4, "SvSt": 8, "OutMode": 0x10, "AcSvSt": 0x20, "Ocmd": 0x80}
+_SETPOINTS = {"ColWtSetTem": (2, 0x1D), "HtWtSetTem": (4, 0x1E), "HtSetTem": (0x10, 0x20), "ColSetTem": (0x20, 0x21)}
 WRITABLE = frozenset((*_FLAGS, *_SETPOINTS, "ClrEr", "Mod", "lock", "name"))
-READABLE = frozenset((*_BITS, *_TEMPERATURES, "Mod", "WtTemp", "Temp", "Ocmd",
-                      "Er", "err", "enAcSvSt", "TemUn", "lock", "host", "hid",
-                      "as1", "as2", "as3"))
+READABLE = frozenset(
+    (
+        *_BITS,
+        *_TEMPERATURES,
+        "Mod",
+        "WtTemp",
+        "Temp",
+        "Ocmd",
+        "Er",
+        "err",
+        "enAcSvSt",
+        "TemUn",
+        "lock",
+        "host",
+        "hid",
+        "as1",
+        "as2",
+        "as3",
+    )
+)
 
 
 def _fold(name):
     raw = name.encode()
     if len(raw) < 3:
-        return int.from_bytes(raw[:2], "little", signed=True) & 0xffffffff
-    return (int.from_bytes(raw[:4].ljust(4, b"\0"), "little") + len(raw)) & 0xffffffff
+        return int.from_bytes(raw[:2], "little", signed=True) & 0xFFFFFFFF
+    return (int.from_bytes(raw[:4].ljust(4, b"\0"), "little") + len(raw)) & 0xFFFFFFFF
 
 
-_NAMES = (*READABLE, *WRITABLE, "as", "mac", "svr", "bind", "cmd", "status",
-          "upgrade", "setT", "queryT", "updateT", "deleteT", "loginRes")
+_NAMES = (
+    *READABLE,
+    *WRITABLE,
+    "as",
+    "mac",
+    "svr",
+    "bind",
+    "cmd",
+    "status",
+    "upgrade",
+    "setT",
+    "queryT",
+    "updateT",
+    "deleteT",
+    "loginRes",
+)
 _HASH_NAMES = {_fold(name): name for name in _NAMES}
 
 
@@ -59,8 +105,7 @@ def _integer(value):
 
 
 def _text(value, maximum):
-    if (not isinstance(value, str) or len(value.encode()) > maximum
-            or any(ord(character) < 32 for character in value)):
+    if not isinstance(value, str) or len(value.encode()) > maximum or any(ord(character) < 32 for character in value):
         raise InvalidPacket("W05F requires a bounded printable string")
     return value
 
@@ -76,9 +121,12 @@ def _reply(device, response, selector=0, uid=0, peer="null"):
     # Original0xa05418 reserves128 bytes in its1400-byte output scratch buffer.
     if ((size * 4 + 64) // 3) + 4 >= 1272:
         raise InvalidPacket("W05F response exceeds the original output capacity")
-    reply = Reply({"t": "pack", "i": selector, "uid": uid,
-                   "cid": device.mac, "tcid": peer}, response,
-                  GENERIC_KEY if selector else device.key, CODEC)
+    reply = Reply(
+        {"t": "pack", "i": selector, "uid": uid, "cid": device.mac, "tcid": peer},
+        response,
+        GENERIC_KEY if selector else device.key,
+        CODEC,
+    )
     if len(encode_reply(reply)) >= 1400:
         raise InvalidPacket("W05F envelope exceeds the original output buffer")
     return reply
@@ -87,17 +135,24 @@ def _reply(device, response, selector=0, uid=0, peer="null"):
 def _runtime(device, state):
     if "_hydronic" not in state:
         report = bytearray(8 * 0x74)
-        report[1], report[8], report[0xf] = 3, 1, state["Mod"]
-        for offset in (*_TEMPERATURES.values(), 0x27, 0x2c, 0x31, 0x35):
+        report[1], report[8], report[0xF] = 3, 1, state["Mod"]
+        for offset in (*_TEMPERATURES.values(), 0x27, 0x2C, 0x31, 0x35):
             report[offset] = 122
         for name, (offset, mask) in _BITS.items():
             if state.get(name, 0) == 1:
                 report[offset] |= mask
         for name in _SETPOINTS:
             report[_TEMPERATURES[name]] = (state[name] + 100) & 255
-        state["_hydronic"] = {"report": report, "pending": {}, "errors": [],
-                               "name": device.name, "host": "", "timers": [],
-                               "control": bytearray(128), "server": {}}
+        state["_hydronic"] = {
+            "report": report,
+            "pending": {},
+            "errors": [],
+            "name": device.name,
+            "host": "",
+            "timers": [],
+            "control": bytearray(128),
+            "server": {},
+        }
     return state["_hydronic"]
 
 
@@ -114,13 +169,13 @@ def _read(device, state, runtime, name, now):
     if name in _TEMPERATURES:
         return report[_TEMPERATURES[name]] - 100
     if name == "Mod":
-        return report[0xf]
+        return report[0xF]
     if name == "WtTemp":
-        return report[0x2c if report[0xc] & 0xf0 == 0 else 0x27] - 100
+        return report[0x2C if report[0xC] & 0xF0 == 0 else 0x27] - 100
     if name == "Temp":
         return report[0x31 if report[0x62] & 0x40 == 0 else 0x35] - 100
     if name == "Ocmd":
-        return int(bool(report[0x5e]))
+        return int(bool(report[0x5E]))
     if name == "enAcSvSt":
         return int(bool(report[0x63] & 4 or report[0x62] & 0x40))
     if name == "Er":
@@ -134,8 +189,10 @@ def _read(device, state, runtime, name, now):
     if name == "host":
         return runtime["host"]
     start, count = {"as1": (0, 2), "as2": (2, 3), "as3": (5, 3)}[name]
-    return [bytes(report[index * 0x74 + 10:index * 0x74 + 110]).hex()
-            if report[index * 0x74 + 8] else "" for index in range(start, start + count)]
+    return [
+        bytes(report[index * 0x74 + 10 : index * 0x74 + 110]).hex() if report[index * 0x74 + 8] else ""
+        for index in range(start, start + count)
+    ]
 
 
 def _write(state, runtime, control, name, value, now):
@@ -152,12 +209,12 @@ def _write(state, runtime, control, name, value, now):
         if value not in (1, 2):
             return False
         control[1] = 1
-        control[0x1b] |= 1
-        control[0x1c] = value
+        control[0x1B] |= 1
+        control[0x1C] = value
     elif name in _SETPOINTS:
         mask, offset = _SETPOINTS[name]
         control[1] = 1
-        control[0x1b] |= mask
+        control[0x1B] |= mask
         control[offset] = (value + 100) & 255
     elif name == "ClrEr":
         control[0] = 1
@@ -173,16 +230,21 @@ def _write(state, runtime, control, name, value, now):
             if name == "AcSvSt":
                 control[10] |= 0x10
             if name == "Ocmd":
-                runtime["report"][0x5e] = 0
+                runtime["report"][0x5E] = 0
     if name in _OVERRIDES:
         runtime["pending"][name] = (value & 255, now)
     state[name] = value
     return True
 
 
-_TIMER_ERRORS = {416: "name/enable/hr/min/sec/week/tz err!",
-                 407: "cmd/id/mac/opt/p err!", 403: "id has been exsit!",
-                 500: "local err!", 503: "no place to set time.", 504: "id no exsit!"}
+_TIMER_ERRORS = {
+    416: "name/enable/hr/min/sec/week/tz err!",
+    407: "cmd/id/mac/opt/p err!",
+    403: "id has been exsit!",
+    500: "local err!",
+    503: "no place to set time.",
+    504: "id no exsit!",
+}
 
 
 def _timer_record(inner):
@@ -234,7 +296,7 @@ def _timers(runtime, inner):
         if index < 0 or count < 0:
             raise InvalidPacket("W05F safe timer pagination requires nonnegative integers")
         selected, size = [], 0
-        for record in records[index:index + count]:
+        for record in records[index : index + count]:
             size += len(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode())
             if size >= 900:
                 break
@@ -242,16 +304,14 @@ def _timers(runtime, inner):
         return {"t": "listT", "total": len(records), "index": index, "list": selected}
     if kind == "deleteT":
         timer_id = _integer(inner.get("id"))
-        found = next((index for index, record in enumerate(records)
-                      if record["id"] == timer_id), None)
+        found = next((index for index, record in enumerate(records) if record["id"] == timer_id), None)
         code = 504 if found is None else 200
         if found is not None:
             del records[found]
     else:
         record, code = _timer_record(inner)
         if code == 200:
-            found = next((index for index, old in enumerate(records)
-                          if old["id"] == record["id"]), None)
+            found = next((index for index, old in enumerate(records) if old["id"] == record["id"]), None)
             if kind == "setT":
                 code = 403 if found is not None else 503 if len(records) >= 10 else 200
                 if code == 200:
@@ -315,9 +375,15 @@ class Hydronic:
 
     def advertise(self, device, outer):
         runtime = _runtime(device, device.state)
-        response = {"t": "dev", "cid": device.mac, "mac": device.mac,
-                    "key": device.key.decode("ascii"), "lock": device.state["lock"],
-                    "mid": device.mid, "name": runtime["name"]}
+        response = {
+            "t": "dev",
+            "cid": device.mac,
+            "mac": device.mac,
+            "key": device.key.decode("ascii"),
+            "lock": device.state["lock"],
+            "mid": device.mid,
+            "name": runtime["name"],
+        }
         return [_reply(device, response, 1)]
 
     def wlan(self, device, outer):
@@ -361,8 +427,7 @@ class Hydronic:
         if kind == "bind":
             if candidate["lock"] == 1:
                 return []
-            response = {"t": "bindok", "r": 200, "mac": device.mac,
-                        "key": device.key.decode("ascii")}
+            response = {"t": "bindok", "r": 200, "mac": device.mac, "key": device.key.decode("ascii")}
             reply_selector, uid, peer = 1, 0, "null"
         elif kind == "status":
             columns = _names(inner.get("cols"))
@@ -371,8 +436,9 @@ class Hydronic:
             code = 404 if mac != device.mac else 200 if accepted else 417
             response = {"t": "dat", "r": code, "cid": device.mac, "mac": mac}
             if code == 200:
-                response.update(cols=accepted, dat=[_read(device, candidate, runtime, _canonical(name), now)
-                                                    for name in accepted])
+                response.update(
+                    cols=accepted, dat=[_read(device, candidate, runtime, _canonical(name), now) for name in accepted]
+                )
             else:
                 response["cols"] = columns
                 if code == 417:
@@ -399,8 +465,12 @@ class Hydronic:
                         echoed.append(value)
                 runtime["control"] = control
             code = 404 if not ready else 200 if accepted else 417
-            response = {"t": "res", "opt": accepted if code == 200 else options,
-                        "p": echoed if code == 200 else values, "r": code}
+            response = {
+                "t": "res",
+                "opt": accepted if code == 200 else options,
+                "p": echoed if code == 200 else values,
+                "r": code,
+            }
             if code != 200:
                 response["msg"] = "dev exit!" if code == 404 else "opt para err!"
             if "sub" in inner or "mac" in inner:
@@ -430,12 +500,29 @@ class Hydronic:
         return [] if reply is None else [reply]
 
 
-PROFILES = (Profile(
-    id="sim-catalog-w05f-hydronic-v4.2", mids=("809030",), hid=HID,
-    source_sha256=SHA,
-    initial_state={"Pow": 0, "Mod": 1, "Quiet": 0, "OutMode": 0, "AssHt": 0,
-                   "SvSt": 0, "AcSvSt": 0, "Ocmd": 0, "ClrEr": 0,
-                   "ColSetTem": 22, "HtSetTem": 22, "ColWtSetTem": 22,
-                   "HtWtSetTem": 22, "lock": 0},
-    handler=Hydronic(), max_request_bytes=3072,
-),)
+PROFILES = (
+    Profile(
+        id="sim-catalog-w05f-hydronic-v4.2",
+        mids=("809030",),
+        hid=HID,
+        source_sha256=SHA,
+        initial_state={
+            "Pow": 0,
+            "Mod": 1,
+            "Quiet": 0,
+            "OutMode": 0,
+            "AssHt": 0,
+            "SvSt": 0,
+            "AcSvSt": 0,
+            "Ocmd": 0,
+            "ClrEr": 0,
+            "ColSetTem": 22,
+            "HtSetTem": 22,
+            "ColWtSetTem": 22,
+            "HtWtSetTem": 22,
+            "lock": 0,
+        },
+        handler=Hydronic(),
+        max_request_bytes=3072,
+    ),
+)

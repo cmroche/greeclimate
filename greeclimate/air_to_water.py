@@ -79,17 +79,30 @@ class AirToWaterDevice(Device):
     """Opt-in ATW controls; reported units and power govern safe writes."""
 
     _capability_family = "air_to_water"
-    _capability_names = frozenset({
-        "power", "mode", "temperature_units", "inlet_water_temperature_c",
-        "outlet_water_temperature_c", "room_temperature_c", "tank_temperature_c",
-        "heating_room_target_temperature_c", "cooling_room_target_temperature_c",
-        "heating_water_target_temperature_c", "cooling_water_target_temperature_c",
-        "tank_target_temperature_c",
-    })
+    _capability_names = frozenset(
+        {
+            "power",
+            "mode",
+            "temperature_units",
+            "inlet_water_temperature_c",
+            "outlet_water_temperature_c",
+            "room_temperature_c",
+            "tank_temperature_c",
+            "heating_room_target_temperature_c",
+            "cooling_room_target_temperature_c",
+            "heating_water_target_temperature_c",
+            "cooling_water_target_temperature_c",
+            "tank_target_temperature_c",
+        }
+    )
 
     def __init__(
-        self, device_info: DeviceInfo, timeout: int = 120,
-        bind_timeout: int = 10, loop: AbstractEventLoop = None, *,
+        self,
+        device_info: DeviceInfo,
+        timeout: int = 120,
+        bind_timeout: int = 10,
+        loop: AbstractEventLoop = None,
+        *,
         cooling_mode_value: Any = _AUTO,
     ):
         if cooling_mode_value is not _AUTO:
@@ -121,7 +134,7 @@ class AirToWaterDevice(Device):
             props.append("hid")
         # Twenty existing ATW names keep encrypted packs below the firmware's 700-byte limit.
         for start in range(0, len(props), 20):
-            await super().update_state(props[start:start + 20])
+            await super().update_state(props[start : start + 20])
 
     def _handle_properties_updated(self, properties: Dict[str, Any]) -> None:
         if "Pow" in properties:
@@ -185,9 +198,7 @@ class AirToWaterDevice(Device):
 
     @heating_water_target_temperature_c.setter
     def heating_water_target_temperature_c(self, value: int):
-        self._set_target_temperature_c(
-            _AtwProps.HEATING_WATER_TARGET, value, HEATING_WATER_TEMP_MIN, HEATING_WATER_TEMP_MAX
-        )
+        self._set_target_temperature_c(_AtwProps.HEATING_WATER_TARGET, value, HEATING_WATER_TEMP_MIN, HEATING_WATER_TEMP_MAX)
 
     @property
     def cooling_water_target_temperature_c(self) -> Optional[int]:
@@ -195,9 +206,7 @@ class AirToWaterDevice(Device):
 
     @cooling_water_target_temperature_c.setter
     def cooling_water_target_temperature_c(self, value: int):
-        self._set_target_temperature_c(
-            _AtwProps.COOLING_WATER_TARGET, value, COOLING_WATER_TEMP_MIN, COOLING_WATER_TEMP_MAX
-        )
+        self._set_target_temperature_c(_AtwProps.COOLING_WATER_TARGET, value, COOLING_WATER_TEMP_MIN, COOLING_WATER_TEMP_MAX)
 
     @property
     def tank_target_temperature_c(self) -> Optional[int]:

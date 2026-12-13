@@ -11,8 +11,7 @@ if TYPE_CHECKING:
     from .profiles import Profile
 
 
-def step_temperature(room_c: float, target_c: float, ambient_c: float,
-                     action: str, dt: float) -> float:
+def step_temperature(room_c: float, target_c: float, ambient_c: float, action: str, dt: float) -> float:
     """Move at 1°C/min active or 0.1°C/min idle, without overshooting."""
     if not all(math.isfinite(value) for value in (room_c, target_c, ambient_c, dt)):
         raise ValueError("temperatures and elapsed time must be finite")
@@ -50,8 +49,6 @@ class EmulatedDevice:
         controls = self.profile.handler.thermal_target(self)
         if controls is not None:
             action, target = controls
-            self.room_c = step_temperature(
-                self.room_c, target, self.ambient_c, action, now - self.last_step
-            )
+            self.room_c = step_temperature(self.room_c, target, self.ambient_c, action, now - self.last_step)
             self.profile.handler.encode_room(self)
         self.last_step = now

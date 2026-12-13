@@ -31,24 +31,45 @@ def status_packet(device):
         if encrypted[-1] and tag[-1]:
             break
         plain += b" "
-    return json.dumps({"t": "pack", "i": 0, "uid": 42, "cid": "app",
-                       "tcid": device.mac, "pack": base64.b64encode(encrypted).decode(),
-                       "tag": base64.b64encode(tag).decode()}, separators=(",", ":")).encode()
+    return json.dumps(
+        {
+            "t": "pack",
+            "i": 0,
+            "uid": 42,
+            "cid": "app",
+            "tcid": device.mac,
+            "pack": base64.b64encode(encrypted).decode(),
+            "tag": base64.b64encode(tag).decode(),
+        },
+        separators=(",", ":"),
+    ).encode()
 
 
 def decode_status(raw):
     outer = json.loads(raw)
     cipher = AES.new(KEY, AES.MODE_GCM, nonce=NONCE)
     cipher.update(AAD)
-    return json.loads(cipher.decrypt_and_verify(base64.b64decode(outer["pack"], validate=True),
-                                                base64.b64decode(outer["tag"], validate=True)))
+    return json.loads(
+        cipher.decrypt_and_verify(
+            base64.b64decode(outer["pack"], validate=True), base64.b64decode(outer["tag"], validate=True)
+        )
+    )
 
 
 @pytest.mark.parametrize("profile", PROFILES, ids=lambda profile: profile.id)
 async def test_native_plaintext_echo_bytes_and_time_reach_real_udp_family(profile):
-    device = EmulatedDevice("wb65", "020000000001", "Late WB65", "10001", KEY,
-                            profile, dict(profile.initial_state), room_c=None, ambient_c=None,
-                            last_step=1000)
+    device = EmulatedDevice(
+        "wb65",
+        "020000000001",
+        "Late WB65",
+        "10001",
+        KEY,
+        profile,
+        dict(profile.initial_state),
+        room_c=None,
+        ambient_c=None,
+        last_step=1000,
+    )
     transport, server = await start_server([device], "127.0.0.1", 0)
     try:
         endpoint = transport.get_extra_info("sockname")
@@ -60,8 +81,7 @@ async def test_native_plaintext_echo_bytes_and_time_reach_real_udp_family(profil
             peer.sendto(heartbeat, endpoint)
             echoed, _ = await asyncio.to_thread(peer.recvfrom, 4096)
             assert echoed == heartbeat
-            time_message = (b' \n{"time":"2026-01-02 03:04:05","t":"tm",'
-                            b'"note":"\xe6\xb8\xa9\xe5\xba\xa6"}\t ')
+            time_message = b' \n{"time":"2026-01-02 03:04:05","t":"tm","note":"\xe6\xb8\xa9\xe5\xba\xa6"}\t '
             peer.sendto(time_message, endpoint)
             echoed, _ = await asyncio.to_thread(peer.recvfrom, 4096)
             assert echoed == time_message

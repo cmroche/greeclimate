@@ -1,4 +1,5 @@
 """Literal original-instruction vectors; full ingress uses an explicit safe policy."""
+
 import base64
 from copy import deepcopy
 import json
@@ -19,10 +20,19 @@ MAC = "020000000001"
 
 
 def device(mac=MAC):
-    profile, = PROFILES
-    unit = EmulatedDevice("legacy", mac, "legacy", "0", DEVICE_KEY, profile,
-                          deepcopy(dict(profile.initial_state)), room_c=None,
-                          ambient_c=None, last_step=0)
+    (profile,) = PROFILES
+    unit = EmulatedDevice(
+        "legacy",
+        mac,
+        "legacy",
+        "0",
+        DEVICE_KEY,
+        profile,
+        deepcopy(dict(profile.initial_state)),
+        room_c=None,
+        ambient_c=None,
+        last_step=0,
+    )
     profile.handler.encode_room(unit)
     return unit
 
@@ -30,12 +40,18 @@ def device(mac=MAC):
 def packet(inner, index=0, *, uid=42, target=MAC, key=None):
     key = key if key is not None else (GENERIC_KEY if index & 255 else DEVICE_KEY)
     payload = json.dumps(inner, separators=(",", ":")).encode()
-    return {"t": "pack", "i": index, "uid": uid, "cid": "app", "tcid": target,
-            "pack": base64.b64encode(AES.new(key, AES.MODE_ECB).encrypt(pad(payload, 16))).decode()}
+    return {
+        "t": "pack",
+        "i": index,
+        "uid": uid,
+        "cid": "app",
+        "tcid": target,
+        "pack": base64.b64encode(AES.new(key, AES.MODE_ECB).encrypt(pad(payload, 16))).decode(),
+    }
 
 
 def exchange(unit, inner, index=0, **kwargs):
-    reply, = unit.profile.handler.handle(unit, packet(inner, index, **kwargs))
+    (reply,) = unit.profile.handler.handle(unit, packet(inner, index, **kwargs))
     raw = encode_reply(reply)
     outer = json.loads(raw)
     key = GENERIC_KEY if outer["i"] & 255 else DEVICE_KEY
@@ -60,10 +76,11 @@ def test_exact_source_profile_identity_and_roomless_cache():
     assert FIXTURE["origin"]["failures"] == 0
 
 
-NUMERIC = [row for row in FIXTURE["native_vectors"]
-           if isinstance(row["request"], str) and row["operation"] == "status"
-           and type(row["response"].get("dat")) in (int, float)]
-
+NUMERIC = [
+    row
+    for row in FIXTURE["native_vectors"]
+    if isinstance(row["request"], str) and row["operation"] == "status" and type(row["response"].get("dat")) in (int, float)
+]
 
 
 def test_every_literal_table_slot_and_supplied_native_metadata_getter():
@@ -95,11 +112,23 @@ def test_source_initialized_metadata_and_default_key_not_config_seed():
     unit.key = b"0123456789abcdef"
     unit.profile.handler.encode_room(unit)
     assert unit.key == DEVICE_KEY
-    expected = {"apssid": "", "appsw": "", "host": "", "name": "legacy",
-                "time": "2016-12-22 00:00:00", "vender": "1", "bc": "",
-                "mid": "0", "model": "", "series": "", "brand": "",
-                "catalog": "", "hid": "362001062071+U-W06MV1.03.bin",
-                "mac": MAC, "ver": "V1.0"}
+    expected = {
+        "apssid": "",
+        "appsw": "",
+        "host": "",
+        "name": "legacy",
+        "time": "2016-12-22 00:00:00",
+        "vender": "1",
+        "bc": "",
+        "mid": "0",
+        "model": "",
+        "series": "",
+        "brand": "",
+        "catalog": "",
+        "hid": "362001062071+U-W06MV1.03.bin",
+        "mac": MAC,
+        "ver": "V1.0",
+    }
     for name, value in expected.items():
         _, status = exchange(unit, {"t": "status", "cols": name})
         assert status == {"t": "dat", "mac": MAC, "r": 200, "cols": name, "dat": value}
@@ -108,18 +137,14 @@ def test_source_initialized_metadata_and_default_key_not_config_seed():
 def test_scalar_metadata_readback_array_string_setter_and_atomic_invalid():
     unit = device()
     _, scalar = exchange(unit, {"t": "cmd", "mac": MAC, "opt": "name", "p": "ignored"})
-    assert scalar == {"t": "res", "mac": MAC, "r": 200,
-                      "opt": "name", "p": "legacy", "val": "legacy"}
-    _, changed = exchange(unit, {"t": "cmd", "mac": MAC,
-                                 "opt": ["name"], "p": ["changed"]})
-    assert changed == {"t": "res", "mac": MAC, "r": 200,
-                       "opt": ["name"], "p": ["changed"], "val": ["changed"]}
+    assert scalar == {"t": "res", "mac": MAC, "r": 200, "opt": "name", "p": "legacy", "val": "legacy"}
+    _, changed = exchange(unit, {"t": "cmd", "mac": MAC, "opt": ["name"], "p": ["changed"]})
+    assert changed == {"t": "res", "mac": MAC, "r": 200, "opt": ["name"], "p": ["changed"], "val": ["changed"]}
     _, fresh = exchange(unit, {"t": "status", "cols": ["name", "country", "Pow"]})
     assert fresh["cols"] == ["name", "country", "Pow"] and fresh["dat"] == ["changed", 0]
     before = deepcopy(unit.state)
     with pytest.raises(InvalidPacket):
-        exchange(unit, {"t": "cmd", "mac": MAC, "opt": ["name", "Pow"],
-                        "p": ["not-committed", None]})
+        exchange(unit, {"t": "cmd", "mac": MAC, "opt": ["name", "Pow"], "p": ["not-committed", None]})
     assert unit.state == before
 
 
@@ -161,11 +186,9 @@ def test_country_is_recognized_without_value_and_numeric_duplicate_uses_final_ca
     _, scalar = exchange(unit, {"t": "status", "cols": "country"})
     assert scalar == {"t": "dat", "mac": MAC, "r": 200, "cols": "country"}
     _, ragged = exchange(unit, {"t": "status", "cols": ["country", "Pow", "Pow"]})
-    assert ragged == {"t": "dat", "mac": MAC, "r": 200,
-                      "cols": ["country", "Pow", "Pow"], "dat": [0, 0]}
+    assert ragged == {"t": "dat", "mac": MAC, "r": 200, "cols": ["country", "Pow", "Pow"], "dat": [0, 0]}
     _, ack = exchange(unit, {"t": "cmd", "mac": MAC, "opt": ["Pow", "Pow"], "p": [-1, 65537]})
-    assert ack == {"t": "res", "mac": MAC, "r": 200,
-                   "opt": ["Pow", "Pow"], "p": [1, 1], "val": [1, 1]}
+    assert ack == {"t": "res", "mac": MAC, "r": 200, "opt": ["Pow", "Pow"], "p": [1, 1], "val": [1, 1]}
     _, fresh = exchange(unit, {"t": "status", "cols": "Pow"})
     assert fresh["dat"] == 1
 
@@ -209,16 +232,37 @@ def test_status_ignores_targets_command_rejects_wrong_route_and_devices_reset():
 
 def test_nested_timer_mac_integration_and_independent_query():
     unit = device()
-    request = {"t": "setT", "id": 3, "name": "first", "enable": 0,
-               "hr": 6, "min": 8, "sec": 9, "week": [0, 0, 0, 0, 0, 0, 0],
-               "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [-1]}]}
+    request = {
+        "t": "setT",
+        "id": 3,
+        "name": "first",
+        "enable": 0,
+        "hr": 6,
+        "min": 8,
+        "sec": 9,
+        "week": [0, 0, 0, 0, 0, 0, 0],
+        "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [-1]}],
+    }
     _, ack = exchange(unit, request)
     assert ack == {"t": "resT", "r": 200}
     _, query = exchange(unit, {"t": "queryT", "index": 3, "count": 1})
-    assert query == {"t": "listT", "total": 1, "index": 3, "list": [
-        {"id": 3, "name": "first", "enable": 0, "hr": 6, "min": 8, "sec": 9,
-         "week": [0, 0, 0, 0, 0, 0, 0],
-         "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [255]}]}]}
+    assert query == {
+        "t": "listT",
+        "total": 1,
+        "index": 3,
+        "list": [
+            {
+                "id": 3,
+                "name": "first",
+                "enable": 0,
+                "hr": 6,
+                "min": 8,
+                "sec": 9,
+                "week": [0, 0, 0, 0, 0, 0, 0],
+                "cmd": [{"mac": [MAC], "opt": ["Pow"], "p": [255]}],
+            }
+        ],
+    }
     _, untouched = exchange(unit, {"t": "status", "cols": ["Pow"]})
     assert untouched["dat"] == [0]
     before = deepcopy(unit.state)
@@ -227,16 +271,18 @@ def test_nested_timer_mac_integration_and_independent_query():
     assert unit.state == before
 
 
-@pytest.mark.parametrize("plaintext", [
-    b'{"t":"cmd","mac":"020000000001","opt":["Pow"],"p":[1],"p":[2]}',
-    b'{"t":"cmd","mac":"020000000001","opt":["Pow"],"p":[NaN]}',
-    b'{"t":"status","cols":["Pow"]} trailing',
-])
+@pytest.mark.parametrize(
+    "plaintext",
+    [
+        b'{"t":"cmd","mac":"020000000001","opt":["Pow"],"p":[1],"p":[2]}',
+        b'{"t":"cmd","mac":"020000000001","opt":["Pow"],"p":[NaN]}',
+        b'{"t":"status","cols":["Pow"]} trailing',
+    ],
+)
 def test_strict_safe_parser_rejects_native_unsafe_inputs_atomically(plaintext):
     unit = device()
     outer = packet({"t": "status", "cols": ["Pow"]})
-    outer["pack"] = base64.b64encode(
-        AES.new(DEVICE_KEY, AES.MODE_ECB).encrypt(pad(plaintext, 16))).decode()
+    outer["pack"] = base64.b64encode(AES.new(DEVICE_KEY, AES.MODE_ECB).encrypt(pad(plaintext, 16))).decode()
     before = deepcopy(unit.state)
     with pytest.raises(InvalidPacket):
         unit.profile.handler.handle(unit, outer)
@@ -246,8 +292,7 @@ def test_strict_safe_parser_rejects_native_unsafe_inputs_atomically(plaintext):
 def test_invalid_pkcs7_is_not_native_broken_unpadding_compatibility():
     unit = device()
     outer = packet({"t": "status", "cols": ["Pow"]})
-    outer["pack"] = base64.b64encode(AES.new(DEVICE_KEY, AES.MODE_ECB).encrypt(
-        b'{"t":"status"} ' + b"\x00")).decode()
+    outer["pack"] = base64.b64encode(AES.new(DEVICE_KEY, AES.MODE_ECB).encrypt(b'{"t":"status"} ' + b"\x00")).decode()
     before = deepcopy(unit.state)
     with pytest.raises(InvalidPacket):
         unit.profile.handler.handle(unit, outer)
@@ -258,10 +303,22 @@ def test_literal_source_scan_bind_uid_and_full_reply_index():
     unit = device()
     outer, scan = exchange(unit, {"t": "scan"}, 1, uid=987654)
     assert outer["i"] == 1
-    assert scan == {"t": "dev", "cid": MAC, "bc": "gree", "brand": "gree",
-                    "catalog": "gree", "mac": MAC, "mid": "0", "model": "gree",
-                    "name": "legacy", "series": "gree", "vender": "1",
-                    "ver": "V1.0", "lock": 0, "endpoint_id": ""}
+    assert scan == {
+        "t": "dev",
+        "cid": MAC,
+        "bc": "gree",
+        "brand": "gree",
+        "catalog": "gree",
+        "mac": MAC,
+        "mid": "0",
+        "model": "gree",
+        "name": "legacy",
+        "series": "gree",
+        "vender": "1",
+        "ver": "V1.0",
+        "lock": 0,
+        "endpoint_id": "",
+    }
     outer, bound = exchange(unit, {"t": "bind", "mac": MAC}, 257, uid=-(1 << 31))
     assert outer["i"] == 257
     assert bound == {"t": "bindok", "mac": MAC, "key": "a3K8Bx%2r8Y7GREE", "r": 200}
@@ -272,33 +329,32 @@ def test_literal_source_scan_bind_uid_and_full_reply_index():
     assert fresh["dat"] == [0]
 
 
-@pytest.mark.parametrize("vector", FIXTURE["binary_reports"]["vectors"],
-                         ids=lambda row: row["names"][0])
+@pytest.mark.parametrize("vector", FIXTURE["binary_reports"]["vectors"], ids=lambda row: row["names"][0])
 def test_source_static_binary_array_report_bytes_not_json_dat(vector):
     for name in vector["names"]:
         unit = device()
-        reply, = unit.profile.handler.handle(
-            unit, packet({"t": "status", "cols": [name]}))
+        (reply,) = unit.profile.handler.handle(unit, packet({"t": "status", "cols": [name]}))
         raw = encode_reply(reply)
         assert raw == bytes.fromhex(vector["frame_hex"])
         assert len(raw) == vector["frame_length"]
         assert reply.raw_payload == raw and reply.inner is None
         assert reply.destination_port is None
-        assert unpad(AES.new(GENERIC_KEY, AES.MODE_ECB).decrypt(raw[39:]), 16) == bytes.fromhex(
-            vector["plaintext_hex"])
+        assert unpad(AES.new(GENERIC_KEY, AES.MODE_ECB).decrypt(raw[39:]), 16) == bytes.fromhex(vector["plaintext_hex"])
         assert not raw.startswith(b"{") and not raw.endswith(b"\n")
 
 
-@pytest.mark.parametrize("names,vector_index", [
-    (["ElcDatHor", "WatLine"], 1),
-    (["WatLine", "Pow", "ElcDatMth"], 0),
-    (["ElcDatDte", "unknown", "WatLine", "Pow"], 1),
-])
+@pytest.mark.parametrize(
+    "names,vector_index",
+    [
+        (["ElcDatHor", "WatLine"], 1),
+        (["WatLine", "Pow", "ElcDatMth"], 0),
+        (["ElcDatDte", "unknown", "WatLine", "Pow"], 1),
+    ],
+)
 def test_last_binary_stage_in_array_selects_exact_raw_frame(names, vector_index):
     unit = device()
-    reply, = unit.profile.handler.handle(unit, packet({"t": "status", "cols": names}))
-    assert encode_reply(reply) == bytes.fromhex(
-        FIXTURE["binary_reports"]["vectors"][vector_index]["frame_hex"])
+    (reply,) = unit.profile.handler.handle(unit, packet({"t": "status", "cols": names}))
+    assert encode_reply(reply) == bytes.fromhex(FIXTURE["binary_reports"]["vectors"][vector_index]["frame_hex"])
 
 
 @pytest.mark.parametrize("row", NUMERIC, ids=lambda row: row["request"])
@@ -306,8 +362,7 @@ def test_every_numeric_scalar_command_and_fresh_scalar_status(row):
     unit = device()
     name = row["request"]
     _, ack = exchange(unit, {"t": "cmd", "mac": MAC, "opt": name, "p": -1})
-    assert ack == {"t": "res", "mac": MAC, "r": 200,
-                   "opt": name, "p": 65535, "val": 65535}
+    assert ack == {"t": "res", "mac": MAC, "r": 200, "opt": name, "p": 65535, "val": 65535}
     _, fresh = exchange(unit, {"t": "status", "cols": name})
     assert fresh == {"t": "dat", "mac": MAC, "r": 200, "cols": name, "dat": 65535}
 
@@ -315,9 +370,17 @@ def test_every_numeric_scalar_command_and_fresh_scalar_status(row):
 def test_config_state_boundary_rejects_identity_metadata_and_private_overrides():
     handler = device().profile.handler
     handler.validate_state({"Pow": 65535, "SetTem": 0})
-    for state in ({"Pow": -1}, {"Pow": 65536}, {"Pow": True}, {"Pow": 1.0},
-                  {"mid": "10001"}, {"hid": "other"}, {"name": "other"},
-                  {"_legacy_direct": {}}, {"unknown": 0}):
+    for state in (
+        {"Pow": -1},
+        {"Pow": 65536},
+        {"Pow": True},
+        {"Pow": 1.0},
+        {"mid": "10001"},
+        {"hid": "other"},
+        {"name": "other"},
+        {"_legacy_direct": {}},
+        {"unknown": 0},
+    ):
         with pytest.raises(ValueError):
             handler.validate_state(state)
 
@@ -331,8 +394,7 @@ def test_upgrade_is_only_source_local_staging_not_network_completion():
     with pytest.raises(InvalidPacket):
         exchange(unit, {"t": "upgrade", "url": "x" * 160})
     assert unit.state == before
-    assert unit.profile.handler.handle(
-        unit, packet({"t": "upgrade", "url": "http://example.invalid/other.bin"}, 256)) == []
+    assert unit.profile.handler.handle(unit, packet({"t": "upgrade", "url": "http://example.invalid/other.bin"}, 256)) == []
     assert unit.state["_legacy_direct"]["upgrade_url"] == "http://example.invalid/fw.bin"
 
 
@@ -340,8 +402,7 @@ def test_exact_thirty_command_cliff_has_neither_ack_nor_mutation():
     unit = device()
     before = {name: value for name, value in unit.state.items() if not name.startswith("_")}
     last_step = unit.last_step
-    assert unit.profile.handler.handle(unit, packet({
-        "t": "cmd", "mac": MAC, "opt": ["Pow"] * 30, "p": [1] * 30})) == []
+    assert unit.profile.handler.handle(unit, packet({"t": "cmd", "mac": MAC, "opt": ["Pow"] * 30, "p": [1] * 30})) == []
     # Lazy source bookkeeping is not an observable command-cache mutation.
     assert {name: value for name, value in unit.state.items() if not name.startswith("_")} == before
     assert unit.last_step == last_step
@@ -357,17 +418,20 @@ def test_actual_cli_ignores_outer_target_only_for_source_qualified_family():
     ordinary_mac = "020000000002"
     records = [
         {"id": "legacy", "profile": "sim-w06m-v1.03", "mid": "0", "mac": MAC},
-        {"id": "ordinary", "profile": "sim-w04h-v3.55", "mid": "10001",
-         "mac": ordinary_mac},
+        {"id": "ordinary", "profile": "sim-w04h-v3.55", "mid": "10001", "mac": ordinary_mac},
     ]
-    with cli_server(records) as (address, identities), socket.socket(
-            socket.AF_INET, socket.SOCK_DGRAM) as peer:
+    with cli_server(records) as (address, identities), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.settimeout(0.2)
         assert identities["legacy"]["mac"] == MAC
         assert identities["ordinary"]["mac"] == ordinary_mac
-        peer.sendto(cli_packet(
-            {"t": "pack", "i": 1, "uid": 17, "cid": "app", "tcid": ordinary_mac},
-            {"t": "bind", "mac": ordinary_mac}, GENERIC_KEY), address)
+        peer.sendto(
+            cli_packet(
+                {"t": "pack", "i": 1, "uid": 17, "cid": "app", "tcid": ordinary_mac},
+                {"t": "bind", "mac": ordinary_mac},
+                GENERIC_KEY,
+            ),
+            address,
+        )
         response, source = peer.recvfrom(8192)
         assert source == address
         _, bound = unpack(response, GENERIC_KEY)
@@ -382,8 +446,7 @@ def test_actual_cli_ignores_outer_target_only_for_source_qualified_family():
             assert source == address
             return unpack(response, key)
 
-        send(packet({"t": "cmd", "mac": MAC, "opt": "Pow", "p": 7},
-                    target=ordinary_mac))
+        send(packet({"t": "cmd", "mac": MAC, "opt": "Pow", "p": 7}, target=ordinary_mac))
         assert receive(DEVICE_KEY)[1]["p"] == 7
         for target in (MAC, "020000000099", "", None, ordinary_mac):
             request = packet({"t": "status", "cols": "Pow"}, target=target)
@@ -403,15 +466,12 @@ def test_actual_cli_ignores_outer_target_only_for_source_qualified_family():
         assert receive(DEVICE_KEY)[1]["dat"] == 7
 
         for target in ("020000000099", MAC, "", None):
-            request = packet({"t": "cmd", "mac": ordinary_mac,
-                              "opt": ["Pow"], "p": [1]},
-                             target=target, key=ordinary_key)
+            request = packet({"t": "cmd", "mac": ordinary_mac, "opt": ["Pow"], "p": [1]}, target=target, key=ordinary_key)
             if target is None:
                 request.pop("tcid")
             send(request)
             with pytest.raises(socket.timeout):
                 peer.recvfrom(8192)
-        send(packet({"t": "status", "mac": ordinary_mac, "cols": ["Pow"]},
-                    target=ordinary_mac, key=ordinary_key))
+        send(packet({"t": "status", "mac": ordinary_mac, "cols": ["Pow"]}, target=ordinary_mac, key=ordinary_key))
         outer, fresh = receive(ordinary_key)
         assert outer["cid"] == ordinary_mac and fresh["dat"] == [0]

@@ -24,17 +24,31 @@ KEY = b"a3K8Bx%2r8Y7#xDh"
 
 
 def device(mid="80241"):
-    profile, = PROFILES
-    return EmulatedDevice("host", FIXTURE["mac"], "", mid,
-                          FIXTURE["session_key"].encode(), profile,
-                          dict(profile.initial_state), room_c=None, ambient_c=None)
+    (profile,) = PROFILES
+    return EmulatedDevice(
+        "host",
+        FIXTURE["mac"],
+        "",
+        mid,
+        FIXTURE["session_key"].encode(),
+        profile,
+        dict(profile.initial_state),
+        room_c=None,
+        ambient_c=None,
+    )
 
 
 def request(unit, inner, *, index=0, uid=42, target=None):
     key = KEY if index & 255 else unit.key
     body = AES.new(key, AES.MODE_ECB).encrypt(pad(json.dumps(inner, separators=(",", ":")).encode(), 16))
-    return {"t": "pack", "i": index, "uid": uid, "cid": "app", "tcid": target or unit.mac,
-            "pack": base64.b64encode(body).decode()}
+    return {
+        "t": "pack",
+        "i": index,
+        "uid": uid,
+        "cid": "app",
+        "tcid": target or unit.mac,
+        "pack": base64.b64encode(body).decode(),
+    }
 
 
 def decode(reply):
@@ -47,7 +61,7 @@ def decode(reply):
 
 
 def exchange(unit, inner, **kwargs):
-    reply, = unit.profile.handler.handle(unit, request(unit, inner, **kwargs))
+    (reply,) = unit.profile.handler.handle(unit, request(unit, inner, **kwargs))
     return decode(reply)
 
 
@@ -59,7 +73,7 @@ def test_literal_full_wire_transactions_and_fresh_status(mid):
         if vector["response"] is None:
             assert replies == []
         else:
-            reply, = replies
+            (reply,) = replies
             outer, inner = decode(reply)
             assert inner == vector["response"]
             assert outer["i"] == vector["reply_selector"]
@@ -70,23 +84,24 @@ def test_every_known_raw_sensor_width_and_metadata_are_separate():
     unit = device()
     fields = list(SENSORS)
     _, ack = exchange(unit, {"t": "cmd", "opt": fields, "p": [-1] * len(fields)})
-    assert ack == {"t": "res", "r": 200, "opt": fields,
-                   "p": [-1] * len(fields), "val": [-1] * len(fields), "mac": unit.mac}
+    assert ack == {"t": "res", "r": 200, "opt": fields, "p": [-1] * len(fields), "val": [-1] * len(fields), "mac": unit.mac}
     _, status = exchange(unit, {"t": "status", "cols": fields})
-    assert status["dat"] == [255, 255, 255, 255, 65535, 65535, 65535, 65535,
-                             65535, 65535, 255, 255, 255]
+    assert status["dat"] == [255, 255, 255, 255, 65535, 65535, 65535, 65535, 65535, 65535, 255, 255, 255]
     assert unit.room_c is None and unit.profile.handler.thermal_target(unit) is None
 
 
-@pytest.mark.parametrize("inner", [
-    {"t": "status", "cols": ["TemSen"]},
-    {"t": "status", "cols": ["SwUpDn"]},
-    {"t": "cmd", "opt": ["Pow", "Buzzer_ON_OFF"], "p": [1, 0]},
-    {"t": "cmd", "opt": ["Pow", "TemSor"], "p": [1]},
-    {"t": "cmd", "opt": ["Pow"], "p": [True]},
-    {"t": "cmd", "opt": ["Pow"], "p": [1.0]},
-    {"t": "status", "cols": ["Pow"], "sub": "020000000042"},
-])
+@pytest.mark.parametrize(
+    "inner",
+    [
+        {"t": "status", "cols": ["TemSen"]},
+        {"t": "status", "cols": ["SwUpDn"]},
+        {"t": "cmd", "opt": ["Pow", "Buzzer_ON_OFF"], "p": [1, 0]},
+        {"t": "cmd", "opt": ["Pow", "TemSor"], "p": [1]},
+        {"t": "cmd", "opt": ["Pow"], "p": [True]},
+        {"t": "cmd", "opt": ["Pow"], "p": [1.0]},
+        {"t": "status", "cols": ["Pow"], "sub": "020000000042"},
+    ],
+)
 def test_invalid_batches_do_not_change_cache_clock_or_metadata(inner):
     unit = device()
     before, clock = deepcopy(unit.state), unit.last_step
@@ -122,9 +137,18 @@ def test_low_byte_session_selector_and_rebind_preserve_board_state():
 
 def test_timer_create_query_remove_with_native_window_and_shape():
     unit = device()
-    record = {"t": "setT", "ManageType": 0, "id": 1, "enable": 1, "hr": 8,
-              "min": 30, "sec": 0, "tz": 0, "week": [1, 0, 0, 0, 0, 0, 0],
-              "cmd": [{"mac": [unit.mac], "BrdNum": 1, "BrdContent": [7]}]}
+    record = {
+        "t": "setT",
+        "ManageType": 0,
+        "id": 1,
+        "enable": 1,
+        "hr": 8,
+        "min": 30,
+        "sec": 0,
+        "tz": 0,
+        "week": [1, 0, 0, 0, 0, 0, 0],
+        "cmd": [{"mac": [unit.mac], "BrdNum": 1, "BrdContent": [7]}],
+    }
     _, ack = exchange(unit, record)
     assert ack == {"t": "resT", "r": 200}
     _, listed = exchange(unit, {"t": "queryT", "index": 0, "count": 3})
@@ -144,16 +168,27 @@ def test_unqualified_timer_board_translation_never_invents_success():
     unit = device()
     before = deepcopy(unit.state)
     with pytest.raises(InvalidPacket):
-        exchange(unit, {"t": "updateT", "id": 0, "name": "", "enable": 1, "hr": 8,
-                        "min": 30, "sec": 0, "tz": 0, "week": [],
-                        "cmd": [{"mac": [unit.mac], "opt": ["Mod"], "p": [1]}]})
+        exchange(
+            unit,
+            {
+                "t": "updateT",
+                "id": 0,
+                "name": "",
+                "enable": 1,
+                "hr": 8,
+                "min": 30,
+                "sec": 0,
+                "tz": 0,
+                "week": [],
+                "cmd": [{"mac": [unit.mac], "opt": ["Mod"], "p": [1]}],
+            },
+        )
     assert unit.state == before
 
 
 def test_metadata_name_bug_is_distinct_from_scan_name_and_ack_value():
     unit = device()
-    _, ack = exchange(unit, {"t": "cmd", "opt": ["name", "host", "lock"],
-                            "p": ["renamed", "x" * 20, -1]})
+    _, ack = exchange(unit, {"t": "cmd", "opt": ["name", "host", "lock"], "p": ["renamed", "x" * 20, -1]})
     assert ack["p"] == [unit.mac, "x" * 20, -1]
     assert ack["val"] == ["renamed", "x" * 20, -1]
     _, status = exchange(unit, {"t": "status", "cols": ["name", "host", "lock", "rssi"]})
@@ -164,9 +199,15 @@ def test_metadata_name_bug_is_distinct_from_scan_name_and_ack_value():
 
 def test_plaintext_network_acceptance_and_time_do_not_fake_a_radio_join():
     unit = device()
-    replies = unit.profile.handler.wlan(unit, {
-        "t": "wlan", "ssid": "test-network", "psw": "not-persisted", "host": "",
-    })
+    replies = unit.profile.handler.wlan(
+        unit,
+        {
+            "t": "wlan",
+            "ssid": "test-network",
+            "psw": "not-persisted",
+            "host": "",
+        },
+    )
     assert [json.loads(encode_reply(reply)) for reply in replies] == [
         {"t": "ret", "r": 200, "mac": unit.mac},
     ]
@@ -177,19 +218,54 @@ def test_plaintext_network_acceptance_and_time_do_not_fake_a_radio_join():
     assert status["dat"] == ["dis.gree.com", "2026-10-23 12:34:56"]
 
 
-@pytest.mark.parametrize("name", (
-    "Pow", "Blo", "SwhSlp", "Air", "SvSt", "Quiet", "Tur", "HeatCoolType",
-    "Mod", "SetTem", "HeatSvStTemMax", "CoolSvStTemMin", "WdSpd", "SwUpDn",
-    "SwingLfRig", "AllErr", "TemUn", "TemRec", "SlpMod", "TemRecH", "TemRecC",
-    "WifiOff", "WifiRest", "AutoSetTem", "RemoteLock", "APPNotCtrl", "LowDeHumi",
-    "Omod", "Demand", "Tcloud", "AppTimer", "ElcErg", "ElcGear", "Elc1Kwh",
-    "AutoUpdate", "AutoComnCloud", "lock", "No",
-))
+@pytest.mark.parametrize(
+    "name",
+    (
+        "Pow",
+        "Blo",
+        "SwhSlp",
+        "Air",
+        "SvSt",
+        "Quiet",
+        "Tur",
+        "HeatCoolType",
+        "Mod",
+        "SetTem",
+        "HeatSvStTemMax",
+        "CoolSvStTemMin",
+        "WdSpd",
+        "SwUpDn",
+        "SwingLfRig",
+        "AllErr",
+        "TemUn",
+        "TemRec",
+        "SlpMod",
+        "TemRecH",
+        "TemRecC",
+        "WifiOff",
+        "WifiRest",
+        "AutoSetTem",
+        "RemoteLock",
+        "APPNotCtrl",
+        "LowDeHumi",
+        "Omod",
+        "Demand",
+        "Tcloud",
+        "AppTimer",
+        "ElcErg",
+        "ElcGear",
+        "Elc1Kwh",
+        "AutoUpdate",
+        "AutoComnCloud",
+        "lock",
+        "No",
+    ),
+)
 def test_w04hb_every_literal_cache_control_uses_native_uint16_width(name):
-    profile, = HB_PROFILES
-    unit = EmulatedDevice("hb", FIXTURE["mac"], "", "302b",
-                          FIXTURE["session_key"].encode(), profile,
-                          dict(profile.initial_state))
+    (profile,) = HB_PROFILES
+    unit = EmulatedDevice(
+        "hb", FIXTURE["mac"], "", "302b", FIXTURE["session_key"].encode(), profile, dict(profile.initial_state)
+    )
     _, ack = exchange(unit, {"t": "cmd", "opt": [name, name], "p": [65536, -1]})
     assert ack["opt"] == [name, name] and ack["p"] == [65536, -1]
     _, fresh = exchange(unit, {"t": "status", "cols": [name, name, "TemSen"]})
@@ -211,17 +287,30 @@ def test_w06kv_native_full_name_window_clears_reply_columns():
 
 
 def test_w04hb_metadata_preserves_native_zero_item_columns_and_local_strings():
-    profile, = HB_PROFILES
-    unit = EmulatedDevice("hb", FIXTURE["mac"], "HB name", "302b",
-                          FIXTURE["session_key"].encode(), profile,
-                          dict(profile.initial_state))
-    _, metadata = exchange(unit, {"t": "status", "cols": [
-        "apssid", "hid", "model", "mac", "name", "vender", "rssi",
-    ]})
+    (profile,) = HB_PROFILES
+    unit = EmulatedDevice(
+        "hb", FIXTURE["mac"], "HB name", "302b", FIXTURE["session_key"].encode(), profile, dict(profile.initial_state)
+    )
+    _, metadata = exchange(
+        unit,
+        {
+            "t": "status",
+            "cols": [
+                "apssid",
+                "hid",
+                "model",
+                "mac",
+                "name",
+                "vender",
+                "rssi",
+            ],
+        },
+    )
     assert metadata["cols"] == ["apssid", "hid", "model", "mac", "name", "vender", "rssi"]
     assert metadata["dat"] == ["362001063384+U-W04HBV1.20.bin", unit.mac, "HB name", "", 0]
-    _, ack = exchange(unit, {"t": "cmd", "opt": ["host", "name", "lat", "lon"],
-                            "p": ["dis.gree.com", "renamed", "12.5", "-8.25"]})
+    _, ack = exchange(
+        unit, {"t": "cmd", "opt": ["host", "name", "lat", "lon"], "p": ["dis.gree.com", "renamed", "12.5", "-8.25"]}
+    )
     assert ack["p"] == ["dis.gree.com", "renamed", "12.5", "-8.25"]
     _, metadata = exchange(unit, {"t": "status", "cols": ["host", "name", "lat", "lon", "InHid"]})
     assert metadata["cols"] == ["host", "name", "lat", "lon", "InHid"]
@@ -231,10 +320,21 @@ def test_w04hb_metadata_preserves_native_zero_item_columns_and_local_strings():
 def test_w06kv_timer_list_uses_shared_board_content_without_mutating_records():
     unit = device()
     for timer_id, size, content in ((0, 2, [7, 8, 9]), (1, 3, [1, 2, 3])):
-        exchange(unit, {"t": "setT", "ManageType": 0, "id": timer_id,
-                        "enable": 1, "hr": 8, "min": 30, "sec": 0, "tz": 0,
-                        "week": [], "cmd": [{"mac": [unit.mac], "BrdNum": size,
-                                            "BrdContent": content}]})
+        exchange(
+            unit,
+            {
+                "t": "setT",
+                "ManageType": 0,
+                "id": timer_id,
+                "enable": 1,
+                "hr": 8,
+                "min": 30,
+                "sec": 0,
+                "tz": 0,
+                "week": [],
+                "cmd": [{"mac": [unit.mac], "BrdNum": size, "BrdContent": content}],
+            },
+        )
     _, listed = exchange(unit, {"t": "queryT", "index": 0, "count": 2})
     assert [record["cmd"][0] for record in listed["list"]] == [
         {"mac": [unit.mac], "BrdNum": 2, "BrdContent": [7, 8]},
@@ -246,10 +346,8 @@ def test_w06kv_timer_list_uses_shared_board_content_without_mutating_records():
 
 @pytest.mark.parametrize("mid", ["3018", "302b"])
 def test_w04hb_mid_metadata_is_not_synthesized_from_discovery_mid(mid):
-    profile, = HB_PROFILES
-    unit = EmulatedDevice("hb", FIXTURE["mac"], "", mid,
-                          FIXTURE["session_key"].encode(), profile,
-                          dict(profile.initial_state))
+    (profile,) = HB_PROFILES
+    unit = EmulatedDevice("hb", FIXTURE["mac"], "", mid, FIXTURE["session_key"].encode(), profile, dict(profile.initial_state))
     _, metadata = exchange(unit, {"t": "status", "cols": ["mid", "model", "mid"]})
     assert metadata["cols"] == ["mid", "model", "mid"] and metadata["dat"] == ["", ""]
     assert unit.profile.handler.advertise(unit, {"t": "scan"})[0].inner["mid"] == mid
@@ -275,21 +373,51 @@ def test_w06kv_empty_status_has_no_native_getter_reply():
 
 def test_w04hb_every_metadata_column_retains_native_append_cardinality(monkeypatch):
     monkeypatch.setattr("gree_emulator.profiles.hb.monotonic", lambda: 42)
-    profile, = HB_PROFILES
-    unit = EmulatedDevice("hb", FIXTURE["mac"], "HB", "302b",
-                          FIXTURE["session_key"].encode(), profile,
-                          dict(profile.initial_state), last_step=42)
+    (profile,) = HB_PROFILES
+    unit = EmulatedDevice(
+        "hb", FIXTURE["mac"], "HB", "302b", FIXTURE["session_key"].encode(), profile, dict(profile.initial_state), last_step=42
+    )
     columns = [
-        "apssid", "appsw", "host", "name", "time", "lat", "lon", "rssi",
-        "vender", "bc", "mid", "model", "series", "brand", "catalog", "country",
-        "hid", "mac", "ver", "HidSvrVer", "InHid", "InHidSvrVer",
-        "OEEPHid", "OEEPHidSvrVer",
+        "apssid",
+        "appsw",
+        "host",
+        "name",
+        "time",
+        "lat",
+        "lon",
+        "rssi",
+        "vender",
+        "bc",
+        "mid",
+        "model",
+        "series",
+        "brand",
+        "catalog",
+        "country",
+        "hid",
+        "mac",
+        "ver",
+        "HidSvrVer",
+        "InHid",
+        "InHidSvrVer",
+        "OEEPHid",
+        "OEEPHidSvrVer",
     ]
     _, status = exchange(unit, {"t": "status", "cols": columns})
     assert status["cols"] == columns
     assert status["dat"] == [
-        "", "HB", "2026-01-01 00:00:00", "", "", 0, "", "", "",
-        "362001063384+U-W04HBV1.20.bin", unit.mac, "",
+        "",
+        "HB",
+        "2026-01-01 00:00:00",
+        "",
+        "",
+        0,
+        "",
+        "",
+        "",
+        "362001063384+U-W04HBV1.20.bin",
+        unit.mac,
+        "",
     ]
 
 
@@ -308,10 +436,14 @@ async def test_w06kv_plaintext_operations_reach_actual_udp_dispatch_without_tcid
             peer.sendto(json.dumps(request(unit, {"t": "status", "cols": ["host", "time"]})).encode(), endpoint)
             raw, _ = await asyncio.to_thread(peer.recvfrom, 4096)
             outer = json.loads(raw)
-            inner = json.loads(unpad(AES.new(unit.key, AES.MODE_ECB).decrypt(
-                base64.b64decode(outer["pack"])), 16))
-            assert inner == {"t": "dat", "r": 200, "cols": ["host", "time"],
-                             "dat": ["lan.example", "2026-10-24 12:34:56"], "mac": unit.mac}
+            inner = json.loads(unpad(AES.new(unit.key, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])), 16))
+            assert inner == {
+                "t": "dat",
+                "r": 200,
+                "cols": ["host", "time"],
+                "dat": ["lan.example", "2026-10-24 12:34:56"],
+                "mac": unit.mac,
+            }
             assert "not-persisted" not in json.dumps(unit.state)
     finally:
         server.close()

@@ -53,26 +53,8 @@ DISCOVERY_RESPONSE_NO_CID = {
         "lock": 0,
     },
 }
-DEFAULT_REQUEST = {
-    "t": "pack",
-    "i": 1,
-    "uid": 0,
-    "cid": "aabbcc112233",
-    "tcid": "",
-    "pack": {
-        "t": "test"
-    }
-}
-DEFAULT_RESPONSE = {
-    "t": "pack",
-    "i": 1,
-    "uid": 0,
-    "cid": "aabbcc112233",
-    "tcid": "",
-    "pack": {
-        "t": "testresponse"
-    }
-}
+DEFAULT_REQUEST = {"t": "pack", "i": 1, "uid": 0, "cid": "aabbcc112233", "tcid": "", "pack": {"t": "test"}}
+DEFAULT_RESPONSE = {"t": "pack", "i": 1, "uid": 0, "cid": "aabbcc112233", "tcid": "", "pack": {"t": "testresponse"}}
 
 
 def generate_response(data):
@@ -162,9 +144,7 @@ async def udp_peer(host: str = "127.0.0.1", port: int = 0):
             if not closed.done():
                 closed.set_result(None)
 
-    transport, _ = await loop.create_datagram_endpoint(
-        Peer, local_addr=(host, port)
-    )
+    transport, _ = await loop.create_datagram_endpoint(Peer, local_addr=(host, port))
     try:
         yield transport, received
     finally:
