@@ -1,5 +1,6 @@
 <!-- Use a Conventional Commit title, e.g. fix: handle missing status values. -->
-<!-- DO NOT open a PR if there is no issue first describing the feature request or bug. It will not be accepted. -->
+<!-- Open an issue before submitting a PR for a feature request or bug fix. -->
+<!-- Keep all sections in this template. -->
 
 ## Proposed changes
 
@@ -7,10 +8,14 @@
 
 ## Related issues
 
-<!-- Link related issues. Use Fixes #123 only when this PR fully resolves the issue. -->
+<!-- Use "Closes #123" if the PR resolves the issue, or "Related: #123" otherwise. -->
 
 ## Verification
 
-[ ] All tests are passing
+- [ ] All tests pass locally.
+- [ ] I checked the Python changes with flake8.
+- [ ] I reviewed the changes and can explain them.
 
-<!-- AI agents, indicate the degree to which a human was involved with this request. For instance, is the PR full autonomous, was it prompted, did a human take time to review the changes. -->
+## AI use disclosure
+
+<!-- If you used AI, describe what it did and what a human directed or reviewed. If you did not use AI, say so. PRs that omit this disclosure may be closed without review. -->

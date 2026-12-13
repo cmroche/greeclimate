@@ -3,16 +3,14 @@ name: Bug report
 about: Report a problem with greeclimate.
 ---
 
-<!-- Search existing issues before submitting a bug report. -->
-<!-- Redact device keys, credentials, IP/MAC addresses, and other private data from logs and captures. -->
+## Summary
 
-## Expected behavior
+<!-- Describe what happened, what you expected, and any relevant errors. AI-written reports that are unclear or overly verbose may be closed without review. -->
 
-<!-- What should happen, or what capability would you like added? -->
+### Checklist
 
-## Actual behavior
-
-<!-- What happens instead? Include relevant errors. -->
+- [ ] I searched existing issues and did not find a report of this bug.
+- [ ] I removed device keys, credentials, IP/MAC addresses, and other private data from logs and captures.
 
 ## Steps to reproduce
 

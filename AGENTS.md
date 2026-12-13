@@ -50,7 +50,7 @@ History follows conventional commits, for example `feat: add buzzer property`, `
 
 Never edit `CHANGELOG.md` directly; semantic-release generates it. Describe behavior changes in the PR description; documentation edits remain subject to the explicit-request rule above.
 
-Pull requests should describe the behavior change, list test commands run, and link related issues. Include device model or packet-capture context when changing discovery, binding, or protocol behavior. Do not commit local virtual environments, caches, coverage output, or generated release artifacts unless the release process explicitly requires them.
+Open an issue before submitting a pull request for a feature request or bug fix. Pull requests should describe the behavior change, list test commands run, and link related issues. Include device model or packet-capture context when changing discovery, binding, or protocol behavior. Do not commit local virtual environments, caches, coverage output, or generated release artifacts unless the release process explicitly requires them.
 
 ## Security & Configuration Tips
 
