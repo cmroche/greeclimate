@@ -18,7 +18,8 @@ Discover codes; let `gree-firmware-download` handle regional/version selection, 
 - State whether the user wants unknown codes, unknown HIDs, refreshes of known codes, or all codes. Default unknown-code discovery queries codes absent from that union **and ambiguous entries lacking an established OTA association**. Only count a code as newly discovered if absent from the frozen union; label known-code/new-build and new-HID findings separately. For unknown-HID work, include known OTA codes whose embedded identity remains unknown; acquisition alone may leave that identity unknown until decompilation.
 - Record each known code excluded by scope with its exact baseline evidence and skip reason. Ambiguous identity mappings are candidates to query or explicit unresolved items, never an excuse for an unrecorded hole. Existing files do not silently remove a requested code/version from work; verify them or record why they cannot satisfy it.
 - Preserve every original build and regional/API association in the handoff, including older files for an already known code. Deduplicate bytes by hash only; extracted applications, RAM initializers and OTA banks are downstream views of an original, not additional discoveries or permission to discard it.
-- Record exact range, host scope and throttle before starting. For range discovery, default to the global `grih.gree.com` endpoint only unless the user specifies regions; name that limit. `gree-firmware-download` handles its full regional/auxiliary availability checks for known-code acquisition. A global result is not worldwide absence.
+- Record exact range, host scope and throttle before starting. Default to the global `grih.gree.com` endpoint unless the user specifies regions. A global result is not worldwide absence.
+- Exclude the `test` region from scans, retries and acquisition, including when resuming an older queue. Apply the host exclusions in `gree-firmware-download` to returned URLs and redirects. Record excluded positions as out of scope.
 
 ### Exact `prefixxxxx` boundaries
 
@@ -53,7 +54,7 @@ Persist an append-only attempt record and raw metadata/headers **before advancin
 | Known code excluded by declared scope | `skipped_known` with baseline evidence/reason, not a successful lookup. |
 | Not attempted, interrupted, exhausted retries or unsafe URL | Explicit `pending`/`lookup_failed`/`download_failed` with reason; never silently advance past it. |
 
-Track lookup and acquisition outcomes separately. On resume reconcile **every code/host position** with a completed outcome, explicit known-code exclusion or pending/failed work; a highest-code cursor alone loses holes. Preserve previous attempts and retry budgets/cooldowns. Do not claim range completion until there are no unexplained positions; disclose unresolved failures even when every position is accounted for.
+Track lookup and acquisition outcomes separately. On resume reconcile **every code/host position** with a completed outcome, explicit scope exclusion or pending/failed work; a highest-code cursor alone loses holes. Preserve previous attempts and retry budgets/cooldowns. Do not claim range completion until there are no unexplained positions; disclose unresolved failures even when every position is accounted for.
 
 ## 4. Acquire every found firmware
 

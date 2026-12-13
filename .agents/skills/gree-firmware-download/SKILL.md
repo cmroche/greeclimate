@@ -13,6 +13,8 @@ Take a known firmware code through regional lookup, version selection, and a ver
 
 ## Request safety, pacing and evidence
 
+Exclude the `test` region from all lookups and downloads, including historical archives and resumed work. Never request `test.grih.gree.com`, even when another endpoint returns it as a download URL or redirect. Report excluded candidates as out of scope, not missing or retryable.
+
 - **One global request start per second by default**, shared across all workers, hosts, metadata, archive access, downloads, retries, HTTPS/HTTP alternatives and redirect hops. Honor the user's explicit throttle instead; record its scope and value. This is not one request/second per worker. Prefer serial requests. Use a monotonic next-start deadline, with no catch-up bursts after delays; persist the policy and honor outstanding cooldowns on resume.
 - Disable automatic retries/redirect following unless each actual request passes that same global gate. Inspect and validate every redirect before requesting it; cap a chain at 10 hops. The examples below issue one hop only, not a complete redirected transfer.
 - On HTTP 429, honor `Retry-After` (seconds or HTTP-date); also pause globally on plausible throttling bursts of 5xx, resets or timeouts (three transient failures in five requests). Back off before retry/resume: `min(60, 2**failure_streak)` seconds, or longer if `Retry-After` requires it. Convert HTTP-date delays to monotonic deadlines; never shorten server cooldowns to the 60-second exponential cap. Reset the streak only after a successful response.
@@ -42,7 +44,7 @@ Request each known production host independently, even when global succeeds:
 | in | `in.grih.gree.com` |
 | sa | `sa.grih.gree.com` |
 
-Also check `test.grih.gree.com`, `tmp.grih.gree.com`, and `kfgrih.gree.com` as **auxiliary endpoints**, not production regions. They can advertise different builds or point to the same download host. Keep the queried host separate from the returned URL's host.
+Also check `tmp.grih.gree.com` and `kfgrih.gree.com` as **auxiliary endpoints**, not production regions. They can advertise different builds or point to the same download host. Keep the queried host separate from the returned URL's host.
 
 The evidenced endpoint is:
 
@@ -76,7 +78,7 @@ Reject non-HTTP(S) URLs, embedded credentials, and local/private/loopback/link-l
 
 ### Latest
 
-Report each region's advertised latest separately. Honor an explicitly requested region; do not substitute another silently. With no region preference, choose the highest comparable production version for this code, preferring global when tied. Keep auxiliary releases separate unless the user asks for them or explicitly wants the newest including test builds.
+Report each region's advertised latest separately. Honor an explicitly requested region within scope; do not substitute another silently. With no region preference, choose the highest comparable production version for this code, preferring global when tied. Keep auxiliary releases separate unless the user asks for them.
 
 Compare numeric dotted components, not floats or lexical order (`1.10` is later than `1.9`). Compare only within the same firmware code and established version scheme. Labels such as `41` and `4.1` are not automatically equivalent or safely ranked. When schemes conflict, show the candidates rather than inventing a single winner. Never infer binary identity from matching version labels; use hashes after download.
 
@@ -89,8 +91,6 @@ Compare numeric dotted components, not floats or lexical order (`1.10` is later 
 5. If the exact build cannot be found, report the sources checked and available alternatives. Do not substitute another version or claim the requested release never existed.
 
 No arbitrary-version or version-list API has been verified for this workflow. Do not invent `version=` parameters on `Lastversion`, fabricate image IDs, or copy an image path between regions: IDs are host-specific.
-
-Historical example: the archive's [1.21 sidecar for code 362001065279](https://github.com/maxim-smirnov/gree-wifimodule-firmware/blob/main/362001065279/U-WB05RT13V1.21-4307516678339185323.md) records `ver: "1.21"` and `http://test.grih.gree.com/wifiModule/image/19049/767556`. This is historical test-server provenance, not a claim that its latest endpoint still returns 1.21.
 
 ## 4. Download and verify
 
