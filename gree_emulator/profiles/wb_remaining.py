@@ -44,102 +44,139 @@ def _clock_challenge(value, key):
         raise InvalidPacket("WB clock challenge does not match")
 
 
-ART_NAMES = tuple((
-    'SwhWifi SwhWifiRes SwhWifiConf AutoUpdate AutoConnCloud lock datDump datRep datFailRep datPeroid '
-    'subCnt useTCP vender bc mid model series apssid appsw brand catalog country hid host mac name time '
-    'ver city cnty cityid lat lon Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig TemUn TemRec Lig Air '
-    'Blo Health SvSt SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn '
-    'CurTmHor CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt '
-    'FrshAir AllErr Coolmod MasSub MasIDUMod GetEr CoolSvStTemMin HeatSvStTemMax HumiSvStTemMin MaeS '
-    'FanMod ModS VitiGr GasN TemSor HumSor PM2P5 VOC CO2 PctCle PctRe IDUAirQu AirQu ODUViti GasAvail '
-    'GasLED GasMod GasMas PM2P5Sta SorErr CommErr GasQ RunMod Inloop InVitiGr InVitiGrCg IFDtiGr '
-    'InEffClRes InEffReRes IFDClRes EffReRes ErrType GoOut AidHeat SetCoolHumi SetDeciTem SysSta HCHO '
-    'HCHOEN PM2P5EN MdVitiGr MdVitGrCg MdEffClRes MdEffReRes InloopEN Tcloud SorSet Add0.1 Add0.5 '
-    'HumiEnable TemBody CleanState AutoClean CleanTime AutoSetTemEn Light AssHtSet JFerr AntiFreeze '
-    'CleanEn ExtraMod InSeries HalfTemEn ActualWdSpd Heat3DSvStTemMax Heat2SvStTemMax LowDeHumi IDUModSet '
-    'MasSubEn Can1MasSubEn Can1MasSub FClTime PlProg FClRes IDURunMod Humi2SvStTemMin AirLevel Idemand '
-    'CoolSvStTemMinD HumiSvStTemMinD HeatSvStTemMaxD MIdType AppTimer rssi ModelType Heat3DSvStTemMaxD '
-    'Heat2SvStTemMaxD MSysStatus InTem OutTem InHumi ScheCoolTem ScheHeatTem ScheName ScheEnable '
-    'RemoteLock HoldSetTemp Wstate WschTyp Sch1 Sch2 Wtmr1StartHr Wtmr1StartMin Wtmr1EndHr Wtmr1EndMin '
-    'Wtmr2StartHr Wtmr2StartMin Wtmr2EndHr Wtmr2EndMin SetTemInt SetTemDec SwhBw Wmod WstpSv WstpH WatTmp '
-    'Watpercent BwErr BwBoard ComEqui FlagHeat PowHeat IntelCtrl OrderHeat ErrHeat HeatTemMax HeatTemInt '
-    'HeatTemDec Defrost MuteSch1 MuteSch2 Mtmr1StartHr Mtmr1StartMin Mtmr1EndHr Mtmr1EndMin Mtmr2StartHr '
-    'Mtmr2StartMin Mtmr2EndHr Mtmr2EndMin PoolFunc FlagPool UaeEn Lamp LigEn ComStatus PumpStatus '
-    'AuxStatus InTemInt InTemDec OutTemInt OutTemDec HeatTemMin CoolTemMax CoolTemMin FastHtWter '
-    'ColHtWter HetHtWter LefHom SwDisFct CoWatOutTemSet HeWatOutTemSet CoHomTemSet HeHomTemSet '
-    'WatBoxTemSet Reset TemRecB Emegcy AllInWatTemHi AllInWatTemLo AllOutWatTemHi AllOutWatTemLo '
-    'HepOutWatTemHi HepOutWatTemLo WatBoxTemHi WatBoxTemLo RmoHomTemHi RmoHomTemLo WatBoxElcHeRunSta '
-    'SyAnFroRunSta ElcHe1RunSta ElcHe2RunSta AnFrzzRunSta VersatiSeries WatBoxExt BordTest RomHomTemExt '
-    'FocModSwh ColColetSwh EndTemCotSwh HanFroSwh WatSyExhSwh EVU EleJan EleFeb EleMar EleApr EleMay '
-    'EleJun EleJul EleAug EleSep EleOct EleNov EleDec EleLastYear AddCap AddCapTemMin DREDEn DRED NewGB '
-    'CoEnvTemSet DEnvTemSet WdEnvTemSet HeEnvTemSet FheEnvTemSet CleanData HolidaySwitch HolidayCycle '
-    'HolidayRemain DisinfectSwitch DisinfectStatus DisinfectCycle DisinfectHour DisinfectRemain ECO1 ECO2 '
-    'ECO1StartHr ECO1StartMin ECO1EndHr ECO1EndMin ECO2StartHr ECO2StartMin ECO2EndHr ECO2EndMin '
-    'ConsumeDisplayEn ACLkg LkgModEN Hum DeHum AirBoxLgSwt HumSet DeHumSet HECoreCleRes RunModSet '
-    'AutoModEN NewWind AssistHeat Rinse TemRecC TemRecH AutoTemFlag Buzzer_ON_OFF override DRLevel '
-    'Duration RemainDuration MaxTempRise DRState ElcP ElcAllKwhH ElcAllKwhL DRType DROnline TempRiseValid '
-).split())
+ART_NAMES = tuple(
+    (
+        "SwhWifi SwhWifiRes SwhWifiConf AutoUpdate AutoConnCloud lock datDump datRep datFailRep datPeroid "
+        "subCnt useTCP vender bc mid model series apssid appsw brand catalog country hid host mac name time "
+        "ver city cnty cityid lat lon Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig TemUn TemRec Lig Air "
+        "Blo Health SvSt SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn "
+        "CurTmHor CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt "
+        "FrshAir AllErr Coolmod MasSub MasIDUMod GetEr CoolSvStTemMin HeatSvStTemMax HumiSvStTemMin MaeS "
+        "FanMod ModS VitiGr GasN TemSor HumSor PM2P5 VOC CO2 PctCle PctRe IDUAirQu AirQu ODUViti GasAvail "
+        "GasLED GasMod GasMas PM2P5Sta SorErr CommErr GasQ RunMod Inloop InVitiGr InVitiGrCg IFDtiGr "
+        "InEffClRes InEffReRes IFDClRes EffReRes ErrType GoOut AidHeat SetCoolHumi SetDeciTem SysSta HCHO "
+        "HCHOEN PM2P5EN MdVitiGr MdVitGrCg MdEffClRes MdEffReRes InloopEN Tcloud SorSet Add0.1 Add0.5 "
+        "HumiEnable TemBody CleanState AutoClean CleanTime AutoSetTemEn Light AssHtSet JFerr AntiFreeze "
+        "CleanEn ExtraMod InSeries HalfTemEn ActualWdSpd Heat3DSvStTemMax Heat2SvStTemMax LowDeHumi IDUModSet "
+        "MasSubEn Can1MasSubEn Can1MasSub FClTime PlProg FClRes IDURunMod Humi2SvStTemMin AirLevel Idemand "
+        "CoolSvStTemMinD HumiSvStTemMinD HeatSvStTemMaxD MIdType AppTimer rssi ModelType Heat3DSvStTemMaxD "
+        "Heat2SvStTemMaxD MSysStatus InTem OutTem InHumi ScheCoolTem ScheHeatTem ScheName ScheEnable "
+        "RemoteLock HoldSetTemp Wstate WschTyp Sch1 Sch2 Wtmr1StartHr Wtmr1StartMin Wtmr1EndHr Wtmr1EndMin "
+        "Wtmr2StartHr Wtmr2StartMin Wtmr2EndHr Wtmr2EndMin SetTemInt SetTemDec SwhBw Wmod WstpSv WstpH WatTmp "
+        "Watpercent BwErr BwBoard ComEqui FlagHeat PowHeat IntelCtrl OrderHeat ErrHeat HeatTemMax HeatTemInt "
+        "HeatTemDec Defrost MuteSch1 MuteSch2 Mtmr1StartHr Mtmr1StartMin Mtmr1EndHr Mtmr1EndMin Mtmr2StartHr "
+        "Mtmr2StartMin Mtmr2EndHr Mtmr2EndMin PoolFunc FlagPool UaeEn Lamp LigEn ComStatus PumpStatus "
+        "AuxStatus InTemInt InTemDec OutTemInt OutTemDec HeatTemMin CoolTemMax CoolTemMin FastHtWter "
+        "ColHtWter HetHtWter LefHom SwDisFct CoWatOutTemSet HeWatOutTemSet CoHomTemSet HeHomTemSet "
+        "WatBoxTemSet Reset TemRecB Emegcy AllInWatTemHi AllInWatTemLo AllOutWatTemHi AllOutWatTemLo "
+        "HepOutWatTemHi HepOutWatTemLo WatBoxTemHi WatBoxTemLo RmoHomTemHi RmoHomTemLo WatBoxElcHeRunSta "
+        "SyAnFroRunSta ElcHe1RunSta ElcHe2RunSta AnFrzzRunSta VersatiSeries WatBoxExt BordTest RomHomTemExt "
+        "FocModSwh ColColetSwh EndTemCotSwh HanFroSwh WatSyExhSwh EVU EleJan EleFeb EleMar EleApr EleMay "
+        "EleJun EleJul EleAug EleSep EleOct EleNov EleDec EleLastYear AddCap AddCapTemMin DREDEn DRED NewGB "
+        "CoEnvTemSet DEnvTemSet WdEnvTemSet HeEnvTemSet FheEnvTemSet CleanData HolidaySwitch HolidayCycle "
+        "HolidayRemain DisinfectSwitch DisinfectStatus DisinfectCycle DisinfectHour DisinfectRemain ECO1 ECO2 "
+        "ECO1StartHr ECO1StartMin ECO1EndHr ECO1EndMin ECO2StartHr ECO2StartMin ECO2EndHr ECO2EndMin "
+        "ConsumeDisplayEn ACLkg LkgModEN Hum DeHum AirBoxLgSwt HumSet DeHumSet HECoreCleRes RunModSet "
+        "AutoModEN NewWind AssistHeat Rinse TemRecC TemRecH AutoTemFlag Buzzer_ON_OFF override DRLevel "
+        "Duration RemainDuration MaxTempRise DRState ElcP ElcAllKwhH ElcAllKwhL DRType DROnline TempRiseValid "
+    ).split()
+)
 
-MARJ_NAMES = tuple((
-    'Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt SwhSw '
-    'HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor CurTmMin '
-    'TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt SwhFreAir AllErr '
-    'Coolmod HeatCool LedLig SmartMod Add0.1 ModelType NoD NoD NoD NoD NoD Buzzer_ON_OFF ElcEn EnvTem '
-    'DFPoint CpsTem TemsSenOut FaultDisplay NoD NoD NoD Wind UDFanPort DnPUDSwing DnPLLRSwing DnPRLRSwing '
-    'AirQ PM2P5 ElcDatHor ElcDatDte ElcDatMth HumSen ElcP ElcOnKwh ElcAllKwhClr ElcAllKwhH ElcAllKwhL '
-    'AutoClean TemSen Emod PctCleOnTm EvapClr NobodySave BlkTemCom HabitLearn SmartWind HandCtl VocCtl '
-    'VocIdiom VocRole ImgUpdateCol EnvArea1St EnvArea2St EnvArea3St EnvArea4St EnvArea5St EnvArea6St '
-    'EnvArea7St EnvArea8St EnvArea9St FbidBloPer DIYGra1PoiAmo SwhDIYGra1 Slp1L1 Slp1H1 Slp1L2 Slp1H2 '
-    'Slp1L3 Slp1H3 Slp1L4 Slp1H4 Slp1L5 Slp1H5 Slp1L6 Slp1H6 Slp1L7 Slp1H7 Slp1L8 Slp1H8 ImgVerSta '
-    'VocUpdateCol VocVerSta LigSen Video PctCleSetTm AppTimer CO2Level Dazzling NewTimer NewTimerSet '
-    'UvcControl MasSub MasIDUMod GetEr HeatSvStTemMax HumiSvStTemMin CoolSvStTemMin NoD NoD NoD NoD NoD '
-    'NoD NoD NoD NoD Wmod WsetTmp WschOn WschOnMin WschOff WschOffMin Wtmr1 Wtmr1Min Wtmr2 Wtmr2Min Wtmr3 '
-    'Wtmr3Min WsenTmpH WsenTmpM WsenTmpL Werr WsenNub WstpSv WstpH WatTmp NoD NoD NoD NoD NoD NoD NoD NoD '
-    'NoD NoD MaeS FanMod ModS VitiGr GasN TemSor HumSor PM2P5V VOC CO2 PctCle PctRe IDUAirQu AirQu '
-    'ODUViti GasAvail GasLED GasMod GasMas PM2P5Sta SorErr CommErr EnergyFlow NoD NoD NoD NoD NoD NoD NoD '
-    'NoD NoD NoD NoD NoD Dmod Dfltr Dpump Dwet DwatFul DwatSen estateInsta21 estateInsta22 estateInsta23 '
-    'estateInsta24 ChildLock NoD NoD NoD NoD Smod Sfog RemWarnLig NoD NoD Security SecurityMode '
-    'ImageRecovery NoD NoD NoD NoD NoD NoD NoD Srst Swat Swash SrstPP SrstPF SrstCF SrstRF SrstAF MakeWat '
-    'WatErr NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD mode wspd light StTmr fltrst wipm25 wopm25 estate '
-    'airQlt Purify NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD ImgUpdateSucs VocUpdateRes MicroSen '
-    'ReplaceHEPA UnmanedShutDown UnmanedOffTime PMVComfort Defrost Antifreeze FavorMode ImgUpdateSta '
-    'ImgUpdateFail VocUpdateSta NoD NoD SmartSlpMod SmartSlpModEx StSlp1C StSlp1CInc StSlp1CSp StSlp1H '
-    'StSlp1HInc StSlp1HSp StSlp2C StSlp2CInc StSlp2CSp StSlp2H StSlp2HInc StSlp2HSp StSlp3C StSlp3CInc '
-    'StSlp3CSp StSlp3H StSlp3HInc StSlp3HSp StSlp4C StSlp4CInc StSlp4CSp StSlp4H StSlp4HInc StSlp4HSp '
-    'AntiDirectBlow NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD '
-    'NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD SwhWifi SwhWifiRe SwhWifiCo '
-    'datDump datRep datFailRe datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer NoD NoD NoD NoD NoD '
-    'NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD ACStupPos SaveGuid '
-    'NoiseSet RoomLen RoomWid RoomHigh CoolNoise HeatNoise NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD '
-    'NoD ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD '
-    'NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD apssid appsw host name time lat lon NoD NoD NoD '
-    'NoD NoD NoD NoD NoD vender bc mid model series brand catalog country hid mac ver HidSvrVer InHid '
-    'InHidSvrVer OEEPHid OEEPHidSvrVer '
-).split())
+MARJ_NAMES = tuple(
+    (
+        "Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt SwhSw "
+        "HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor CurTmMin "
+        "TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt SwhFreAir AllErr "
+        "Coolmod HeatCool LedLig SmartMod Add0.1 ModelType NoD NoD NoD NoD NoD Buzzer_ON_OFF ElcEn EnvTem "
+        "DFPoint CpsTem TemsSenOut FaultDisplay NoD NoD NoD Wind UDFanPort DnPUDSwing DnPLLRSwing DnPRLRSwing "
+        "AirQ PM2P5 ElcDatHor ElcDatDte ElcDatMth HumSen ElcP ElcOnKwh ElcAllKwhClr ElcAllKwhH ElcAllKwhL "
+        "AutoClean TemSen Emod PctCleOnTm EvapClr NobodySave BlkTemCom HabitLearn SmartWind HandCtl VocCtl "
+        "VocIdiom VocRole ImgUpdateCol EnvArea1St EnvArea2St EnvArea3St EnvArea4St EnvArea5St EnvArea6St "
+        "EnvArea7St EnvArea8St EnvArea9St FbidBloPer DIYGra1PoiAmo SwhDIYGra1 Slp1L1 Slp1H1 Slp1L2 Slp1H2 "
+        "Slp1L3 Slp1H3 Slp1L4 Slp1H4 Slp1L5 Slp1H5 Slp1L6 Slp1H6 Slp1L7 Slp1H7 Slp1L8 Slp1H8 ImgVerSta "
+        "VocUpdateCol VocVerSta LigSen Video PctCleSetTm AppTimer CO2Level Dazzling NewTimer NewTimerSet "
+        "UvcControl MasSub MasIDUMod GetEr HeatSvStTemMax HumiSvStTemMin CoolSvStTemMin NoD NoD NoD NoD NoD "
+        "NoD NoD NoD NoD Wmod WsetTmp WschOn WschOnMin WschOff WschOffMin Wtmr1 Wtmr1Min Wtmr2 Wtmr2Min Wtmr3 "
+        "Wtmr3Min WsenTmpH WsenTmpM WsenTmpL Werr WsenNub WstpSv WstpH WatTmp NoD NoD NoD NoD NoD NoD NoD NoD "
+        "NoD NoD MaeS FanMod ModS VitiGr GasN TemSor HumSor PM2P5V VOC CO2 PctCle PctRe IDUAirQu AirQu "
+        "ODUViti GasAvail GasLED GasMod GasMas PM2P5Sta SorErr CommErr EnergyFlow NoD NoD NoD NoD NoD NoD NoD "
+        "NoD NoD NoD NoD NoD Dmod Dfltr Dpump Dwet DwatFul DwatSen estateInsta21 estateInsta22 estateInsta23 "
+        "estateInsta24 ChildLock NoD NoD NoD NoD Smod Sfog RemWarnLig NoD NoD Security SecurityMode "
+        "ImageRecovery NoD NoD NoD NoD NoD NoD NoD Srst Swat Swash SrstPP SrstPF SrstCF SrstRF SrstAF MakeWat "
+        "WatErr NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD mode wspd light StTmr fltrst wipm25 wopm25 estate "
+        "airQlt Purify NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD ImgUpdateSucs VocUpdateRes MicroSen "
+        "ReplaceHEPA UnmanedShutDown UnmanedOffTime PMVComfort Defrost Antifreeze FavorMode ImgUpdateSta "
+        "ImgUpdateFail VocUpdateSta NoD NoD SmartSlpMod SmartSlpModEx StSlp1C StSlp1CInc StSlp1CSp StSlp1H "
+        "StSlp1HInc StSlp1HSp StSlp2C StSlp2CInc StSlp2CSp StSlp2H StSlp2HInc StSlp2HSp StSlp3C StSlp3CInc "
+        "StSlp3CSp StSlp3H StSlp3HInc StSlp3HSp StSlp4C StSlp4CInc StSlp4CSp StSlp4H StSlp4HInc StSlp4HSp "
+        "AntiDirectBlow NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD "
+        "NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD SwhWifi SwhWifiRe SwhWifiCo "
+        "datDump datRep datFailRe datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer NoD NoD NoD NoD NoD "
+        "NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD ACStupPos SaveGuid "
+        "NoiseSet RoomLen RoomWid RoomHigh CoolNoise HeatNoise NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD "
+        "NoD ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD "
+        "NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD apssid appsw host name time lat lon NoD NoD NoD "
+        "NoD NoD NoD NoD NoD vender bc mid model series brand catalog country hid mac ver HidSvrVer InHid "
+        "InHidSvrVer OEEPHid OEEPHidSvrVer "
+    ).split()
+)
 
 ART138_NAMES = ART_NAMES[:324]
-MAJD_NAMES = tuple("NoD" if index in (52, 53, 54, 55, 56, 129) else name
-                   for index, name in enumerate(MARJ_NAMES))
+MAJD_NAMES = tuple("NoD" if index in (52, 53, 54, 55, 56, 129) else name for index, name in enumerate(MARJ_NAMES))
 BUILDS = (
-    ("sim-wb05art11-v1.48-raw", "ART", "1.48",
-     "362001065567+U-WB05ART11V1.48.bin",
-     "66c6e0462045a25ea3a1f7a4aff7396da7d2109b15f106600b2b82255c81e16c"),
-    ("sim-wb05art11-v1.38-raw", "ART", "1.38",
-     "362001065567+U-WB05ART11V1.38.bin",
-     "7d1b5ae267193fd149461770f94272b3ddf76ba6e29e7a553f95219f71205032"),
-    ("sim-wb05marj-v1.25-raw", "MARJ", "1.25",
-     "362001066140+U-WB05MARJV1.25.bin",
-     "8b852ca289c8609daec94c5bba9369959e006b4ebb0bd86078ae534e0e61dd12"),
-    ("sim-wb05marj-v1.31-raw", "MARJ", "1.31",
-     "362001066140+U-WB05MARJV1.31.bin",
-     "2a5d355b244b143a674ad07e1ff20fecae311a9f328e1872b9720ee09237a48e"),
-    ("sim-wb05majd-v1.03-raw", "MAJD", "1.03",
-     "362001066140+U-WB05MAJDV1.03.bin",
-     "883262273da14a437516207d8f99964668f3db69e9eb9e84839a83ec372a64a6"),
-
+    (
+        "sim-wb05art11-v1.48-raw",
+        "ART",
+        "1.48",
+        "362001065567+U-WB05ART11V1.48.bin",
+        "66c6e0462045a25ea3a1f7a4aff7396da7d2109b15f106600b2b82255c81e16c",
+    ),
+    (
+        "sim-wb05art11-v1.38-raw",
+        "ART",
+        "1.38",
+        "362001065567+U-WB05ART11V1.38.bin",
+        "7d1b5ae267193fd149461770f94272b3ddf76ba6e29e7a553f95219f71205032",
+    ),
+    (
+        "sim-wb05marj-v1.25-raw",
+        "MARJ",
+        "1.25",
+        "362001066140+U-WB05MARJV1.25.bin",
+        "8b852ca289c8609daec94c5bba9369959e006b4ebb0bd86078ae534e0e61dd12",
+    ),
+    (
+        "sim-wb05marj-v1.31-raw",
+        "MARJ",
+        "1.31",
+        "362001066140+U-WB05MARJV1.31.bin",
+        "2a5d355b244b143a674ad07e1ff20fecae311a9f328e1872b9720ee09237a48e",
+    ),
+    (
+        "sim-wb05majd-v1.03-raw",
+        "MAJD",
+        "1.03",
+        "362001066140+U-WB05MAJDV1.03.bin",
+        "883262273da14a437516207d8f99964668f3db69e9eb9e84839a83ec372a64a6",
+    ),
 )
-LOCAL_NAMES = frozenset(("time", "name", "lock", "AutoUpdate", "host", "hid", "mid",
-                         "bc", "DevID", "MafIdf", "AppTimer", "MidType", "ReportClientID"))
+LOCAL_NAMES = frozenset(
+    (
+        "time",
+        "name",
+        "lock",
+        "AutoUpdate",
+        "host",
+        "hid",
+        "mid",
+        "bc",
+        "DevID",
+        "MafIdf",
+        "AppTimer",
+        "MidType",
+        "ReportClientID",
+    )
+)
 NO_VALUE = frozenset(("DevID", "MafIdf"))
 
 
@@ -171,8 +208,7 @@ def _calendar(value):
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", value):
         raise InvalidPacket("WB time requires YYYY-MM-DD HH:MM:SS")
     try:
-        return (datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(
-            tzinfo=timezone.utc) - EPOCH).total_seconds()
+        return (datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc) - EPOCH).total_seconds()
     except ValueError as exc:
         raise InvalidPacket("invalid WB calendar time") from exc
 
@@ -190,19 +226,31 @@ def _clock_text(state):
 
 
 def _initial(names):
-    return {"reported": dict.fromkeys(names, 0), "outbound": [], "timers": [],
-            "_clock": 0, "_clock_at": None, "_rssi": -50, "_app_timer": 0,
-            "_lock": 0, "_auto_update": 0, "_mid_type": 0,
-            "_report_client": "", "_active_time": 0, "_report_interval": 0,
-            "_report_anyway": 0, "_time_valid": 0, "_send_freq": 0}
+    return {
+        "reported": dict.fromkeys(names, 0),
+        "outbound": [],
+        "timers": [],
+        "_clock": 0,
+        "_clock_at": None,
+        "_rssi": -50,
+        "_app_timer": 0,
+        "_lock": 0,
+        "_auto_update": 0,
+        "_mid_type": 0,
+        "_report_client": "",
+        "_active_time": 0,
+        "_report_interval": 0,
+        "_report_anyway": 0,
+        "_time_valid": 0,
+        "_send_freq": 0,
+    }
 
 
 class WBRemainingFamily:
     plaintext_types = ("wlan", "tm", "hbok")
 
     def wlan(self, device, outer):
-        config = {name: _text(outer.get(name, ""), name, bound)
-                  for name, bound in (("host", 19), ("ssid", 32), ("psw", 64))}
+        config = {name: _text(outer.get(name, ""), name, bound) for name, bound in (("host", 19), ("ssid", 32), ("psw", 64))}
         state = deepcopy(device.state)
         state["_network"] = config
         state["outbound"].append(("wlan-config", config.copy()))
@@ -234,8 +282,11 @@ class WBRemainingFamily:
         self.flavor = flavor
         self.version = version
         self.art = flavor == "ART"
-        self.names = (ART138_NAMES if version == "1.38" else ART_NAMES) if self.art else (
-            MAJD_NAMES if flavor == "MAJD" else MARJ_NAMES)
+        self.names = (
+            (ART138_NAMES if version == "1.38" else ART_NAMES)
+            if self.art
+            else (MAJD_NAMES if flavor == "MAJD" else MARJ_NAMES)
+        )
         self.local = LOCAL_NAMES | ({"ModelType", "ver"} if self.art else set())
 
     def validate_state(self, state):
@@ -250,13 +301,22 @@ class WBRemainingFamily:
         return None
 
     def _metadata(self, device, state):
-        return {"name": device.name, "host": "dis.gree.com", "mid": device.mid,
-                "hid": device.profile.hid, "bc": "0" * 32, "vender": "",
-                "ver": "V2.0.0" if self.art else "V3.4.M",
-                "time": _clock_text(state), "rssi": state["_rssi"],
-                "lock": state["_lock"], "AutoUpdate": state["_auto_update"],
-                "AppTimer": state["_app_timer"], "ModelType": "0",
-                "MidType": state["_mid_type"]}
+        return {
+            "name": device.name,
+            "host": "dis.gree.com",
+            "mid": device.mid,
+            "hid": device.profile.hid,
+            "bc": "0" * 32,
+            "vender": "",
+            "ver": "V2.0.0" if self.art else "V3.4.M",
+            "time": _clock_text(state),
+            "rssi": state["_rssi"],
+            "lock": state["_lock"],
+            "AutoUpdate": state["_auto_update"],
+            "AppTimer": state["_app_timer"],
+            "ModelType": "0",
+            "MidType": state["_mid_type"],
+        }
 
     def _read(self, device, state, name):
         if name in NO_VALUE or self.art and name in ("MOta", "MidType"):
@@ -268,21 +328,34 @@ class WBRemainingFamily:
 
     def _reply(self, device, outer, inner):
         index = outer["i"]
-        reply = Reply({"t": "pack", "i": index, "uid": outer["uid"] & 0xffffffff,
-                       "cid": device.mac, "tcid": outer["cid"]}, inner,
-                      GENERIC_KEY if index else device.key, CODEC)
-        if len(json.dumps(inner, ensure_ascii=False, separators=(",", ":")).encode()) >= 0x5b4:
+        reply = Reply(
+            {"t": "pack", "i": index, "uid": outer["uid"] & 0xFFFFFFFF, "cid": device.mac, "tcid": outer["cid"]},
+            inner,
+            GENERIC_KEY if index else device.key,
+            CODEC,
+        )
+        if len(json.dumps(inner, ensure_ascii=False, separators=(",", ":")).encode()) >= 0x5B4:
             raise InvalidPacket("WB inner reply exceeds the source builder buffer")
         if len(encode_reply(reply)) > 65507:
             raise InvalidPacket("WB reply exceeds the UDP payload limit")
         return reply
 
     def advertise(self, device, outer):
-        inner = {"t": "dev", "cid": "", "bc": "0" * 32,
-                 "brand": "gree", "catalog": "gree", "mac": device.mac,
-                 "mid": device.mid, "model": "gree", "name": device.name,
-                 "lock": 0, "series": "gree", "vender": "",
-                 "ver": "V2.0.0" if self.art else "V3.4.M"}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "0" * 32,
+            "brand": "gree",
+            "catalog": "gree",
+            "mac": device.mac,
+            "mid": device.mid,
+            "model": "gree",
+            "name": device.name,
+            "lock": 0,
+            "series": "gree",
+            "vender": "",
+            "ver": "V2.0.0" if self.art else "V3.4.M",
+        }
         if self.art:
             inner["mqttVer"] = "V3.2.M"
         elif self.flavor == "MARJ":
@@ -323,8 +396,7 @@ class WBRemainingFamily:
                     state["reported"][name] = value & 65535
                     state["outbound"].append((name, value))
                     output.append(value)
-        return {"t": "res", "mac": inner.get("mac", inner.get("sub", device.mac)),
-                "p": output, "opt": selected, "r": 200}
+        return {"t": "res", "mac": inner.get("mac", inner.get("sub", device.mac)), "p": output, "opt": selected, "r": 200}
 
     def _timer(self, inner):
         for name in ("id", "enable", "tz", "hr", "min", "sec"):
@@ -347,11 +419,16 @@ class WBRemainingFamily:
             _integer(value, "timer value")
             if field == "Pow":
                 power = value & 255
-        return {"id": inner["id"] & 255, "name": name,
-                "enable": int(inner["enable"] == 1),
-                "week": [(mask >> index) & 1 for index in range(7)],
-                "hr": inner["hr"] & 255, "min": inner["min"] & 255,
-                "sec": 0, "power": power}
+        return {
+            "id": inner["id"] & 255,
+            "name": name,
+            "enable": int(inner["enable"] == 1),
+            "week": [(mask >> index) & 1 for index in range(7)],
+            "hr": inner["hr"] & 255,
+            "min": inner["min"] & 255,
+            "sec": 0,
+            "power": power,
+        }
 
     def _timers(self, device, state, inner):
         kind, timers = inner["t"], state["timers"]
@@ -361,7 +438,7 @@ class WBRemainingFamily:
             if start < 0 or count < 0:
                 raise InvalidPacket("WB safe timer pagination requires nonnegative bounds")
             entries = []
-            for timer in timers[start:min(10, start + count)]:
+            for timer in timers[start : min(10, start + count)]:
                 item = {key: value for key, value in timer.items() if key != "power"}
                 item["cmd"] = [{"mac": [device.mac], "opt": ["Pow"], "p": [timer["power"]]}]
                 entries.append(item)
@@ -371,8 +448,7 @@ class WBRemainingFamily:
             state["timers"] = [item for item in timers if item["id"] != identifier]
         else:
             timer = self._timer(inner)
-            position = next((index for index, item in enumerate(timers)
-                             if item["id"] == timer["id"]), None)
+            position = next((index for index, item in enumerate(timers) if item["id"] == timer["id"]), None)
             if kind == "setT":
                 if len(timers) >= 10 or self.flavor == "MAJD" and position is not None:
                     raise InvalidPacket("WB timer list is full or duplicate ID is rejected")
@@ -398,9 +474,9 @@ class WBRemainingFamily:
         if report_client is not None:
             state["_report_client"] = _text(report_client, "ReportClientID", 63)
         copied = bytearray(60)
-        copied[:frame[2] + 2] = frame[:frame[2] + 2]
-        copied[7] = 0xaf
-        copied[0x2b] |= 2
+        copied[: frame[2] + 2] = frame[: frame[2] + 2]
+        copied[7] = 0xAF
+        copied[0x2B] |= 2
         state["outbound"].append(bytes(copied).hex())
         return {"t": "res", "r": 200}
 
@@ -420,14 +496,12 @@ class WBRemainingFamily:
             raise InvalidPacket("WB operation type must be a string")
         if kind == "bind":
             mac = _text(inner.get("mac", device.mac), "bind identity", 31)
-            return [self._reply(device, outer, {"r": 200, "t": "bindok", "mac": mac,
-                                                "key": device.key.decode("ascii")})]
+            return [self._reply(device, outer, {"r": 200, "t": "bindok", "mac": mac, "key": device.key.decode("ascii")})]
         for field in ("mac", "sub"):
             if field in inner:
                 _text(inner[field], field, 31)
         registered = {"status", "cmd", "upgrade", "binCmd"}
-        registered.update(("subDev", "reset") if self.art else (
-            "setT", "queryT", "updateT", "deleteT"))
+        registered.update(("subDev", "reset") if self.art else ("setT", "queryT", "updateT", "deleteT"))
         if self.art and self.version == "1.38":
             registered.discard("reset")
         if self.flavor == "MARJ":
@@ -446,14 +520,24 @@ class WBRemainingFamily:
                 if value is not None:
                     columns.append(name)
                     data.extend(value)
-            reply = {"t": "dat", "uid": uid & 0xffffffff, "mac": inner.get("mac", device.mac),
-                     "cid": device.mac, "dat": data, "cols": columns, "r": 200}
+            reply = {
+                "t": "dat",
+                "uid": uid & 0xFFFFFFFF,
+                "mac": inner.get("mac", device.mac),
+                "cid": device.mac,
+                "dat": data,
+                "cols": columns,
+                "r": 200,
+            }
         elif kind == "cmd":
             reply = self._command(device, state, inner)
         elif kind == "subDev":
             offset = _integer(inner.get("i"), "companion index")
-            entries = [{"mac": device.mac + "00", "name": "ACUnit", "mid": device.mid,
-                        "model": "gree", "lock": 0}] if offset == 0 else []
+            entries = (
+                [{"mac": device.mac + "00", "name": "ACUnit", "mid": device.mid, "model": "gree", "lock": 0}]
+                if offset == 0
+                else []
+            )
             reply = {"t": "subList", "r": 200, "c": 1, "i": offset, "list": entries}
         elif kind in ("setT", "queryT", "updateT", "deleteT"):
             reply = self._timers(device, state, inner)
@@ -496,24 +580,65 @@ class WBRemainingFamily:
 
 
 PROFILES = tuple(
-    Profile(id=identifier, mids=("910001",) if flavor == "ART" else ("11008",),
-            hid=hid, source_sha256=digest,
-            initial_state=_initial((ART138_NAMES if version == "1.38" else ART_NAMES)
-                                   if flavor == "ART" else MAJD_NAMES if flavor == "MAJD" else MARJ_NAMES),
-            handler=WBRemainingFamily(flavor, version))
+    Profile(
+        id=identifier,
+        mids=("910001",) if flavor == "ART" else ("11008",),
+        hid=hid,
+        source_sha256=digest,
+        initial_state=_initial(
+            (ART138_NAMES if version == "1.38" else ART_NAMES)
+            if flavor == "ART"
+            else MAJD_NAMES
+            if flavor == "MAJD"
+            else MARJ_NAMES
+        ),
+        handler=WBRemainingFamily(flavor, version),
+    )
     # ART final senders accept MQTT conn3 only; UDP7000 ingress is not UDP reply admission.
-    for identifier, flavor, version, hid, digest in BUILDS if flavor != "ART"
+    for identifier, flavor, version, hid, digest in BUILDS
+    if flavor != "ART"
 )
 
 
 DRA_SHA256 = "2f61d5a8abaf52955e7c2c063f1fe97b9e4a23acb074ebeae1d8429eaeea0100"
 DRA_HID = "362001068796+U-WB05DRAV2.05.bin"
 DRA_OPERATIONS = (
-    "pack", "dis", "bind", "wlan", "subBDev", "subBList", "wlan", "CP", "svr",
-    "status", "binCmd", "binStatus", "binEvent", "jsonStatus", "reset", "tm",
-    "upgrade", "GnetDev", "bleinfo", "wlanchk", "blekey", "bleCheck", "GnetOK",
-    "ReportCtrl", "freqCount", "ReportLimit", "metadatapub", "metadata", "connect",
-    "Ackup", "scan", "UBindok", "ret", "hbok", "networkInfo", "loginInfoRes",
+    "pack",
+    "dis",
+    "bind",
+    "wlan",
+    "subBDev",
+    "subBList",
+    "wlan",
+    "CP",
+    "svr",
+    "status",
+    "binCmd",
+    "binStatus",
+    "binEvent",
+    "jsonStatus",
+    "reset",
+    "tm",
+    "upgrade",
+    "GnetDev",
+    "bleinfo",
+    "wlanchk",
+    "blekey",
+    "bleCheck",
+    "GnetOK",
+    "ReportCtrl",
+    "freqCount",
+    "ReportLimit",
+    "metadatapub",
+    "metadata",
+    "connect",
+    "Ackup",
+    "scan",
+    "UBindok",
+    "ret",
+    "hbok",
+    "networkInfo",
+    "loginInfoRes",
     "statusCheck",
 )
 
@@ -554,14 +679,23 @@ class WBDraFamily:
         if index == -1:
             return Reply(inner, destination_port=5001)
         # Native role2 routing uses remembered UBindok peer, never request uid/cid.
-        return Reply({"t": "pack", "i": index, "uid": 0, "msgId": state["_msg_id"],
-                      "cid": device.mac, "tcid": state["_peer"]}, inner,
-                     GENERIC_KEY if index else device.key, CODEC, destination_port=5001)
+        return Reply(
+            {"t": "pack", "i": index, "uid": 0, "msgId": state["_msg_id"], "cid": device.mac, "tcid": state["_peer"]},
+            inner,
+            GENERIC_KEY if index else device.key,
+            CODEC,
+            destination_port=5001,
+        )
 
     @staticmethod
     def _metadata(device, state):
-        return {"host": state["_host"], "ver": "V3.5.MF4", "hid": DRA_HID,
-                "mid": "10001" if state["_alias"] else device.mid, "bc": "0" * 32}
+        return {
+            "host": state["_host"],
+            "ver": "V3.5.MF4",
+            "hid": DRA_HID,
+            "mid": "10001" if state["_alias"] else device.mid,
+            "bc": "0" * 32,
+        }
 
     @staticmethod
     def _binary(value, name, maximum=765, *, allow_empty=False):
@@ -592,8 +726,10 @@ class WBDraFamily:
         # Mode1 stores (period * 10) as uint16 in its native 100ms counter.
         if period:
             state["_native_timers"][name] = {
-                "ticks": (period * 10) & 65535, "repeat": repeat,
-                "callback": callback, "started": time.monotonic(),
+                "ticks": (period * 10) & 65535,
+                "repeat": repeat,
+                "callback": callback,
+                "started": time.monotonic(),
             }
             state["outbound"].append(("timer", name, period, repeat, callback))
 
@@ -615,27 +751,27 @@ class WBDraFamily:
                 continue
             value = self._binary(inner[name], name, 60, allow_empty=True)
             previous = state["_binary_cache"].get(name, bytes(60))
-            state["_binary_cache"][name] = bytes(value) + previous[len(value):]
+            state["_binary_cache"][name] = bytes(value) + previous[len(value) :]
         if "hex6B" in inner and isinstance(inner["hex6B"], str):
             frame = state["_binary_cache"]["hex6B"]
             end = frame[2] + 7
             if end > 60:
                 raise InvalidPacket("DRA time frame exceeds its cached buffer")
             try:
-                stamp = datetime.strptime(frame[4:end].split(b"\0", 1)[0].decode("ascii"),
-                                          "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+                stamp = datetime.strptime(frame[4:end].split(b"\0", 1)[0].decode("ascii"), "%Y-%m-%d %H:%M:%S").replace(
+                    tzinfo=timezone.utc
+                )
             except (ValueError, UnicodeError):
                 stamp = None
             if stamp is not None:
                 target = int((stamp - EPOCH).total_seconds())
                 delta = -1
                 _clock(state, time.monotonic())
-                if state["_clock"] > 0x675942e4:
+                if state["_clock"] > 0x675942E4:
                     delta = target - state["_clock"]
                     if delta > 0:
                         hours, remainder = divmod(delta, 3600)
-                        delta = hours * 3600 + (3600 if remainder > 45 else
-                                                1800 if remainder > 15 else 0)
+                        delta = hours * 3600 + (3600 if remainder > 45 else 1800 if remainder > 15 else 0)
                 else:
                     state["_clock"] = target
                 state["_time_valid"] = 1
@@ -657,7 +793,7 @@ class WBDraFamily:
             count = max(frame[2] - 2, 0)
             if count > 55:
                 raise InvalidPacket("DRA weather frame exceeds its text buffer")
-            state["_weather"] = frame[4:4 + count].split(b"\0", 1)[0]
+            state["_weather"] = frame[4 : 4 + count].split(b"\0", 1)[0]
             state["outbound"].append(("weather-store", state["_weather"]))
         if "hex6E" in inner and isinstance(inner["hex6E"], str):
             frame = state["_binary_cache"]["hex6E"]
@@ -672,16 +808,16 @@ class WBDraFamily:
             timer = state["_native_timers"].get("fragmentTimer")
             active = timer and (time.monotonic() - timer["started"]) * 10 < timer["ticks"]
             if active:
-                ids = {self._atoi(row[0]) & 255 for row in fragment
-                       if isinstance(row, list) and row}
+                ids = {self._atoi(row[0]) & 255 for row in fragment if isinstance(row, list) and row}
                 for frame in frames:
                     if frame[3] in ids:
-                        cached = next((value for value, _ in state["_uart_status"]
-                                       if len(value) > 3 and value[3] == frame[3]), None)
+                        cached = next(
+                            (value for value, _ in state["_uart_status"] if len(value) > 3 and value[3] == frame[3]), None
+                        )
                         if cached is not None:
                             if len(cached) < cached[2] or cached[2] > len(frame):
                                 raise InvalidPacket("DRA cached fragment copy exceeds frame")
-                            frame[:cached[2]] = cached[:cached[2]]
+                            frame[: cached[2]] = cached[: cached[2]]
             for row in fragment:
                 if not isinstance(row, list) or len(row) < 4:
                     raise InvalidPacket("DRA fragment requires four scalar entries")
@@ -708,6 +844,7 @@ class WBDraFamily:
                 state["_scenes"].pop(scene, None)
                 state["outbound"].append(("scene-delete", scene))
             elif operation == 1:
+
                 def store(identifier):
                     if not frames or identifier in state["_scene_store_fails"]:
                         return False
@@ -719,6 +856,7 @@ class WBDraFamily:
                     state["_scenes"][identifier] = payload
                     state["outbound"].append(("scene-store", identifier, payload))
                     return True
+
                 if not store(scene) and scene == 1:
                     result = 501
                 if scene == 1:
@@ -730,8 +868,7 @@ class WBDraFamily:
                             for frame in frames:
                                 if frame[3] == (code & 255):
                                     position = (offset & 255) + 3
-                                    frame[position] = ((frame[position] & ~mask)
-                                                       + ((value == 0) << shift)) & 255
+                                    frame[position] = ((frame[position] & ~mask) + ((value == 0) << shift)) & 255
                     if not store(2):
                         result = 501
         else:
@@ -739,20 +876,26 @@ class WBDraFamily:
                 if frame[2] > 2 and frame[3] == 0x82:
                     if len(frame) <= 6:
                         raise InvalidPacket("DRA command type reads beyond frame")
-                    state["_command_type"] = (frame[6] & 0x7f) >> 5
+                    state["_command_type"] = (frame[6] & 0x7F) >> 5
                 self._timer(state, "fragmentTimer", 3, 1, None)
                 self._timer(state, "hex6ATimer", 5, 1, "0x0e016af8")
-                state["outbound"].append(("UartEvent", 9, bytes(frame[:frame[2] + 3])))
+                state["outbound"].append(("UartEvent", 9, bytes(frame[: frame[2] + 3])))
         return {"t": "res", "r": result, "mac": device.mac}
 
     def advertise(self, device, outer):
         if _integer(outer.get("allRange", 0), "allRange") == 0 and device.state["_scan_gate"]:
             return []
         state = deepcopy(device.state)
-        state["_msg_id"] = (state["_msg_id"] + 1) & 0xffffffff
-        inner = {"t": "UBind", "scene": 1, "mid": self._metadata(device, state)["mid"],
-                 "ver": "V3.5.MF4", "lock": state["_lock"],
-                 "devkey": device.key.decode("ascii"), "hid": DRA_HID}
+        state["_msg_id"] = (state["_msg_id"] + 1) & 0xFFFFFFFF
+        inner = {
+            "t": "UBind",
+            "scene": 1,
+            "mid": self._metadata(device, state)["mid"],
+            "ver": "V3.5.MF4",
+            "lock": state["_lock"],
+            "devkey": device.key.decode("ascii"),
+            "hid": DRA_HID,
+        }
         reply = self._reply(device, state, inner, 1)
         device.state.update(state)
         return [reply]
@@ -775,7 +918,7 @@ class WBDraFamily:
                 if "FreqTime" in name:
                     state["_freq_time"] = self._number(value, name)
                     # Original instructions load this callback pointer as the period.
-                    self._timer(state, "activeTime", 0x4c29, 0, "0x0e016ad8")
+                    self._timer(state, "activeTime", 0x4C29, 0, "0x0e016ad8")
                     state["outbound"].append(("UartEvent", 14))
             return []
         if kind == "ReportLimit":
@@ -789,12 +932,10 @@ class WBDraFamily:
                 if rows:
                     if any(not isinstance(row, list) or len(row) < 3 for row in rows):
                         raise InvalidPacket("DRA NRA row requires three scalar entries")
-                    state["_nra"] = [tuple(self._atoi(value) & 255 for value in row[:3])
-                                     for row in rows]
+                    state["_nra"] = [tuple(self._atoi(value) & 255 for value in row[:3]) for row in rows]
                     self._state_event(state, 8)
             if type(inner.get("midReportInterval")) in (int, float):
-                state["_mid_report_interval"] = self._number(inner["midReportInterval"],
-                                                            "midReportInterval")
+                state["_mid_report_interval"] = self._number(inner["midReportInterval"], "midReportInterval")
             return []
         if kind == "networkInfo":
             for name, value in inner.items():
@@ -806,10 +947,8 @@ class WBDraFamily:
                     encoded = value.encode()
                     if len(encoded) < 8:
                         raise InvalidPacket("DRA gnetkey reads eight source bytes")
-                    nibbles = [int(chr(byte), 16) if chr(byte) in "0123456789abcdefABCDEF" else 0
-                               for byte in encoded[:8]]
-                    state["_gnet_key"] = bytes(nibbles[i] * 16 + nibbles[i + 1]
-                                                for i in range(0, 8, 2))
+                    nibbles = [int(chr(byte), 16) if chr(byte) in "0123456789abcdefABCDEF" else 0 for byte in encoded[:8]]
+                    state["_gnet_key"] = bytes(nibbles[i] * 16 + nibbles[i + 1] for i in range(0, 8, 2))
                     state["outbound"].append(("gnet-key-store", state["_gnet_key"]))
                 state["_gnet_key_ready"] = 1
                 self._state_event(state, 4)
@@ -834,7 +973,7 @@ class WBDraFamily:
                     packed.extend(frame)
             if len(packed) > 765:
                 raise InvalidPacket("DRA cached status exceeds its base64 builder")
-            state["_msg_id"] = (state["_msg_id"] + 1) & 0xffffffff
+            state["_msg_id"] = (state["_msg_id"] + 1) & 0xFFFFFFFF
             output = {"t": "statusCheckRes", "binStatus": base64.b64encode(packed).decode("ascii")}
             return [self._reply(device, state, output, 0)]
         output, slot = None, 0
@@ -868,22 +1007,19 @@ class WBDraFamily:
             state["_fragments"] = {}
             nested_index, nested_inner, nested_raw = self._decode(device, nested, raw=assembled)
             if "msgId" in nested:
-                state["_msg_id"] = _integer(nested["msgId"], "msgId") & 0xffffffff
+                state["_msg_id"] = _integer(nested["msgId"], "msgId") & 0xFFFFFFFF
             return self._operate(device, state, nested_inner, nested_index, depth + 1, nested_raw)
         if kind in ("binStatus", "binEvent"):
             if raw is None or len(raw) > 765:
                 raise InvalidPacket("DRA raw serialization exceeds its 1024-byte base64 builder")
-            output = {"t": kind, "mac": device.mac,
-                      kind: base64.b64encode(raw).decode("ascii")}
+            output = {"t": kind, "mac": device.mac, kind: base64.b64encode(raw).decode("ascii")}
             return [self._reply(device, state, output, index)]
         if kind == "status":
             columns = [name for name in _names(inner.get("cols")) if name in metadata]
-            output = {"t": "dat", "r": 200, "cols": columns,
-                      "dat": [metadata[name] for name in columns], "mac": device.mac}
+            output = {"t": "dat", "r": 200, "cols": columns, "dat": [metadata[name] for name in columns], "mac": device.mac}
         elif kind == "jsonStatus":
             columns = ["AppTimer", "ver", "host", "name", "bc", "mac", "mid", "hid"]
-            data = [0, metadata["ver"], metadata["host"], "", metadata["bc"],
-                    device.mac, metadata["mid"], DRA_HID]
+            data = [0, metadata["ver"], metadata["host"], "", metadata["bc"], device.mac, metadata["mid"], DRA_HID]
             if state["_extended"]:
                 columns += ["BuzzerCtrl", "ElcEn"]
                 data += [state["_buzzer"], state["_electricity"]]
@@ -897,27 +1033,31 @@ class WBDraFamily:
                 output["subCnt"] = 1
             slot = 1
         elif kind == "bleinfo":
-            output = {"t": "bleinfo", "wificon": 0, "mac": device.mac,
-                      "mid": metadata["mid"], "ver": metadata["ver"]}
+            output = {"t": "bleinfo", "wificon": 0, "mac": device.mac, "mid": metadata["mid"], "ver": metadata["ver"]}
             slot = index
         elif kind in ("bleCheck", "wlanchk"):
             output = {"t": kind, "mac": device.mac, "num": state["_wlan_num"]}
             if kind == "wlanchk":
                 output["code"] = state["_wlan_code"]
         elif kind == "GnetOK":
-            output = {"t": "GnetOK", "GnetID": state["_gnet_id"], "mac": device.mac,
-                      "mid": metadata["mid"], "ver": "V3.5.MF4"}
+            output = {"t": "GnetOK", "GnetID": state["_gnet_id"], "mac": device.mac, "mid": metadata["mid"], "ver": "V3.5.MF4"}
         elif kind in ("subBDev", "subBList"):
-            output = {"t": "subBList", "i": 0,
-                      "list": (state["_sub_id"] if state["_sub_id"] is not None else "(null)")
-                      + "|" + metadata["mid"]}
+            output = {
+                "t": "subBList",
+                "i": 0,
+                "list": (state["_sub_id"] if state["_sub_id"] is not None else "(null)") + "|" + metadata["mid"],
+            }
         elif kind == "connect":
-            output = {"t": "connect", "mac": device.mac, "online": 1,
-                      "sleep": 0, "onlineSub": [] if state["_sub_id"] is None else [state["_sub_id"]]}
+            output = {
+                "t": "connect",
+                "mac": device.mac,
+                "online": 1,
+                "sleep": 0,
+                "onlineSub": [] if state["_sub_id"] is None else [state["_sub_id"]],
+            }
             slot = 1
         elif kind == "metadatapub":
-            output = {"t": "metadata", "mac": device.mac,
-                      "opt": ["permitStatus"], "p": [state["_permit"]]}
+            output = {"t": "metadata", "mac": device.mac, "opt": ["permitStatus"], "p": [state["_permit"]]}
             slot = index
         elif kind == "metadata":
             values = inner.get("p")
@@ -945,12 +1085,12 @@ class WBDraFamily:
             if not isinstance(peer, str) or len(peer.encode()) >= 30:
                 raise InvalidPacket("invalid bounded DRA coordinator mac")
             state["_peer"] = peer
-            state["_msg_id"] = (state["_msg_id"] + 1) & 0xffffffff
+            state["_msg_id"] = (state["_msg_id"] + 1) & 0xFFFFFFFF
             reply = self._reply(device, state, {"t": "Utm", "mac": device.mac}, 0)
-            state["_msg_id"] = (state["_msg_id"] + 2) & 0xffffffff
+            state["_msg_id"] = (state["_msg_id"] + 2) & 0xFFFFFFFF
             return [reply]
         elif kind in ("ret", "hbok"):
-            state["_msg_id"] = (state["_msg_id"] + 1) & 0xffffffff
+            state["_msg_id"] = (state["_msg_id"] + 1) & 0xFFFFFFFF
         elif kind == "tm":
             if "timestamp" in inner:
                 value = inner["timestamp"]
@@ -966,7 +1106,7 @@ class WBDraFamily:
         elif kind == "ReportCtrl":
             for field, key in (("ActiveTime", "_active_time"), ("ReportInterval", "_report_interval")):
                 if field in inner:
-                    state[key] = _integer(inner[field], field) & 0xffffffff
+                    state[key] = _integer(inner[field], field) & 0xFFFFFFFF
                     if field == "ActiveTime":
                         state["_report_anyway"] = 1
             if "reportAnyway" in inner:
@@ -1002,8 +1142,7 @@ class WBDraFamily:
                 raise InvalidPacket("invalid DRA MQTT port")
             state["_mqtt"] = {field: config[field] for field in ("host", "port", "username", "password")}
         elif kind == "dis":
-            return [Reply({"t": "dis", "mac": device.mac, "needMqtt": 1},
-                          trailing_newline=True, destination_port=5001)]
+            return [Reply({"t": "dis", "mac": device.mac, "needMqtt": 1}, trailing_newline=True, destination_port=5001)]
         return [] if output is None else [self._reply(device, state, output, slot)]
 
     @staticmethod
@@ -1022,8 +1161,7 @@ class WBDraFamily:
                 inner = decode_pack(outer, key, CODEC)
                 raw = None
                 if inner.get("t") in ("binStatus", "binEvent"):
-                    raw = unpad(AES.new(key, AES.MODE_ECB).decrypt(
-                        base64.b64decode(outer["pack"], validate=True)), 16)
+                    raw = unpad(AES.new(key, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"], validate=True)), 16)
         else:
             inner = outer
             # shortcut: plaintext transport callbacks expose parsed JSON, not token bytes;
@@ -1046,21 +1184,61 @@ class WBDraFamily:
 
 
 PROFILES += (
-    Profile(id="sim-wb05dra-v2.05-coordinator", mids=("10001",), hid=DRA_HID,
-            source_sha256=DRA_SHA256, handler=WBDraFamily(), max_request_bytes=1024,
-            initial_state={"outbound": [], "_msg_id": 0, "_peer": "", "_alias": True,
-                           "_host": "synthetic.invalid", "_lock": 0, "_scan_gate": 0, "_sub_id": None,
-                           "_extended": True, "_buzzer": 0, "_electricity": 0,
-                           "_wlan_num": 0, "_wlan_code": 0, "_gnet_id": 0, "_permit": 0,
-                           "_ota_ack": False, "_fragments": {}, "_clock": 0,
-                           "_clock_at": None, "_home_id": 0, "_report_anyway": 0,
-                           "_active_time": 0, "_report_interval": 0,
-                           "_network": {}, "_mqtt": {}, "_gnet_key": b"", "_uart_status": [],
-                           "_native_mode": 4, "_network_state": 0, "_network_type": 4,
-                           "_native_timers": {}, "_binary_cache": {}, "_ctrl_func": b"",
-                           "_nra": [], "_mid_report_interval": 0, "_freq_time": 0,
-                           "_gnet_key_ready": 0, "_scenes": {}, "_scene_store_fails": [],
-                           "_room_id": 0, "_command_type": 0, "_binary_flag": 0,
-                           "_time_valid": 0, "_default_timer": 0, "_default_countdown": 0,
-                           "_weather": b"", "_sleeping": False}),
+    Profile(
+        id="sim-wb05dra-v2.05-coordinator",
+        mids=("10001",),
+        hid=DRA_HID,
+        source_sha256=DRA_SHA256,
+        handler=WBDraFamily(),
+        max_request_bytes=1024,
+        initial_state={
+            "outbound": [],
+            "_msg_id": 0,
+            "_peer": "",
+            "_alias": True,
+            "_host": "synthetic.invalid",
+            "_lock": 0,
+            "_scan_gate": 0,
+            "_sub_id": None,
+            "_extended": True,
+            "_buzzer": 0,
+            "_electricity": 0,
+            "_wlan_num": 0,
+            "_wlan_code": 0,
+            "_gnet_id": 0,
+            "_permit": 0,
+            "_ota_ack": False,
+            "_fragments": {},
+            "_clock": 0,
+            "_clock_at": None,
+            "_home_id": 0,
+            "_report_anyway": 0,
+            "_active_time": 0,
+            "_report_interval": 0,
+            "_network": {},
+            "_mqtt": {},
+            "_gnet_key": b"",
+            "_uart_status": [],
+            "_native_mode": 4,
+            "_network_state": 0,
+            "_network_type": 4,
+            "_native_timers": {},
+            "_binary_cache": {},
+            "_ctrl_func": b"",
+            "_nra": [],
+            "_mid_report_interval": 0,
+            "_freq_time": 0,
+            "_gnet_key_ready": 0,
+            "_scenes": {},
+            "_scene_store_fails": [],
+            "_room_id": 0,
+            "_command_type": 0,
+            "_binary_flag": 0,
+            "_time_valid": 0,
+            "_default_timer": 0,
+            "_default_countdown": 0,
+            "_weather": b"",
+            "_sleeping": False,
+        },
+    ),
 )

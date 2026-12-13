@@ -1,4 +1,5 @@
 """Literal original callback vectors and bounded synthetic BL wire behavior."""
+
 import base64
 from copy import deepcopy
 import json
@@ -24,23 +25,30 @@ def fixed_clock(monkeypatch):
 def device(version=13, preset="controller"):
     if version == 3:
         preset = "heater"
-    profile = next(profile for profile in PROFILES
-                   if profile.handler.version == version and profile.handler.preset == preset)
-    return EmulatedDevice("bl", FIXTURE["mac"], "", profile.mids[0],
-                          FIXTURE["session_key"].encode(), profile, {},
-                          room_c=None, ambient_c=None, last_step=1000)
+    profile = next(profile for profile in PROFILES if profile.handler.version == version and profile.handler.preset == preset)
+    return EmulatedDevice(
+        "bl",
+        FIXTURE["mac"],
+        "",
+        profile.mids[0],
+        FIXTURE["session_key"].encode(),
+        profile,
+        {},
+        room_c=None,
+        ambient_c=None,
+        last_step=1000,
+    )
 
 
 def packet(unit, inner, *, index=0, uid=42, key=None):
     if key is None:
         key = SPEECH_KEY if unit.profile.handler.jdr and index == 3 else KEY if index else unit.key
     encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(json.dumps(inner, separators=(",", ":")).encode(), 16))
-    return {"t": "pack", "i": index, "uid": uid, "cid": "app", "tcid": unit.mac,
-            "pack": base64.b64encode(encrypted).decode()}
+    return {"t": "pack", "i": index, "uid": uid, "cid": "app", "tcid": unit.mac, "pack": base64.b64encode(encrypted).decode()}
 
 
 def exchange(unit, inner, **kwargs):
-    reply, = unit.profile.handler.handle(unit, packet(unit, inner, **kwargs))
+    (reply,) = unit.profile.handler.handle(unit, packet(unit, inner, **kwargs))
     raw = encode_reply(reply)
     outer = json.loads(raw)
     key = SPEECH_KEY if unit.profile.handler.jdr and outer["i"] == 3 else KEY if outer["i"] else unit.key
@@ -56,7 +64,9 @@ def test_all_original_successful_callback_mutations_and_numeric_returns(row):
     for vector in row["native_callback_vectors"]:
         cache = bytearray(0x600)
         handler.set(cache, vector["name"], vector["input"])
-        assert [{"offset": i, "before": 0, "after": byte} for i, byte in enumerate(cache) if byte] == vector["cache_changes"], vector
+        assert [{"offset": i, "before": 0, "after": byte} for i, byte in enumerate(cache) if byte] == vector[
+            "cache_changes"
+        ], vector
         if vector["getter"] is not None:
             assert handler.get(cache, vector["name"], cloud=0) == vector["getter"], vector
 
@@ -89,7 +99,7 @@ def test_jdr_every_numeric_getter_and_distinct_non_lan_alias_schema():
     assert joylink["CurrentTemperature"] == -100
     assert joylink["CurrentHotWater"] == 6 and joylink["State"] == 3
     assert joylink["TemperatureSet"] == 0
-    cache = bytearray([255])*0x600
+    cache = bytearray([255]) * 0x600
     assert handler.get(cache, "CurrentTemperature") == 255
     assert handler.joylink_readouts(cache)["CurrentTemperature"] == 155
     assert handler.joylink_readouts(cache)["BackwaterState"] == 2
@@ -97,7 +107,7 @@ def test_jdr_every_numeric_getter_and_distinct_non_lan_alias_schema():
 
 def test_distinct_sensor_encodings_and_explicit_cloud_input():
     cache = bytearray(0x600)
-    cache[0x180] = cache[0x18f] = 62
+    cache[0x180] = cache[0x18F] = 62
     assert BlCache(13).get(cache, "TemSen", cloud=9) == 62
     assert BlCache(13).get(cache, "TemSen", cloud=0) == 22
     assert BlCache(11).get(cache, "TemSen", cloud=9) == 22
@@ -110,7 +120,7 @@ def test_distinct_sensor_encodings_and_explicit_cloud_input():
 def test_synthetic_platform_timer_selector_preserves_no_flash_boundary():
     handler, cache = BlCache(13), bytearray(0x600)
     handler.set(cache, "NewTimerSet", 255)
-    assert cache[0x56f] == 255 and cache[0x49] == 2
+    assert cache[0x56F] == 255 and cache[0x49] == 2
     assert handler.get(cache, "NewTimerSet") == 0
 
 
@@ -127,13 +137,12 @@ def test_every_source_profile_field_can_be_read_without_mainboard_calibration():
 @pytest.mark.parametrize("version", [13, 11, 3])
 def test_bind_rebind_identity_metadata_and_safe_key_selectors(version):
     unit = device(version)
-    advert, = unit.profile.handler.advertise(unit, {"t": "scan"})
+    (advert,) = unit.profile.handler.advertise(unit, {"t": "scan"})
     assert advert.outer == {"t": "pack", "i": 1, "uid": 0, "cid": "", "tcid": ""}
     assert advert.inner["mid"] == unit.mid
     exchange(unit, {"t": "cmd", "opt": ["Pow"], "p": [1]})
     outer, result = exchange(unit, {"t": "bind", "mac": unit.mac}, index=1)
-    assert outer["i"] == 1 and result == {"r": 200, "t": "bindok", "mac": unit.mac,
-                                         "key": FIXTURE["session_key"]}
+    assert outer["i"] == 1 and result == {"r": 200, "t": "bindok", "mac": unit.mac, "key": FIXTURE["session_key"]}
     _, fresh = exchange(unit, {"t": "status", "cols": ["Pow", "hid", "mid", "MOta"]})
     assert fresh["dat"] == [1, unit.profile.hid, unit.mid]
     assert fresh["cols"] == ["Pow", "hid", "mid", "MOta"]
@@ -146,11 +155,16 @@ def test_bind_rebind_identity_metadata_and_safe_key_selectors(version):
 def test_sn_subdev_is_a_shared_cache_alias_not_an_independent_gateway_child():
     unit = device()
     _, listing = exchange(unit, {"t": "subDev", "i": 0})
-    assert listing == {"r": 200, "t": "subList", "i": 0, "list": [
-        {"mac": unit.mac+"01", "mid": unit.mid+"01", "name": "GreeHot", "model": "gree", "lock": 0}], "c": 1}
+    assert listing == {
+        "r": 200,
+        "t": "subList",
+        "i": 0,
+        "list": [{"mac": unit.mac + "01", "mid": unit.mid + "01", "name": "GreeHot", "model": "gree", "lock": 0}],
+        "c": 1,
+    }
     _, empty = exchange(unit, {"t": "subDev", "i": 1})
     assert empty["list"] == [] and empty["c"] == 1
-    exchange(unit, {"t": "cmd", "sub": unit.mac+"01", "opt": ["Pow"], "p": [1]})
+    exchange(unit, {"t": "cmd", "sub": unit.mac + "01", "opt": ["Pow"], "p": [1]})
     _, fresh = exchange(unit, {"t": "status", "cols": ["Pow"]})
     assert fresh["dat"] == [1]
     other = device()
@@ -158,7 +172,7 @@ def test_sn_subdev_is_a_shared_cache_alias_not_an_independent_gateway_child():
     assert fresh["dat"] == [0]
 
 
-@pytest.mark.parametrize("bad", [None, True, 1.0, "1", [], {}, 1 << 31, -(1 << 31)-1])
+@pytest.mark.parametrize("bad", [None, True, 1.0, "1", [], {}, 1 << 31, -(1 << 31) - 1])
 def test_strict_atomic_commands_and_recovery(bad):
     unit = device()
     before = deepcopy(unit.state)
@@ -176,9 +190,18 @@ def test_duplicates_readonly_unknown_metadata_and_explicit_timer_storage():
     _, reply = exchange(unit, {"t": "cmd", "opt": ["Pow", "name"], "p": [1, "lab"]})
     assert reply["opt"] == ["name", "Pow"] and reply["p"] == ["lab", 1]
     exchange(unit, {"t": "cmd", "opt": ["time"], "p": ["2026-10-24 06:59:59"]})
-    timer = {"t": "setT", "id": 1, "name": "timer", "enable": 0, "hr": 7,
-             "min": 0, "sec": 0, "tz": 0, "week": [0]*7,
-             "cmd": [{"mac": [unit.mac], "opt": ["Pow"], "p": [1]}]}
+    timer = {
+        "t": "setT",
+        "id": 1,
+        "name": "timer",
+        "enable": 0,
+        "hr": 7,
+        "min": 0,
+        "sec": 0,
+        "tz": 0,
+        "week": [0] * 7,
+        "cmd": [{"mac": [unit.mac], "opt": ["Pow"], "p": [1]}],
+    }
     _, reply = exchange(unit, timer)
     assert reply == {"t": "resT", "r": 200}
     _, reply = exchange(unit, {"t": "queryT", "index": 0, "count": 0})
@@ -194,9 +217,11 @@ def test_duplicates_readonly_unknown_metadata_and_explicit_timer_storage():
 
 def test_request_name_bound_and_unsupported_upgrade_do_not_mutate():
     unit = device()
-    for inner in ({"t": "status", "cols": ["Pow"]*65},
-                  {"t": "status", "cols": ["x"*511, "y"]},
-                  {"t": "cmd", "opt": ["Pow"], "p": []}):
+    for inner in (
+        {"t": "status", "cols": ["Pow"] * 65},
+        {"t": "status", "cols": ["x" * 511, "y"]},
+        {"t": "cmd", "opt": ["Pow"], "p": []},
+    ):
         with pytest.raises(InvalidPacket):
             exchange(unit, inner)
     before = deepcopy(unit.state)
@@ -208,15 +233,19 @@ def test_all_initialized_original_sensor_inputs_and_jdr_serializers():
     for source in FIXTURE["native_readouts"]:
         handler = BlCache(source["version"])
         for vector in source["vectors"]:
-            cache = bytes([vector["fill"]])*0x600
-            assert [handler.get(cache, name, vector["mid"], vector["cloud"])
-                    for name in source["columns"]] == vector["values"], vector
+            cache = bytes([vector["fill"]]) * 0x600
+            assert [handler.get(cache, name, vector["mid"], vector["cloud"]) for name in source["columns"]] == vector[
+                "values"
+            ], vector
     handler = JdrCache()
     for vector in FIXTURE["jdr_native_serializers"]:
-        cache = bytes([vector["fill"]])*0x600
+        cache = bytes([vector["fill"]]) * 0x600
         expected = vector["expected"]
-        actual = (handler.joylink_readouts(cache) if vector["dialect"] == "joylink"
-                  else {name: handler.get(cache, name) for name in expected})
+        actual = (
+            handler.joylink_readouts(cache)
+            if vector["dialect"] == "joylink"
+            else {name: handler.get(cache, name) for name in expected}
+        )
         assert actual == expected
 
 
@@ -224,7 +253,7 @@ def test_all_initialized_original_sensor_inputs_and_jdr_serializers():
 def test_surver_native_non_json_inner_and_complete_outer(row):
     unit = device(row["version"])
     exchange(unit, {"t": "cmd", "opt": ["time"], "p": ["2026-10-24 00:00:00"]})
-    reply, = unit.profile.handler.handle(unit, packet(unit, {"t": "surver"}))
+    (reply,) = unit.profile.handler.handle(unit, packet(unit, {"t": "surver"}))
     raw = encode_reply(reply)
     assert raw == reply.raw_payload == row["outer_ascii"].encode() and not raw.endswith(b"\n")
     outer = json.loads(raw)

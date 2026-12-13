@@ -25,13 +25,10 @@ class EmulatorServer(asyncio.DatagramProtocol):
             decoder = getattr(handler, "decode_outer", None)
             self.outer_routes.setdefault(decoder, []).append(device)
             magic = getattr(handler, "datagram_magic", None)
-            if isinstance(magic, bytes) and magic and callable(
-                getattr(handler, "handle_datagram_from", None)
-            ):
+            if isinstance(magic, bytes) and magic and callable(getattr(handler, "handle_datagram_from", None)):
                 self.raw_routes.setdefault(magic, []).append(device)
         self.plaintext_types = frozenset(
-            kind for device in self.roots
-            for kind in getattr(device.profile.handler, "plaintext_types", ())
+            kind for device in self.roots for kind in getattr(device.profile.handler, "plaintext_types", ())
         )
         self.transport = None
         self.ticker = None
@@ -46,8 +43,7 @@ class EmulatorServer(asyncio.DatagramProtocol):
         self.ticker.add_done_callback(self._ticker_done)
 
     async def _tick(self):
-        intervals = [getattr(device.profile.handler, "tick_interval", 1)
-                     for device in self.devices]
+        intervals = [getattr(device.profile.handler, "tick_interval", 1) for device in self.devices]
         now = time.monotonic()
         next_ticks = [now + interval for interval in intervals]
         interval = min(intervals, default=1)
@@ -76,8 +72,7 @@ class EmulatorServer(asyncio.DatagramProtocol):
             for device in raw_devices:
                 if getattr(device.profile.handler, "source_port", addr[1]) != addr[1]:
                     continue
-                if (device.profile.max_request_bytes is not None
-                        and len(data) > device.profile.max_request_bytes):
+                if device.profile.max_request_bytes is not None and len(data) > device.profile.max_request_bytes:
                     continue
                 try:
                     replies.extend(device.profile.handler.handle_datagram_from(device, data, addr))
@@ -91,16 +86,14 @@ class EmulatorServer(asyncio.DatagramProtocol):
 
     def _receive_json(self, data, addr, roots, decoder):
         try:
-            outer = (decode_outer(data, plaintext_types=self.plaintext_types)
-                     if decoder is None else decoder(data))
+            outer = decode_outer(data, plaintext_types=self.plaintext_types) if decoder is None else decoder(data)
             if outer["t"] == "scan":
                 _LOGGER.info("RX payload: %r", outer)
                 if outer.get("tcid"):
                     return
                 replies = []
                 for device in roots:
-                    if (device.profile.max_request_bytes is not None
-                            and len(data) > device.profile.max_request_bytes):
+                    if device.profile.max_request_bytes is not None and len(data) > device.profile.max_request_bytes:
                         continue
                     family = device.profile.handler
                     if getattr(family, "source_port", addr[1]) != addr[1]:
@@ -116,15 +109,12 @@ class EmulatorServer(asyncio.DatagramProtocol):
                     if getattr(family, "source_port", addr[1]) != addr[1]:
                         continue
                     admitted = outer["t"] in getattr(family, "plaintext_types", ())
-                    raw_dispatch = (getattr(family, "handle_plaintext_from", None)
-                                    if admitted or outer["t"] == "wlan" else None)
-                    dispatch = (getattr(family, outer["t"], None)
-                                if admitted or outer["t"] in ("mate", "wlan") else None)
+                    raw_dispatch = getattr(family, "handle_plaintext_from", None) if admitted or outer["t"] == "wlan" else None
+                    dispatch = getattr(family, outer["t"], None) if admitted or outer["t"] in ("mate", "wlan") else None
                     if dispatch is None and admitted:
                         dispatch = family.handle
                     if (dispatch is None and raw_dispatch is None) or (
-                        device.profile.max_request_bytes is not None
-                        and len(data) > device.profile.max_request_bytes
+                        device.profile.max_request_bytes is not None and len(data) > device.profile.max_request_bytes
                     ):
                         continue
                     try:
@@ -137,10 +127,13 @@ class EmulatorServer(asyncio.DatagramProtocol):
             else:
                 target = outer.get("tcid")
                 device = self.targets.get(target)
-                candidates = [root for root in roots
-                              if root is device
-                              or getattr(root.profile.handler, "accept_any_target", False)
-                              or (target == "" and getattr(root.profile.handler, "accept_empty_target", False))]
+                candidates = [
+                    root
+                    for root in roots
+                    if root is device
+                    or getattr(root.profile.handler, "accept_any_target", False)
+                    or (target == "" and getattr(root.profile.handler, "accept_empty_target", False))
+                ]
                 replies = []
                 for device in candidates:
                     if device.profile.max_request_bytes is not None and len(data) > device.profile.max_request_bytes:
@@ -150,8 +143,9 @@ class EmulatorServer(asyncio.DatagramProtocol):
                         continue
                     handle_from = getattr(family, "handle_from", None)
                     try:
-                        replies.extend(family.handle(device, outer) if handle_from is None
-                                       else handle_from(device, outer, addr))
+                        replies.extend(
+                            family.handle(device, outer) if handle_from is None else handle_from(device, outer, addr)
+                        )
                     except InvalidPacket:
                         continue
         except InvalidPacket:
@@ -169,8 +163,13 @@ class EmulatorServer(asyncio.DatagramProtocol):
                 *addr[2:],
             )
         self.transport.sendto(data, target)
-        _LOGGER.info("TX to %s:%s (%d bytes): %r", target[0], target[1], len(data),
-                     reply.inner if reply.inner is not None else reply.outer)
+        _LOGGER.info(
+            "TX to %s:%s (%d bytes): %r",
+            target[0],
+            target[1],
+            len(data),
+            reply.inner if reply.inner is not None else reply.outer,
+        )
 
     def error_received(self, exc):
         asyncio.get_running_loop().call_exception_handler(
@@ -205,7 +204,9 @@ async def start_server(devices, listen, port):
     protocol = EmulatorServer(devices)
     try:
         return await asyncio.get_running_loop().create_datagram_endpoint(
-            lambda: protocol, local_addr=(listen, port), family=socket.AF_INET,
+            lambda: protocol,
+            local_addr=(listen, port),
+            family=socket.AF_INET,
             allow_broadcast=True,
         )
     except BaseException:

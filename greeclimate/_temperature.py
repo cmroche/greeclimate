@@ -64,9 +64,7 @@ class _TemperatureSensor:
             elif self.learned_offset is None and self.guessed_offset is None:
                 self.guessed_offset = 0 if raw < TEMP_OFFSET else TEMP_OFFSET
 
-    def read(
-        self, raw: Any, bit: Any, units: Optional[int], profile: Optional[DeviceProfile]
-    ) -> Optional[int]:
+    def read(self, raw: Any, bit: Any, units: Optional[int], profile: Optional[DeviceProfile]) -> Optional[int]:
         if self.learned_offset is not None:
             offset = self.learned_offset
         elif profile is not None and profile.temperature_offset is not None:

@@ -4,6 +4,7 @@ Strict atomic validation replaces native unchecked inputs. W05P's past-end
 NULL-tail access has no invented acknowledgement; its valid prefix mutation
 is modeled atomically. No physical UART, flash upgrade or calibration claim.
 """
+
 from copy import deepcopy
 from time import monotonic
 
@@ -11,10 +12,18 @@ from time import monotonic
 from ..wire import InvalidPacket, Reply, decode_pack, encode_reply
 from . import Profile
 from .catalog_realtek_third_tables import (
-    CODEC, KEY, FiniteTables, _clock, _integer, _members, _reply, _text,
+    CODEC,
+    KEY,
+    FiniteTables,
+    _clock,
+    _integer,
+    _members,
+    _reply,
+    _text,
 )
 
-W05P_FIELDS = tuple("""
+W05P_FIELDS = tuple(
+    """
 Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
 SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor
 CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt
@@ -37,9 +46,11 @@ MicroSen ReplaceHEPA UnmanedShutDown UnmanedOffTime PMVComfort Defrost Antifreez
 ImgUpdateSta VocUpdateSta SwhWifi SwhWifiRe SwhWifiCo datDump datRep datFailRe datPeroid subCnt
 HidDownPer InHidDownPer OEEPHidDownPer ACStupPos SaveGuid NoiseSet RoomLen RoomWid RoomHigh
 CoolNoise HeatNoise ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock
-""".split())
+""".split()
+)
 
-AFJME_FIELDS = tuple("""
+AFJME_FIELDS = tuple(
+    """
 Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
 SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor
 CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt
@@ -65,17 +76,51 @@ StSlp3CInc StSlp3CSp StSlp3H StSlp3HInc StSlp3HSp StSlp4C StSlp4CInc StSlp4CSp S
 StSlp4HInc StSlp4HSp AntiDirectBlow SwhWifi SwhWifiRe SwhWifiCo datDump datRep datFailRe
 datPeroid subCnt HidDownPer InHidDownPer OEEPHidDownPer ACStupPos SaveGuid NoiseSet RoomLen
 RoomWid RoomHigh CoolNoise HeatNoise rssi ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud lock
-""".split())
+""".split()
+)
 
 BED_FIELDS = ("ActType", "ActValue", "estate1", "MidType")
-MATTRESS_FIELDS = ("AutoLeftLeg", "AutoLeftWai", "AutoRighLeg", "AutoRighWai", "HumLeftLeg",
-                   "HumLeftWai", "HumRighLeg", "HumRighWai", "ArrCmd0x22", "MidType")
-NUMERIC_METADATA = ("apssid", "appsw", "host", "name", "time", "lat", "lon", "vender", "bc",
-                    "mid", "model", "series", "brand", "catalog", "country", "hid", "mac", "ver",
-                    "HidSvrVer", "InHid", "InHidSvrVer", "OEEPHid", "OEEPHidSvrVer")
+MATTRESS_FIELDS = (
+    "AutoLeftLeg",
+    "AutoLeftWai",
+    "AutoRighLeg",
+    "AutoRighWai",
+    "HumLeftLeg",
+    "HumLeftWai",
+    "HumRighLeg",
+    "HumRighWai",
+    "ArrCmd0x22",
+    "MidType",
+)
+NUMERIC_METADATA = (
+    "apssid",
+    "appsw",
+    "host",
+    "name",
+    "time",
+    "lat",
+    "lon",
+    "vender",
+    "bc",
+    "mid",
+    "model",
+    "series",
+    "brand",
+    "catalog",
+    "country",
+    "hid",
+    "mac",
+    "ver",
+    "HidSvrVer",
+    "InHid",
+    "InHidSvrVer",
+    "OEEPHid",
+    "OEEPHidSvrVer",
+)
 # These native table names append a column but their getter appends no datum.
-EMPTY_GETTERS = frozenset(("apssid", "appsw", "brand", "model", "series", "catalog", "country",
-                           "HidSvrVer", "InHidSvrVer", "OEEPHidSvrVer"))
+EMPTY_GETTERS = frozenset(
+    ("apssid", "appsw", "brand", "model", "series", "catalog", "country", "HidSvrVer", "InHidSvrVer", "OEEPHidSvrVer")
+)
 HIDS = {
     "w05p": "362001061395+U-W05PV1.1.bin",
     "afjme": "362001065517+U-W05AFJMEV1.25.bin",
@@ -99,8 +144,11 @@ class NumericBridge(FiniteTables):
         self.build, self.companion_mid = build, companion_mid
         self.descriptors = build == "w05ac"
         self.w05 = True
-        self.fields = (BED_FIELDS if companion_mid == "70401" else MATTRESS_FIELDS) if self.descriptors else (
-            W05P_FIELDS if build == "w05p" else AFJME_FIELDS)
+        self.fields = (
+            (BED_FIELDS if companion_mid == "70401" else MATTRESS_FIELDS)
+            if self.descriptors
+            else (W05P_FIELDS if build == "w05p" else AFJME_FIELDS)
+        )
 
     def validate_state(self, state):
         for name, value in state.items():
@@ -113,8 +161,7 @@ class NumericBridge(FiniteTables):
                     for item in value:
                         _integer(item, 0, 255)
                 else:
-                    _integer(value, -(1 << 31) if self.descriptors else 0,
-                             (1 << 31)-1 if self.descriptors else 65535)
+                    _integer(value, -(1 << 31) if self.descriptors else 0, (1 << 31) - 1 if self.descriptors else 65535)
             except InvalidPacket as error:
                 raise ValueError(str(error)) from error
 
@@ -127,9 +174,15 @@ class NumericBridge(FiniteTables):
 
     def _metadata(self, device, runtime):
         result = dict.fromkeys(NUMERIC_METADATA, "")
-        result.update(name=device.name, mid=device.mid, mac=device.mac,
-                      hid=device.profile.hid, host=runtime["host"], time=runtime["time"],
-                      ver={"w05p": "V1.2.1", "afjme": "V3.2.M", "w05ac": ""}[self.build])
+        result.update(
+            name=device.name,
+            mid=device.mid,
+            mac=device.mac,
+            hid=device.profile.hid,
+            host=runtime["host"],
+            time=runtime["time"],
+            ver={"w05p": "V1.2.1", "afjme": "V3.2.M", "w05ac": ""}[self.build],
+        )
         if self.build == "w05p":
             result["mid"] = ""  # Synthetic unreported companion MID, distinct from discovery3019.
         result.update(runtime["metadata"])
@@ -140,10 +193,21 @@ class NumericBridge(FiniteTables):
     def advertise(self, device, outer):
         state = deepcopy(device.state)
         metadata = self._metadata(device, self._runtime(device, state))
-        inner = {"t": "dev", "cid": "", "bc": metadata["bc"] if self.build == "afjme" else "gree",
-                 "catalog": "gree", "mid": device.mid, "lock": state.get("lock", 0), "model": "gree",
-                 "name": metadata["name"], "series": "gree", "vender": metadata["vender"],
-                 "ver": metadata["ver"], "brand": "gree", "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": metadata["bc"] if self.build == "afjme" else "gree",
+            "catalog": "gree",
+            "mid": device.mid,
+            "lock": state.get("lock", 0),
+            "model": "gree",
+            "name": metadata["name"],
+            "series": "gree",
+            "vender": metadata["vender"],
+            "ver": metadata["ver"],
+            "brand": "gree",
+            "mac": device.mac,
+        }
         if self.build == "afjme":
             inner["hid"] = device.profile.hid
         # Safe JSON policy collapses native duplicate lock members to the final cache value.
@@ -277,8 +341,7 @@ class NumericBridge(FiniteTables):
         now = monotonic()
         self._advance(state, runtime, now)
         if kind == "bind":
-            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200,
-                                    "key": device.key.decode("ascii")}, uid, 1)
+            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200, "key": device.key.decode("ascii")}, uid, 1)
             device.advance(now)
             device.state = state
             return [reply]
@@ -288,8 +351,17 @@ class NumericBridge(FiniteTables):
             # Original caller supplies only three arguments to four-argument ROM base64.
             # With declared zero board inputs W05P fails capacity preflight; AFJME
             # supplies residual length0. Preserve these actual effects, not a repaired snapshot.
-            reply = Reply({"t": "pack", "i": 1, "uid": uid, "cid": device.mac, "tcid": "",
-                           "pack": "fg\u0001" if self.build == "w05p" else "!!"}, trailing_newline=True)
+            reply = Reply(
+                {
+                    "t": "pack",
+                    "i": 1,
+                    "uid": uid,
+                    "cid": device.mac,
+                    "tcid": "",
+                    "pack": "fg\u0001" if self.build == "w05p" else "!!",
+                },
+                trailing_newline=True,
+            )
             encode_reply(reply)
             device.advance(now)
             device.state = state
@@ -324,8 +396,7 @@ class NumericBridge(FiniteTables):
                 # Safe ownership policy: never reuse a previous status's freed JSON arrays.
                 reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200}, uid)
             else:
-                reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200,
-                                        "opt": columns, "p": effective}, uid)
+                reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200, "opt": columns, "p": effective}, uid)
         device.advance(now)
         device.state = state
         return [] if reply is None else [reply]
@@ -336,8 +407,7 @@ def _profile(build, mids, suffix, companion_mid=None):
     state = dict.fromkeys((name for name in handler.fields if name not in ("ArrCmd0x22", "rssi", "MidType")), 0)
     if "TemSen" in state:
         state["TemSen"] = 63  # Chosen synthetic cache; W05P physical encoding remains unknown.
-    return Profile("sim-"+suffix, mids, HIDS[build], SHAS[build], state, handler,
-                   max_request_bytes=1024)
+    return Profile("sim-" + suffix, mids, HIDS[build], SHAS[build], state, handler, max_request_bytes=1024)
 
 
 PROFILES = (

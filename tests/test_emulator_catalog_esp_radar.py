@@ -28,8 +28,9 @@ VECTORS = json.loads((Path(__file__).parent / "fixtures/emulator/catalog-esp-rad
 @pytest.fixture(params=range(2), ids=("gr-v1.1", "gr-v2.5"))
 def model(request):
     profile = PROFILES[request.param]
-    device = EmulatedDevice("radar", VECTORS["mac"], VECTORS["name"], "80261",
-                            VECTORS["key"].encode(), profile, dict(profile.initial_state))
+    device = EmulatedDevice(
+        "radar", VECTORS["mac"], VECTORS["name"], "80261", VECTORS["key"].encode(), profile, dict(profile.initial_state)
+    )
     return device, VECTORS["builds"][request.param]
 
 
@@ -38,18 +39,28 @@ def packet(device, inner, *, index=0, key=None, uid=73, cid="raw-peer"):
     plain = json.dumps(inner, separators=(",", ":")).encode()
     if index == 2:
         return {"t": "pack", "i": 2, "uid": uid, "cid": cid, "tcid": device.mac, "pack": plain.decode()}
-    return {"t": "pack", "i": index, "uid": uid, "cid": cid, "tcid": device.mac,
-            "pack": base64.b64encode(AES.new(selected, AES.MODE_ECB).encrypt(pad(plain, 16))).decode()}
+    return {
+        "t": "pack",
+        "i": index,
+        "uid": uid,
+        "cid": cid,
+        "tcid": device.mac,
+        "pack": base64.b64encode(AES.new(selected, AES.MODE_ECB).encrypt(pad(plain, 16))).decode(),
+    }
 
 
 def response(device, inner, **kwargs):
-    result, = device.profile.handler.handle(device, packet(device, inner, **kwargs))
+    (result,) = device.profile.handler.handle(device, packet(device, inner, **kwargs))
     encoded = encode_reply(result)
     assert not encoded.endswith(b"\n")
     outer = json.loads(encoded)
     assert {name: value for name, value in outer.items() if name != "pack"} == {
-        "t": "pack", "i": kwargs.get("index", 0), "uid": kwargs.get("uid", 73),
-        "cid": device.mac, "tcid": kwargs.get("cid", "raw-peer")}
+        "t": "pack",
+        "i": kwargs.get("index", 0),
+        "uid": kwargs.get("uid", 73),
+        "cid": device.mac,
+        "tcid": kwargs.get("cid", "raw-peer"),
+    }
     key = device.key if outer["i"] == 0 else GENERIC_KEY
     return json.loads(unpad(AES.new(key, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])), 16))
 
@@ -68,46 +79,70 @@ def test_all_known_getters_and_build_identity(model):
     assert device.profile.hid == vector["hid"]
     assert device.profile.mids == ("80261",)
     assert status(device, vector["cols"]) == {
-        "t": "dat", "r": 200, "mac": VECTORS["mac"], "cols": vector["cols"], "dat": vector["dat"]}
+        "t": "dat",
+        "r": 200,
+        "mac": VECTORS["mac"],
+        "cols": vector["cols"],
+        "dat": vector["dat"],
+    }
 
 
 def test_complete_command_namespace_ack_then_independent_status(model):
     device, vector = model
     for transaction in vector["transactions"]:
         assert command(device, transaction["opt"], transaction["p"]) == {
-            "t": "res", "r": transaction["r"], "mac": device.mac,
-            "opt": transaction.get("ack_opt", transaction["opt"]), "p": transaction["ack_p"]}
+            "t": "res",
+            "r": transaction["r"],
+            "mac": device.mac,
+            "opt": transaction.get("ack_opt", transaction["opt"]),
+            "p": transaction["ack_p"],
+        }
         assert status(device, transaction["cols"])["dat"] == transaction["dat"]
 
 
 def test_discovery_bind_and_exact_context_gate(model):
     device, _ = model
-    scan_reply, = device.profile.handler.advertise(device, {"t": "scan"})
+    (scan_reply,) = device.profile.handler.advertise(device, {"t": "scan"})
     outer = json.loads(encode_reply(scan_reply))
     assert outer["i"] == 1
     scan = json.loads(unpad(AES.new(GENERIC_KEY, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])), 16))
-    assert scan == {"t": "dev", "cid": device.mac, "bc": "gree", "brand": "gree", "catalog": "gree",
-                    "mac": device.mac, "mid": "80261", "model": "gree", "series": "gree",
-                    "name": VECTORS["name"], "vender": "1", "ver": "V3.0.0", "lock": 0}
+    assert scan == {
+        "t": "dev",
+        "cid": device.mac,
+        "bc": "gree",
+        "brand": "gree",
+        "catalog": "gree",
+        "mac": device.mac,
+        "mid": "80261",
+        "model": "gree",
+        "series": "gree",
+        "name": VECTORS["name"],
+        "vender": "1",
+        "ver": "V3.0.0",
+        "lock": 0,
+    }
     assert "hid" not in scan
     for _ in range(2):
         assert response(device, {"t": "bind", "mac": device.mac}, index=1) == {
-            "t": "bindok", "r": 200, "mac": device.mac, "key": VECTORS["key"]}
+            "t": "bindok",
+            "r": 200,
+            "mac": device.mac,
+            "key": VECTORS["key"],
+        }
     for index, operation in [(0, "bind"), (1, "status"), (1, "cmd"), (3, "bind"), (-1, "bind")]:
         assert device.profile.handler.handle(device, packet(device, {"t": operation, "cols": ["count"]}, index=index)) == []
 
 
 def test_plaintext_selector_scan_and_registered_command_gates(model):
     device, _ = model
-    outer = {"t": "pack", "i": 2, "uid": 17, "cid": "plain-peer", "tcid": device.mac,
-             "pack": "{\"t\":\"scan\"}"}
-    reply, = device.profile.handler.handle(device, decode_outer(json.dumps(outer).encode()))
+    outer = {"t": "pack", "i": 2, "uid": 17, "cid": "plain-peer", "tcid": device.mac, "pack": '{"t":"scan"}'}
+    (reply,) = device.profile.handler.handle(device, decode_outer(json.dumps(outer).encode()))
     assert reply.outer == {"t": "pack", "i": 1, "uid": 17, "cid": device.mac, "tcid": "plain-peer"}
     assert reply.inner["mid"] == "80261"
     assert reply.key == GENERIC_KEY
-    outer["pack"] = "{\"t\":\"status\",\"cols\":[\"count\"]}"
+    outer["pack"] = '{"t":"status","cols":["count"]}'
     assert device.profile.handler.handle(device, outer) == []
-    for malformed in ("{\"t\":\"scan\",\"t\":\"scan\"}", "[]", "not-json"):
+    for malformed in ('{"t":"scan","t":"scan"}', "[]", "not-json"):
         with pytest.raises(InvalidPacket):
             device.profile.handler.handle(device, {**outer, "pack": malformed})
 
@@ -145,22 +180,26 @@ def test_safe_atomic_validation_does_not_mutate_any_cache(model, bad):
 
 def test_safe_lengths_target_key_uid_and_recovery(model):
     device, _ = model
-    bad_inners = [{"t": "cmd", "opt": ["doortotal"], "p": []},
-                  {"t": "cmd", "opt": ["ReportClientID"], "p": ["a" * 32]},
-                  {"t": "status", "cols": ["count"] * 33},
-                  {"t": "status", "cols": [None]},
-                  {"t": "status", "cols": ["a" * 64]},
-                  {"t": "status", "cols": ["count"], "track": True},
-                  {"t": "status", "cols": ["count"], "mac": "02000000eeee"}]
+    bad_inners = [
+        {"t": "cmd", "opt": ["doortotal"], "p": []},
+        {"t": "cmd", "opt": ["ReportClientID"], "p": ["a" * 32]},
+        {"t": "status", "cols": ["count"] * 33},
+        {"t": "status", "cols": [None]},
+        {"t": "status", "cols": ["a" * 64]},
+        {"t": "status", "cols": ["count"], "track": True},
+        {"t": "status", "cols": ["count"], "mac": "02000000eeee"},
+    ]
     before = deepcopy(device.state)
     for inner in bad_inners:
         with pytest.raises(InvalidPacket):
             device.profile.handler.handle(device, packet(device, inner))
         assert device.state == before
-    for outer in [packet(device, {"t": "status", "cols": []}, key=b"badkeybadkeybadk"),
-                  packet(device, {"t": "status", "cols": []}, uid=1 << 31),
-                  packet(device, {"t": "status", "cols": []}, cid="a" * 13),
-                  {**packet(device, {"t": "status", "cols": []}), "tcid": "02000000eeee"}]:
+    for outer in [
+        packet(device, {"t": "status", "cols": []}, key=b"badkeybadkeybadk"),
+        packet(device, {"t": "status", "cols": []}, uid=1 << 31),
+        packet(device, {"t": "status", "cols": []}, cid="a" * 13),
+        {**packet(device, {"t": "status", "cols": []}), "tcid": "02000000eeee"},
+    ]:
         with pytest.raises(InvalidPacket):
             device.profile.handler.handle(device, outer)
     assert status(device, ["count"])["dat"] == [0]
@@ -178,8 +217,9 @@ def test_reply_bound_checks_before_mutation(model):
 
 def test_sensorless_cache_isolation_reset_and_no_fake_boundary(model):
     device, vector = model
-    second = EmulatedDevice("other", "02000000e202", VECTORS["name"], "80261", device.key,
-                            device.profile, dict(device.profile.initial_state))
+    second = EmulatedDevice(
+        "other", "02000000e202", VECTORS["name"], "80261", device.key, device.profile, dict(device.profile.initial_state)
+    )
     command(device, ["doortotal"], [3])
     boundary = [" "] if device.profile.id == "sim-esp32-gr-v1.1" else {"list": [""]}
     assert status(second, ["doortotal", "count", "NumPerson", "borderlist"])["dat"] == [0, 0, 0, boundary]
@@ -196,15 +236,21 @@ def test_sensorless_cache_isolation_reset_and_no_fake_boundary(model):
 def test_synthetic_geometry_success_timeout_and_safe_atomic_index(model):
     device, _ = model
     assert command(device, ["bordertype"], [4]) == {
-        "t": "res", "r": 200, "mac": device.mac,
-        "opt": ["bordertype", "borderout", "x", "y"], "p": [4, 0, 0.0, 0.0]}
+        "t": "res",
+        "r": 200,
+        "mac": device.mac,
+        "opt": ["bordertype", "borderout", "x", "y"],
+        "p": [4, 0, 0.0, 0.0],
+    }
     assert command(device, ["bordertype", "doorindex"], [1, 7]) == {
-        "t": "res", "r": 200, "mac": device.mac,
+        "t": "res",
+        "r": 200,
+        "mac": device.mac,
         "opt": ["bordertype", "doorindex", "borderout", "x", "y", "doorposition"],
-        "p": [1, 7, 0, 0.0, 0.0, 0]}
+        "p": [1, 7, 0, 0.0, 0.0, 0],
+    }
     device.state["_queue_complete"] = False
-    assert command(device, ["bordertype"], [2]) == {
-        "t": "res", "r": 404, "mac": device.mac, "opt": ["bordertype"], "p": [2]}
+    assert command(device, ["bordertype"], [2]) == {"t": "res", "r": 404, "mac": device.mac, "opt": ["bordertype"], "p": [2]}
     before = deepcopy(device.state)
     with pytest.raises(InvalidPacket):
         command(device, ["doortotal", "bordertype", "doorindex"], [4, 7, 0])
@@ -225,23 +271,27 @@ def test_source_boundary_shape_zero_door_sentinels_and_valid_synthetic_door(mode
         command(device, ["bordertype", "doorindex"], [5, 1])
     else:
         command(device, ["border"], [1])
-    assert status(device, ["borderlist"])["dat"] == [{
-        "left": 0.0, "right": 0.0, "farthest": 0.0,
-        "list": [{"x": 0.0, "y": 0.0, "doorposition": 0}]}]
+    assert status(device, ["borderlist"])["dat"] == [
+        {"left": 0.0, "right": 0.0, "farthest": 0.0, "list": [{"x": 0.0, "y": 0.0, "doorposition": 0}]}
+    ]
     command(device, ["reset"], [1])
     assert status(device, ["border", "doortotal", "borderlist"])["dat"] == (
-        [0, 0, ""] if early else [0, 1, {
-            "left": 0.0, "right": 0.0, "farthest": 0.0,
-            "list": [{"x": 0.0, "y": 0.0, "doorposition": 0}]}])
+        [0, 0, ""]
+        if early
+        else [0, 1, {"left": 0.0, "right": 0.0, "farthest": 0.0, "list": [{"x": 0.0, "y": 0.0, "doorposition": 0}]}]
+    )
 
 
 def test_native_modes_without_a_queue_producer_remain_timeouts(model):
     device, _ = model
-    assert command(device, ["bordertype"], [6]) == {
-        "t": "res", "r": 404, "mac": device.mac, "opt": ["bordertype"], "p": [6]}
+    assert command(device, ["bordertype"], [6]) == {"t": "res", "r": 404, "mac": device.mac, "opt": ["bordertype"], "p": [6]}
     assert command(device, ["bordertype"], [7]) == {
-        "t": "res", "r": 404 if device.profile.id == "sim-esp32-gr-v1.1" else 200,
-        "mac": device.mac, "opt": ["bordertype"], "p": [7]}
+        "t": "res",
+        "r": 404 if device.profile.id == "sim-esp32-gr-v1.1" else 200,
+        "mac": device.mac,
+        "opt": ["bordertype"],
+        "p": [7],
+    }
 
 
 @pytest.mark.parametrize("value", [6, 255, -1])
@@ -258,14 +308,16 @@ def test_native_five_door_limit_has_safe_atomic_command_and_configuration_bounds
 def test_silent_management_callbacks_preserve_key_and_commit_only_valid_peer_context(model):
     device, _ = model
     key = device.key
-    for inner, index in (({"t": "loginRes", "r": 200, "key": "not-a-new-key"}, 1),
-                         ({"t": "hbok"}, 2), ({"t": "tm", "time": "2026-10-23 12:34:56"}, 2)):
+    for inner, index in (
+        ({"t": "loginRes", "r": 200, "key": "not-a-new-key"}, 1),
+        ({"t": "hbok"}, 2),
+        ({"t": "tm", "time": "2026-10-23 12:34:56"}, 2),
+    ):
         assert device.profile.handler.handle(device, packet(device, inner, index=index)) == []
     assert device.key == key
     assert device.state["_module_time"] == "2026-10-23 12:34:56"
     assert device.profile.handler.advertise(device, {})[0].outer["uid"] == 73
-    assert device.profile.handler.handle(device, {
-        "t": "tm", "time": "2026-10-23 12:34:57", "uid": 99, "cid": "ignored"}) == []
+    assert device.profile.handler.handle(device, {"t": "tm", "time": "2026-10-23 12:34:57", "uid": 99, "cid": "ignored"}) == []
     assert device.state["_module_time"] == "2026-10-23 12:34:57"
     assert (device.state["_uid"], device.state["_peer_cid"]) == (73, "raw-peer")
     for inner in ({"t": "loginRes", "r": 200}, {"t": "hbok"}, {"t": "tm", "time": "2026-10-23 12:34:58"}):
@@ -281,16 +333,18 @@ def test_ota_is_an_explicit_atomic_safety_rejection_not_a_fake_upgrade(model):
     device, _ = model
     before = deepcopy(device.state)
     with pytest.raises(InvalidPacket, match="not emulated"):
-        device.profile.handler.handle(device, packet(device, {
-            "t": "upgrade", "url": "https://example.invalid/no-firmware.bin", "type": 0}))
+        device.profile.handler.handle(
+            device, packet(device, {"t": "upgrade", "url": "https://example.invalid/no-firmware.bin", "type": 0})
+        )
     assert device.state == before
 
 
 def test_wlan_source_handler_is_plaintext_noop_not_network_reconfiguration(model):
     device, _ = model
     before = deepcopy(device.state)
-    reply, = device.profile.handler.handle(device, packet(
-        device, {"t": "wlan", "ssid": "synthetic", "psw": "not-a-secret", "host": "localhost"}, index=1))
+    (reply,) = device.profile.handler.handle(
+        device, packet(device, {"t": "wlan", "ssid": "synthetic", "psw": "not-a-secret", "host": "localhost"}, index=1)
+    )
     assert json.loads(encode_reply(reply)) == {"t": "ret", "r": 200, "mac": device.mac}
     assert device.state == {**before, "_uid": 73, "_peer_cid": "raw-peer"}
     with pytest.raises(InvalidPacket):
@@ -304,10 +358,10 @@ def test_late_dump_callback_plaintext_reply_has_no_logging_or_board_mutation(mod
     if device.profile.id == "sim-esp32-gr-v1.1":
         assert replies == []
         return
-    reply, = replies
+    (reply,) = replies
     assert json.loads(encode_reply(reply)) == {"t": "ret", "r": 200, "mac": device.mac}
     for value in (True, False):
-        reply, = device.profile.handler.handle(device, packet(device, {"t": "dump", "cnt": value}))
+        (reply,) = device.profile.handler.handle(device, packet(device, {"t": "dump", "cnt": value}))
         assert json.loads(encode_reply(reply)) == {"t": "ret", "r": 200, "mac": device.mac}
     assert status(device, ["count", "WorkState", "period", "cnt"])["dat"] == [0, 1, 0, 0]
     assert device.profile.handler.handle(device, packet(device, {"t": "dump"}, index=1)) == []
@@ -336,8 +390,13 @@ def test_late_install_aliases_schedule_types_and_border_rollback(model):
         command(device, ["bordertype", "GoBack"], [requested, 1])
         assert device.state["_border_type"] == expected
     before = deepcopy(device.state)
-    for name, value in [("Week", "8"), ("Week", "1,9"), ("time_range", "25:00-08:00"),
-                        ("time_range", "8:00-9:00"), ("Week", [1, 3])]:
+    for name, value in [
+        ("Week", "8"),
+        ("Week", "1,9"),
+        ("time_range", "25:00-08:00"),
+        ("time_range", "8:00-9:00"),
+        ("Week", [1, 3]),
+    ]:
         with pytest.raises(InvalidPacket):
             command(device, ["doortotal", name], [4, value])
         assert device.state == before
@@ -346,11 +405,11 @@ def test_late_install_aliases_schedule_types_and_border_rollback(model):
 def test_uid_and_peer_cache_survive_scan_and_rebind_without_cross_device_leak(model):
     device, _ = model
     response(device, {"t": "status", "cols": ["count"]}, uid=-7, cid="reader-2")
-    scan, = device.profile.handler.advertise(device, {"t": "scan", "uid": 123, "cid": "ignored"})
+    (scan,) = device.profile.handler.advertise(device, {"t": "scan", "uid": 123, "cid": "ignored"})
     outer = json.loads(encode_reply(scan))
     assert (outer["uid"], outer["tcid"]) == (-7, "reader-2")
     response(device, {"t": "bind"}, index=1, uid=92, cid="rebound")
-    scan, = device.profile.handler.advertise(device, {"t": "scan"})
+    (scan,) = device.profile.handler.advertise(device, {"t": "scan"})
     assert (scan.outer["uid"], scan.outer["tcid"]) == (92, "rebound")
     assert status(device, ["key", "_uid", "_peer_cid"])["dat"] == [0, 0, 0]
 
@@ -369,15 +428,30 @@ async def test_public_consumer_remains_raw_and_keeps_literal_property_types():
         assert type(unit) is Device
         await unit.bind(key=VECTORS["key"], cipher=CipherV1())
         unit.send = AsyncMock()
-        unit.handle_state_update(hid="362001061898+U-ESP32_GRV2.5.bin", count=0,
-                                 Week="1,3,7", time_range="08:15-19:45", WorkState=3)
+        unit.handle_state_update(
+            hid="362001061898+U-ESP32_GRV2.5.bin", count=0, Week="1,3,7", time_range="08:15-19:45", WorkState=3
+        )
         assert unit.raw_properties["Week"] == "1,3,7"
         assert unit.get_property("WorkState") == 3
         await unit.update_state()
         assert unit.send.call_args.args[0]["pack"]["cols"] == [
-            "WorkState", "count", "border", "JFerr", "doorenable", "doortotal",
-            "host", "ver", "name", "rssi", "hid", "InHid", "OEEPHid", "InHidDownPer",
-            "devinhidownver", "induptype"]
+            "WorkState",
+            "count",
+            "border",
+            "JFerr",
+            "doorenable",
+            "doortotal",
+            "host",
+            "ver",
+            "name",
+            "rssi",
+            "hid",
+            "InHid",
+            "OEEPHid",
+            "InHidDownPer",
+            "devinhidownver",
+            "induptype",
+        ]
     finally:
         unit.close()
 
@@ -387,9 +461,23 @@ async def test_public_consumer_remains_raw_and_keeps_literal_property_types():
 async def test_actual_cli_raw_peer_wlan_context_recovery_and_socket_release(profile):
     root = Path(__file__).resolve().parents[1]
     process = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "gree_emulator", "--profile", profile.id, "--mid", "80261",
-        "--seed", "radar-cli", "--listen", "127.0.0.1", "--port", "0", cwd=root,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        sys.executable,
+        "-m",
+        "gree_emulator",
+        "--profile",
+        profile.id,
+        "--mid",
+        "80261",
+        "--seed",
+        "radar-cli",
+        "--listen",
+        "127.0.0.1",
+        "--port",
+        "0",
+        cwd=root,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
     peer = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     peer.settimeout(1)
     address = None
@@ -397,10 +485,9 @@ async def test_actual_cli_raw_peer_wlan_context_recovery_and_socket_release(prof
         line = await asyncio.wait_for(process.stdout.readline(), 5)
         prefix = b"Listening on 127.0.0.1:"
         assert line.startswith(prefix), line
-        address = ("127.0.0.1", int(line[len(prefix):]))
+        address = ("127.0.0.1", int(line[len(prefix) :]))
         announced = json.loads(await asyncio.wait_for(process.stdout.readline(), 5))
-        local = EmulatedDevice("peer", announced["mac"], announced["name"], "80261",
-                               b"0123456789abcdef", profile, {})
+        local = EmulatedDevice("peer", announced["mac"], announced["name"], "80261", b"0123456789abcdef", profile, {})
 
         async def receive():
             raw, _ = await asyncio.to_thread(peer.recvfrom, 65535)
@@ -428,11 +515,19 @@ async def test_actual_cli_raw_peer_wlan_context_recovery_and_socket_release(prof
         local.key = bound["key"].encode("ascii")
         assert len(local.key) == 16
         assert await ask({"t": "cmd", "opt": ["doortotal"], "p": [257]}) == {
-            "t": "res", "r": 200, "mac": local.mac, "opt": ["doortotal"], "p": [257]}
+            "t": "res",
+            "r": 200,
+            "mac": local.mac,
+            "opt": ["doortotal"],
+            "p": [257],
+        }
         expected_hid = next(row["hid"] for row in VECTORS["builds"] if row["profile"] == profile.id)
         assert (await ask({"t": "status", "cols": ["doortotal", "count", "hid"]}))["dat"] == [1, 0, expected_hid]
         assert await ask({"t": "wlan", "ssid": "synthetic", "psw": "not-a-secret"}, 1) == {
-            "t": "ret", "r": 200, "mac": local.mac}
+            "t": "ret",
+            "r": 200,
+            "mac": local.mac,
+        }
         peer.settimeout(0.15)
         peer.sendto(b'{"t":"pack","t":"pack","pack":"bad"}', address)
         with pytest.raises(socket.timeout):

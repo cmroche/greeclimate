@@ -50,7 +50,8 @@ _INDEX_BY_SHA = {source["sha"]: index for index, source in _BUILDS.items()}
 
 # These are the source-ordered unique first-match names, not a family union.
 # MA170 and MA183 have identical arrays; HR adds four names in its own table.
-_MA_NAMES = tuple("""
+_MA_NAMES = tuple(
+    """
 Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo Health SvSt
 SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor CurTmMin
 TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf DsplySt EnvFun JFErrorCode AssHt SwhFreAir AllErr
@@ -77,13 +78,19 @@ SwhWifi SwhWifiRe SwhWifiCo datDump datRep datFailRe datPeroid subCnt HidDownPer
 ACStupPos SaveGuid NoiseSet RoomLen RoomWid RoomHigh CoolNoise HeatNoise ElcErg ElcGear Elc1Kwh AutoUpdate
 AutoComnCloud lock apssid appsw host name time lat lon vender bc mid model series brand catalog country hid mac
 ver HidSvrVer InHid InHidSvrVer OEEPHid OEEPHidSvrVer DevID MafIdf MidType rssi
-""".split())
+""".split()
+)
 
-_HR_NAMES = tuple(
-    name for name in _MA_NAMES if name != "Dmod"
-)[:_MA_NAMES.index("Dmod")] + (
-    "OutEnvTem", "InEvaTem", "CompressorTem", "CompressorFqy",
-) + _MA_NAMES[_MA_NAMES.index("Dmod"):]
+_HR_NAMES = (
+    tuple(name for name in _MA_NAMES if name != "Dmod")[: _MA_NAMES.index("Dmod")]
+    + (
+        "OutEnvTem",
+        "InEvaTem",
+        "CompressorTem",
+        "CompressorFqy",
+    )
+    + _MA_NAMES[_MA_NAMES.index("Dmod") :]
+)
 
 
 _STRING_GETTERS = {
@@ -98,8 +105,12 @@ _EMPTY_GETTERS = {
 }
 
 _MIDDLE_METADATA = {
-    "host": "synthetic.invalid", "name": "Synthetic module", "time": "2026-01-01 00:00:00",
-    "vender": "", "bc": "", "mid": "",
+    "host": "synthetic.invalid",
+    "name": "Synthetic module",
+    "time": "2026-01-01 00:00:00",
+    "vender": "",
+    "bc": "",
+    "mid": "",
 }
 
 _INITIAL_RAW = {"SetTem": 24, "TemSen": 62}
@@ -140,7 +151,7 @@ def _schedule_integer(text, position=0):
     start = position
     value = 0
     while position < len(text) and "0" <= text[position] <= "9":
-        value = (value * 10 + ord(text[position]) - 48) & 0xffffffff
+        value = (value * 10 + ord(text[position]) - 48) & 0xFFFFFFFF
         position += 1
     if position == start:
         raise InvalidPacket("MF4 schedule numeric token parse failed")
@@ -151,7 +162,7 @@ def _schedule_integer(text, position=0):
             position += 1
         if position == fraction_start:
             raise InvalidPacket("MF4 schedule fraction has no digits")
-    value = (-value if negative else value) & 0xffffffff
+    value = (-value if negative else value) & 0xFFFFFFFF
     return (value if value < (1 << 31) else value - (1 << 32)), position
 
 
@@ -164,11 +175,13 @@ def _schedule_number(value):
 def _schedule_array_numbers(values, count):
     if not isinstance(values, list):
         raise InvalidPacket("MF4 schedule arrays require JSON arrays")
-    source = "[" + ",".join(
-        str(value) if isinstance(value, _NumericToken)
-        else json.dumps(value, separators=(",", ":"))
-        for value in values
-    ) + "]"
+    source = (
+        "["
+        + ",".join(
+            str(value) if isinstance(value, _NumericToken) else json.dumps(value, separators=(",", ":")) for value in values
+        )
+        + "]"
+    )
     if len(source) > 1460:
         raise InvalidPacket("MF4 schedule array exceeds its request bound")
     result, position = [], 0
@@ -191,14 +204,15 @@ def _command_number(index, value):
     for character in token:
         if not "0" <= character <= "9":
             break
-        result = (result * 10 + ord(character) - 48) & 0xffffffff
+        result = (result * 10 + ord(character) - 48) & 0xFFFFFFFF
     return result if result < (1 << 31) else result - (1 << 32)
 
+
 def _text(value, maximum, *, empty=True):
-    if (not isinstance(value, str) or "\0" in value or not empty and not value
-            or len(value.encode("utf-8")) > maximum):
+    if not isinstance(value, str) or "\0" in value or not empty and not value or len(value.encode("utf-8")) > maximum:
         raise InvalidPacket("MF4 text exceeds its bounded source field")
     return value
+
 
 def _source_text(value, maximum):
     if value is None:
@@ -220,8 +234,6 @@ def _identity(inner, fields, fallback):
     return fallback
 
 
-
-
 def _names(index):
     return _MA_NAMES if index in (5, 6) else _HR_NAMES
 
@@ -232,6 +244,7 @@ def _string_fields(index):
 
 def _empty_fields(index):
     return _EMPTY_GETTERS[index]
+
 
 def _source_index(device):
     return _INDEX_BY_SHA[device.profile.source_sha256]
@@ -290,7 +303,7 @@ def _valid_state(index, state):
         if name in ("_wb_dev_mid_buffer",):
             _text(value, 15)
         elif name == "_wb_dev_mid_raw":
-            if type(value) is not int or not 0 <= value <= 0xffffffff:
+            if type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
                 raise ValueError("decoded WB MCU MID input must be uint32")
         elif name == "_wb_dev_mid_retry_count":
             if type(value) is not int or not 0 <= value <= 255:
@@ -310,35 +323,38 @@ def _valid_state(index, state):
             if name == "time":
                 _clock_value(value)
         elif name in ("hr_persist_gate_word", "hr_clock_offset_word"):
-            if (index != 16 or type(value) is not int or not 0 <= value <= 0xffffffff):
+            if index != 16 or type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
                 raise ValueError("MF4 virtual HR clock words must be uint32")
         elif name == "mcu_mid_raw":
-            if type(value) is not int or not 0 <= value <= 0xffffffff:
+            if type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
                 raise ValueError("virtual MCU decoded MID word must be uint32")
         elif name == "gnet_id":
             if type(value) is not int or not 0 <= value <= 255:
                 raise ValueError("virtual GnetID must be uint8")
         elif name == "mcu_mode":
-            if type(value) is not int or not 0 <= value <= 0xffffffff:
+            if type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
                 raise ValueError("virtual MCU mode must be uint32")
         elif name == "ubind_lock":
             if type(value) is not int or not 0 <= value <= 255:
                 raise ValueError("virtual UBind lock word must be uint8")
         elif name == "ubind_word2":
-            if type(value) is not int or not 0 <= value <= 0xffffffff:
+            if type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
                 raise ValueError("virtual UBind second context word must be uint32")
         elif name.startswith("ubind_identity"):
             if not isinstance(value, str) or value and not re.fullmatch(r"[0-9a-fA-F]{12}", value):
                 raise ValueError("virtual UBind identities must be empty or exactly twelve hex digits")
         elif name == "ubind_readouts":
-            if (not isinstance(value, list) or len(value) != 5
-                    or any(type(item) is not int or not 0 <= item <= 65535 for item in value)):
+            if (
+                not isinstance(value, list)
+                or len(value) != 5
+                or any(type(item) is not int or not 0 <= item <= 65535 for item in value)
+            ):
                 raise ValueError("virtual UBind readouts require five uint16 values")
         elif name == "freq_secondary_ready":
             if type(value) is not bool:
                 raise ValueError("virtual secondary frequency timer flag must be boolean")
         elif name == "report_route_word":
-            if type(value) is not int or not 0 <= value <= 0xffffffff:
+            if type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
                 raise ValueError("separate source route comparison word must be uint32")
         elif name == "report_context":
             _text(value, 63, empty=False)
@@ -368,8 +384,7 @@ def _valid_state(index, state):
 
 
 def _primary_version(state, index):
-    if ((index == 5 and state["gnet_id"] != 0)
-            or (index == 6 and state["mcu_mode"] == 2)):
+    if (index == 5 and state["gnet_id"] != 0) or (index == 6 and state["mcu_mode"] == 2):
         return state["companion_ver"]
     return state["dev_ver"]
 
@@ -387,13 +402,20 @@ def _metadata(device):
         state["_wb_dev_mid_buffer"] = emitted_mid
     else:
         emitted_mid = state.get("_wb_dev_mid_buffer", "")
-    return {"mid": emitted_mid, "hid": device.profile.hid,
-            "name": state["name"],
-            "dev_ver": _primary_version(state, _source_index(device)),
-            "bc": state["bc"], "vender": state["vender"],
-            "brand": state["tdev_brand"], "catalog": state["tdev_catalog"],
-            "model": state["tdev_model"], "series": state["tdev_series"],
-            "lock": 0, "index": _source_index(device)}
+    return {
+        "mid": emitted_mid,
+        "hid": device.profile.hid,
+        "name": state["name"],
+        "dev_ver": _primary_version(state, _source_index(device)),
+        "bc": state["bc"],
+        "vender": state["vender"],
+        "brand": state["tdev_brand"],
+        "catalog": state["tdev_catalog"],
+        "model": state["tdev_model"],
+        "series": state["tdev_series"],
+        "lock": 0,
+        "index": _source_index(device),
+    }
 
 
 def _metadata_value(device, name):
@@ -417,18 +439,24 @@ def _metadata_value(device, name):
 def _raw_value(device, name):
     state = device.state
     index = _source_index(device)
-    if (name in _string_fields(index) or name in _empty_fields(index)
-            or name in {"rssi", "MidType", "AppTimer", "AutoUpdate", "lock"}):
+    if (
+        name in _string_fields(index)
+        or name in _empty_fields(index)
+        or name in {"rssi", "MidType", "AppTimer", "AutoUpdate", "lock"}
+    ):
         return state.get("_wb_mf4_cache", {}).get(name, 0)
-    return state.get(name, state.get("_wb_mf4_cache", {}).get(name, 0)) & 0xffff
+    return state.get(name, state.get("_wb_mf4_cache", {}).get(name, 0)) & 0xFFFF
 
 
 def _set_raw(device, name, value):
     state = device.state
-    value &= 0xffff
+    value &= 0xFFFF
     index = _source_index(device)
-    if (name in _string_fields(index) or name in _empty_fields(index)
-            or name in {"rssi", "MidType", "AppTimer", "AutoUpdate", "lock"}):
+    if (
+        name in _string_fields(index)
+        or name in _empty_fields(index)
+        or name in {"rssi", "MidType", "AppTimer", "AutoUpdate", "lock"}
+    ):
         state.setdefault("_wb_mf4_cache", {})[name] = value
     else:
         state[name] = value
@@ -450,10 +478,14 @@ def _reply(device, inner, index, uid=0, peer=""):
         raise InvalidPacket("MF4 response exceeds its source-local JSON scratch bound")
     key = _GENERIC_KEYS[_source_index(device)] if index else device.key
     broadcast = _source_index(device) == 6
-    return Reply({"t": "pack", "i": index, "uid": uid, "cid": device.mac,
-                  "tcid": peer}, inner, key, "aes-ecb-pkcs7",
-                 destination_port=5000 if broadcast else None,
-                 destination_host="255.255.255.255" if broadcast else None)
+    return Reply(
+        {"t": "pack", "i": index, "uid": uid, "cid": device.mac, "tcid": peer},
+        inner,
+        key,
+        "aes-ecb-pkcs7",
+        destination_port=5000 if broadcast else None,
+        destination_host="255.255.255.255" if broadcast else None,
+    )
 
 
 def _client_frame(value):
@@ -461,7 +493,7 @@ def _client_frame(value):
     raw = value.encode("utf-8")
     frame = bytearray(30)
     frame[:4] = b"\x7e\x7e\x12\x6a"
-    frame[4:4 + len(raw)] = raw
+    frame[4 : 4 + len(raw)] = raw
     return bytes(frame)
 
 
@@ -469,14 +501,26 @@ def _context(device):
     state = device.state
     if "_wb_mf4_runtime" not in state:
         state["_wb_mf4_runtime"] = {
-            "timers": [], "schedule_count": 0, "bitmaps": set(),
-            "report_state": 0, "report_active": 0, "report_interval": 0,
-            "freq_time": 0, "report_freq": 0, "lifecycle": {},
+            "timers": [],
+            "schedule_count": 0,
+            "bitmaps": set(),
+            "report_state": 0,
+            "report_active": 0,
+            "report_interval": 0,
+            "freq_time": 0,
+            "report_freq": 0,
+            "lifecycle": {},
             "binary_frames": [bytes(60) for _ in range(5)],
-            "report_client_frame": None, "report_client_pending": False,
-            "pending_client": None, "mode": 2, "clock_time": state["time"],
-            "gnet_key": b"", "bound": False, "upgrade_url": None,
-            "dump_period": 0, "dump_count": 0,
+            "report_client_frame": None,
+            "report_client_pending": False,
+            "pending_client": None,
+            "mode": 2,
+            "clock_time": state["time"],
+            "gnet_key": b"",
+            "bound": False,
+            "upgrade_url": None,
+            "dump_period": 0,
+            "dump_count": 0,
         }
     return state["_wb_mf4_runtime"]
 
@@ -503,11 +547,10 @@ def _clock_value(value):
         return datetime.strptime(value, "%Y-%m-%d %H:%M:%S").strftime("%Y-%m-%d %H:%M:%S")
     except ValueError as error:
         raise InvalidPacket("MF4 virtual clock timestamp is out of range") from error
+
+
 def _clock_seconds(value):
-    return sum(int(part) * scale for part, scale in
-               zip(value[11:].split(":"), (3600, 60, 1)))
-
-
+    return sum(int(part) * scale for part, scale in zip(value[11:].split(":"), (3600, 60, 1)))
 
 
 def _command_values(device, names, values):
@@ -530,8 +573,9 @@ def _command_values(device, names, values):
                 parsed.append((name, _text(value, 255), "ma_time"))
             else:
                 parsed.append((name, _clock_value(value), "clock"))
-        elif (name in ("name", "allname") or (name == "ModelType" and index == 16)
-              or (name == "AppTimer" and type(value) is str)) and type(value) is str:
+        elif (
+            name in ("name", "allname") or (name == "ModelType" and index == 16) or (name == "AppTimer" and type(value) is str)
+        ) and type(value) is str:
             parsed.append((name, _text(value, 255), "metadata"))
         elif name in ("ReportClientID", "allname"):
             raise InvalidPacket(f"MF4 source requires string input for {name}")
@@ -567,20 +611,12 @@ def _apply_command(device, parsed):
             current_second = _clock_seconds(value)
             for record in runtime["timers"]:
                 if record["enable_byte"] == 1:
-                    record["time_delta"] = (
-                        record["hr"] * 3600 + record["min"] * 60 + record["sec"]
-                        - current_second
-                    )
-            runtime["time_persist_requested"] = (
-                device.state["hr_persist_gate_word"] > 0x5b03b45b
-            )
+                    record["time_delta"] = record["hr"] * 3600 + record["min"] * 60 + record["sec"] - current_second
+            runtime["time_persist_requested"] = device.state["hr_persist_gate_word"] > 0x5B03B45B
             if runtime["time_persist_requested"]:
-                elapsed = (datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
-                           - datetime.strptime(old_time, "%Y-%m-%d %H:%M:%S"))
+                elapsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S") - datetime.strptime(old_time, "%Y-%m-%d %H:%M:%S")
                 delta = elapsed.days * 86400 + elapsed.seconds
-                device.state["hr_clock_offset_word"] = (
-                    device.state["hr_clock_offset_word"] + delta
-                ) & 0xffffffff
+                device.state["hr_clock_offset_word"] = (device.state["hr_clock_offset_word"] + delta) & 0xFFFFFFFF
         elif kind == "ma_time":
             runtime = runtime or _context(device)
             runtime["time_config_persist_requested"] = True
@@ -594,7 +630,6 @@ def _apply_command(device, parsed):
             runtime["pending_client"] = value
             runtime["report_client_frame"] = _client_frame(value)
             runtime["report_client_pending"] = True
-
 
 
 def _timer_record(device, inner):
@@ -640,12 +675,18 @@ def _timer_record(device, inner):
 
 def _timer_item(device, record):
     return {
-        "id": record["id"], "name": record["name"],
+        "id": record["id"],
+        "name": record["name"],
         "enable": 1 if record["enable_byte"] == 0 else 0,
         "week": [(record["week_mask"] >> bit) & 1 for bit in range(7)],
-        "hr": record["hr"], "min": record["min"], "sec": record["sec"],
-        "cmd": record["cmd"], "mac": device.mac, "opt": record["opt"],
-        "Pow": record["Pow"], "p": record["p"],
+        "hr": record["hr"],
+        "min": record["min"],
+        "sec": record["sec"],
+        "cmd": record["cmd"],
+        "mac": device.mac,
+        "opt": record["opt"],
+        "Pow": record["Pow"],
+        "p": record["p"],
     }
 
 
@@ -685,7 +726,7 @@ def _schedule(device, inner, kind, uid, peer, index):
             if record["id"] == timer_id:
                 runtime["bitmaps"].discard(timer_id)
                 # Source assigns root.head=matched.next even for a non-head match.
-                del runtime["timers"][:position + 1]
+                del runtime["timers"][: position + 1]
                 break
         return [reply]
     start, count = (_schedule_number(inner.get(name)) for name in ("index", "count"))
@@ -693,19 +734,32 @@ def _schedule(device, inner, kind, uid, peer, index):
         raise InvalidPacket("MF4 schedule pages are bounded and nonnegative")
     runtime = _context(device)
     records = {record["id"]: record for record in runtime["timers"]}
-    items = [_timer_item(device, records[timer_id]) for timer_id in range(start, min(10, start + count))
-             if timer_id in records]
-    return [_reply(device, {"t": "listT", "total": runtime["schedule_count"],
-                            "index": start, "list": items}, index, uid, peer)]
+    items = [
+        _timer_item(device, records[timer_id]) for timer_id in range(start, min(10, start + count)) if timer_id in records
+    ]
+    return [
+        _reply(device, {"t": "listT", "total": runtime["schedule_count"], "index": start, "list": items}, index, uid, peer)
+    ]
 
 
 def _actual_tdev(device):
     identity = _metadata(device)
-    return {"t": "dev", "cid": "", "bc": identity["bc"], "brand": identity["brand"],
-            "catalog": identity["catalog"], "mac": device.mac, "mid": identity["mid"],
-            "model": identity["model"], "name": identity["name"], "lock": identity["lock"],
-            "series": identity["series"], "vender": identity["vender"], "ver": identity["dev_ver"],
-            "hid": device.profile.hid}
+    return {
+        "t": "dev",
+        "cid": "",
+        "bc": identity["bc"],
+        "brand": identity["brand"],
+        "catalog": identity["catalog"],
+        "mac": device.mac,
+        "mid": identity["mid"],
+        "model": identity["model"],
+        "name": identity["name"],
+        "lock": identity["lock"],
+        "series": identity["series"],
+        "vender": identity["vender"],
+        "ver": identity["dev_ver"],
+        "hid": device.profile.hid,
+    }
 
 
 class MF4Handler:
@@ -723,10 +777,16 @@ class MF4Handler:
 
     def advertise(self, device, outer):
         broadcast = self.source_index == 6
-        return [Reply({"t": "pack", "i": 1, "uid": 0, "cid": "", "tcid": ""},
-                      _actual_tdev(device), _GENERIC_KEYS[self.source_index], "aes-ecb-pkcs7",
-                      destination_port=5000 if broadcast else None,
-                      destination_host="255.255.255.255" if broadcast else None)]
+        return [
+            Reply(
+                {"t": "pack", "i": 1, "uid": 0, "cid": "", "tcid": ""},
+                _actual_tdev(device),
+                _GENERIC_KEYS[self.source_index],
+                "aes-ecb-pkcs7",
+                destination_port=5000 if broadcast else None,
+                destination_host="255.255.255.255" if broadcast else None,
+            )
+        ]
 
     def _gnet_scan(self, device, inner, index, uid, peer):
         source = self.source_index
@@ -737,10 +797,16 @@ class MF4Handler:
         values = _metadata(device)
         runtime = _context(device)
         runtime["bound"] = True
-        response = {"t": "UBind", "mid": values["mid"], "ver": device.state["companion_ver"],
-                    "lock": (device.state["ubind_lock"] ^ 0x80) - 0x80,
-                    "devkey": device.key.decode("ascii"),
-                    "hid": device.profile.hid, "GnetID": device.state["gnet_id"], "scene": 0}
+        response = {
+            "t": "UBind",
+            "mid": values["mid"],
+            "ver": device.state["companion_ver"],
+            "lock": (device.state["ubind_lock"] ^ 0x80) - 0x80,
+            "devkey": device.key.decode("ascii"),
+            "hid": device.profile.hid,
+            "GnetID": device.state["gnet_id"],
+            "scene": 0,
+        }
         return [_reply(device, response, index, uid, peer)]
 
     def _ubind_ok(self, device, index, uid, peer):
@@ -753,7 +819,7 @@ class MF4Handler:
         header = bytearray(39)
         header[0:2] = bytes((0x66, 0x69 if mode == 1 else 0x67))
         for offset, identity in zip((4, 10, 16), identities):
-            header[offset:offset + 6] = bytes.fromhex(identity)
+            header[offset : offset + 6] = bytes.fromhex(identity)
         header[22:26] = state["report_route_word"].to_bytes(4, "big")
         header[26:30] = (0 if mode == 1 else state["ubind_word2"]).to_bytes(4, "big")
         header[30] = mode
@@ -784,13 +850,22 @@ class MF4Handler:
         length = len(payload) + 2
         encoded_length = bytearray()
         while length >= 0x80:
-            encoded_length.append((length & 0x7f) | 0x80)
+            encoded_length.append((length & 0x7F) | 0x80)
             length >>= 7
         encoded_length.append(length)
         packet = b"\x00\x01\x00" + bytes(encoded_length) + b"\x01\x00" + payload
-        reply = _reply(device, {"t": "binStatus", "binStatus": base64.b64encode(packet).decode("ascii"),
-                               "header": base64.b64encode(header).decode("ascii"),
-                               "mac": device.mac}, index, uid, peer)
+        reply = _reply(
+            device,
+            {
+                "t": "binStatus",
+                "binStatus": base64.b64encode(packet).decode("ascii"),
+                "header": base64.b64encode(header).decode("ascii"),
+                "mac": device.mac,
+            },
+            index,
+            uid,
+            peer,
+        )
         runtime["bound"] = True
         runtime["bound_pending"] = True
         if client_pending:
@@ -818,16 +893,16 @@ class MF4Handler:
         if declared + 1 > 60 or len(frame) < declared:
             raise InvalidPacket("MF4 binCmd frame exceeds its 60-byte staging and later-copy bound")
         route = device.state["report_route_word"]
-        accept_frequency = report_value is not None and 0x13800 <= route <= 0x138ff
+        accept_frequency = report_value is not None and 0x13800 <= route <= 0x138FF
         stage = bytearray(60)
         stage[:declared] = frame[:declared]
-        stage[0x2b] |= 2
-        stage[7] = 0 if accept_frequency else 0xaf
+        stage[0x2B] |= 2
+        stage[7] = 0 if accept_frequency else 0xAF
         reply = _reply(device, {"t": "res", "r": 200}, index, uid, peer)
         runtime = _context(device)
         runtime["binary_frames"][0] = bytes(stage)
         runtime["request_ready"] = True
-        runtime["report_timer"] = 0x400a
+        runtime["report_timer"] = 0x400A
         if pending_client is not None:
             runtime["pending_client"] = pending_client
             runtime["report_client_frame"] = client_frame
@@ -883,15 +958,14 @@ class MF4Handler:
             if frequency.get("SendFreq") == 1:
                 runtime["request_ready"] = True
                 runtime["report_state"] = 1
-                runtime["report_timer"] = 0x400a
+                runtime["report_timer"] = 0x400A
             if "FreqTime" in frequency:
                 runtime["freq_time"] = frequency["FreqTime"]
                 if device.state.get("freq_secondary_ready", False):
                     runtime["freq_secondary_timer"] = 0x4001
             return []
         if kind == "lifeCycle" and source in (5, 6):
-            staged = {name: _number(inner[name]) & 255
-                      for name in ("LifeCycleFlag", "LifeCycleSwitch") if name in inner}
+            staged = {name: _number(inner[name]) & 255 for name in ("LifeCycleFlag", "LifeCycleSwitch") if name in inner}
             runtime = _context(device)
             runtime["lifecycle"].update(staged)
             if staged:
@@ -909,8 +983,8 @@ class MF4Handler:
             runtime["report_context_prefix"] = prefix
             runtime["report_state"] = 2 if report_anyway else 1
             runtime["report_active"], runtime["report_interval"] = active, interval
-            runtime["report_active_timer"] = (60 * active + 0x4000) & 0xffff
-            runtime["report_interval_timer"] = (60 * interval + 0x4000) & 0xffff
+            runtime["report_active_timer"] = (60 * active + 0x4000) & 0xFFFF
+            runtime["report_interval_timer"] = (60 * interval + 0x4000) & 0xFFFF
             return []
         if kind == "ReportLimit" and source in (5, 6):
             if device.state["report_route_word"] > 255:
@@ -944,7 +1018,7 @@ class MF4Handler:
             runtime = _context(device)
             runtime["heartbeat_ready"] = True
             runtime["heartbeat_failed"] = False
-            runtime["heartbeat_timer"] = 0x403c
+            runtime["heartbeat_timer"] = 0x403C
             return []
         if kind == "networkInfo" and source == 6:
             value = _text(inner.get("gnetkey"), 32, empty=False)
@@ -993,22 +1067,26 @@ class MF4Handler:
             return _schedule(device, inner, kind, uid, peer, index)
         if kind == "bind":
             mac = _identity(inner, ("mac",), device.mac)
-            reply = _reply(device, {"r": 200, "t": "bindok", "mac": mac,
-                                    "key": device.key.decode("ascii")}, index, uid, peer)
+            reply = _reply(device, {"r": 200, "t": "bindok", "mac": mac, "key": device.key.decode("ascii")}, index, uid, peer)
             return [reply]
         if kind == "status":
             names = _columns(inner, "cols", "opt", maximum=64)
             target = _identity(inner, ("mac", "sub"), device.mac)
             values = _read_values(device, names)
-            return [_reply(device, {"t": "dat", "uid": 0, "mac": target,
-                                    "cid": device.mac, "cols": names, "dat": values, "r": 200},
-                           index, uid, peer)]
+            return [
+                _reply(
+                    device,
+                    {"t": "dat", "uid": 0, "mac": target, "cid": device.mac, "cols": names, "dat": values, "r": 200},
+                    index,
+                    uid,
+                    peer,
+                )
+            ]
         if kind == "cmd":
             names = _columns(inner, "cols", "opt", maximum=64)
             target = _identity(inner, ("mac", "sub"), device.mac)
             options, values, parsed = _command_values(device, names, inner.get("p"))
-            reply = _reply(device, {"t": "res", "mac": target, "opt": options,
-                                    "p": values, "r": 200}, index, uid, peer)
+            reply = _reply(device, {"t": "res", "mac": target, "opt": options, "p": values, "r": 200}, index, uid, peer)
             _apply_command(device, parsed)
             return [reply]
         result = self._handle_other(device, inner, kind, index, uid, peer)
@@ -1017,18 +1095,30 @@ class MF4Handler:
 
 PROFILES = (
     Profile(
-        id=_BUILDS[5]["id"], mids=("10001",), hid=_BUILDS[5]["hid"],
-        source_sha256=_BUILDS[5]["sha"], initial_state=_initial_state(5),
-        handler=MF4Handler(5), max_request_bytes=1460,
+        id=_BUILDS[5]["id"],
+        mids=("10001",),
+        hid=_BUILDS[5]["hid"],
+        source_sha256=_BUILDS[5]["sha"],
+        initial_state=_initial_state(5),
+        handler=MF4Handler(5),
+        max_request_bytes=1460,
     ),
     Profile(
-        id=_BUILDS[6]["id"], mids=("10001",), hid=_BUILDS[6]["hid"],
-        source_sha256=_BUILDS[6]["sha"], initial_state=_initial_state(6),
-        handler=MF4Handler(6), max_request_bytes=1460,
+        id=_BUILDS[6]["id"],
+        mids=("10001",),
+        hid=_BUILDS[6]["hid"],
+        source_sha256=_BUILDS[6]["sha"],
+        initial_state=_initial_state(6),
+        handler=MF4Handler(6),
+        max_request_bytes=1460,
     ),
     Profile(
-        id=_BUILDS[16]["id"], mids=("10001",), hid=_BUILDS[16]["hid"],
-        source_sha256=_BUILDS[16]["sha"], initial_state=_initial_state(16),
-        handler=MF4Handler(16), max_request_bytes=1460,
+        id=_BUILDS[16]["id"],
+        mids=("10001",),
+        hid=_BUILDS[16]["hid"],
+        source_sha256=_BUILDS[16]["sha"],
+        initial_state=_initial_state(16),
+        handler=MF4Handler(16),
+        max_request_bytes=1460,
     ),
 )

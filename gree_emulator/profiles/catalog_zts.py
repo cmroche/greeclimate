@@ -18,23 +18,71 @@ HID = "362001068423+ZTS31AV3.10.img"
 SOURCE_SHA256 = "e90804f455d9c6a93e9c56e6b3da6f78f4f64a5ab960bf6fb3b0d9b6bff295a1"
 METADATA = ("host", "ver", "hid", "mid", "rssi", "time", "active")
 UBIND_FIELDS = (
-    "mid", "ver", "devkey", "lock", "hid", "homeId", "devCnt", "roomList",
-    "dis", "scene", "Gnetkey", "province", "city", "domain", "lng", "lat",
-    "GnetID", "idSync", "pairMod", "soVer", "orderID", "nluHost", "nluPort",
+    "mid",
+    "ver",
+    "devkey",
+    "lock",
+    "hid",
+    "homeId",
+    "devCnt",
+    "roomList",
+    "dis",
+    "scene",
+    "Gnetkey",
+    "province",
+    "city",
+    "domain",
+    "lng",
+    "lat",
+    "GnetID",
+    "idSync",
+    "pairMod",
+    "soVer",
+    "orderID",
+    "nluHost",
+    "nluPort",
 )
 # Original39-entry table, not a list of appliance capabilities.
 DISPATCH = {
-    "ubind": 1, "syncdev": 0, "syncdevlist": 0, "status": 0,
-    "binstatus": 0, "dat": 2, "connect": 2, "cmd": 2, "jsoncmd": 2,
-    "hb": 1, "utm": 0, "ret": 0, "res": 0, "devcheck": 0,
-    "upgrade": 2, "updevlist": 0, "jsonstatus": 0, "configstatus": 0,
-    "addtiming": 2, "deletetiming": 2, "updatetiming": 2,
-    "uproominfo": 2, "checksub": 2, "devlistpush": 0, "roomlistpush": 0,
-    "devonlineres": 0, "devonlinedone": 0, "checkresres": 0,
-    "checkresdone": 0, "binsubstatus": 1, "binsubevent": 1,
-    "syncpersistent": 0, "devlistpushres": 0, "485configure": 0,
-    "scenesinglepush": 0, "switchbindpush": 2, "activation": 0,
-    "checksceneexe": 0, "updownflag": 0,
+    "ubind": 1,
+    "syncdev": 0,
+    "syncdevlist": 0,
+    "status": 0,
+    "binstatus": 0,
+    "dat": 2,
+    "connect": 2,
+    "cmd": 2,
+    "jsoncmd": 2,
+    "hb": 1,
+    "utm": 0,
+    "ret": 0,
+    "res": 0,
+    "devcheck": 0,
+    "upgrade": 2,
+    "updevlist": 0,
+    "jsonstatus": 0,
+    "configstatus": 0,
+    "addtiming": 2,
+    "deletetiming": 2,
+    "updatetiming": 2,
+    "uproominfo": 2,
+    "checksub": 2,
+    "devlistpush": 0,
+    "roomlistpush": 0,
+    "devonlineres": 0,
+    "devonlinedone": 0,
+    "checkresres": 0,
+    "checkresdone": 0,
+    "binsubstatus": 1,
+    "binsubevent": 1,
+    "syncpersistent": 0,
+    "devlistpushres": 0,
+    "485configure": 0,
+    "scenesinglepush": 0,
+    "switchbindpush": 2,
+    "activation": 0,
+    "checksceneexe": 0,
+    "updownflag": 0,
 }
 
 
@@ -45,8 +93,7 @@ def _integer(value):
 
 
 def _text(value, capacity):
-    if (not isinstance(value, str) or len(value.encode()) >= capacity
-            or any(ord(char) < 32 for char in value)):
+    if not isinstance(value, str) or len(value.encode()) >= capacity or any(ord(char) < 32 for char in value):
         raise InvalidPacket("ZTS requires a bounded printable string")
     return value
 
@@ -76,9 +123,13 @@ def _rooms(value, *, ids=True):
         if not isinstance(item, dict):
             raise InvalidPacket("ZTS room must be an object")
         fields = _members(item)
-        rooms.append({"id": (_integer(fields.get("id")) & 0xffffffff) if ids else 0,
-                      "sId": _integer(fields.get("sid")) & 0xffffffff,
-                      "name": _text(fields.get("name"), 128)})
+        rooms.append(
+            {
+                "id": (_integer(fields.get("id")) & 0xFFFFFFFF) if ids else 0,
+                "sId": _integer(fields.get("sid")) & 0xFFFFFFFF,
+                "name": _text(fields.get("name"), 128),
+            }
+        )
     return rooms
 
 
@@ -124,9 +175,22 @@ def _switch_name(action):
 
 
 def _peer(mac):
-    return {"mac": mac, "role": 0, "key": "", "mid": "", "ver": "", "hid": "",
-            "lock": 0, "scene": 0, "roomId": 0, "macId": 0, "name": "", "vender": "",
-            "online": 0, "RSSI": 0}
+    return {
+        "mac": mac,
+        "role": 0,
+        "key": "",
+        "mid": "",
+        "ver": "",
+        "hid": "",
+        "lock": 0,
+        "scene": 0,
+        "roomId": 0,
+        "macId": 0,
+        "name": "",
+        "vender": "",
+        "online": 0,
+        "RSSI": 0,
+    }
 
 
 def _put_peer(state, peer):
@@ -151,12 +215,11 @@ def _import_record(item, state, *, adapt):
     if not mac:
         raise InvalidPacket("ZTS device record requires an identity")
     peer = state.get("_peers", {}).get(mac, _peer(mac))
-    for name, capacity in (("mid", 16), ("hid", 40), ("key", 17), ("ver", 16),
-                           ("vender", 16), ("name", 128)):
+    for name, capacity in (("mid", 16), ("hid", 40), ("key", 17), ("ver", 16), ("vender", 16), ("name", 128)):
         peer[name] = _text(fields.get(name), capacity)
     if len(peer["key"]) not in (0, 16) or not peer["key"].isascii():
         raise InvalidPacket("ZTS imported key must be empty or contain16 ASCII bytes")
-    peer["roomId"] = _integer(fields.get("roomid")) & 0xffffffff
+    peer["roomId"] = _integer(fields.get("roomid")) & 0xFFFFFFFF
     if "macid" in fields:
         peer["macId"] = _integer(fields["macid"]) & 65535
     if adapt and peer["role"] not in (1, 2):
@@ -172,13 +235,11 @@ def _reply(device, inner, peer, selector, msg_id):
     else:
         if selector == 0 and len(peer["key"]) != 16:
             raise InvalidPacket("ZTS response has no registered private key")
-        outer = {"t": "pack", "i": selector, "cid": device.mac,
-                 "tcid": peer["mac"], "msgId": msg_id}
+        outer = {"t": "pack", "i": selector, "cid": device.mac, "tcid": peer["mac"], "msgId": msg_id}
         if peer["role"] == 3:
             # Explicit synthetic connected-network state, not an actual cloud link.
             outer["enNet"] = 0
-        reply = Reply(outer, inner, GENERIC_KEY if selector == 1 else peer["key"].encode(),
-                      CODEC, destination_port=port)
+        reply = Reply(outer, inner, GENERIC_KEY if selector == 1 else peer["key"].encode(), CODEC, destination_port=port)
     # Deliberate safe model bound, not the source's expanding response buffer.
     if len(encode_reply(reply)) > 65507:
         raise InvalidPacket("ZTS reply exceeds UDP payload capacity")
@@ -191,16 +252,22 @@ def _persist_page(state, selector, index):
         # Separate CAN/485 linking lists require companion enumeration input.
         selected = []
     else:
-        selected = [item for item in records if (
-            (0 <= selector < 15 and item["role"] == selector)
-            or (selector == 50 and item["role"] in (3, 6))
-            or (selector == 52 and item["role"] in (3, 6, 9))
-            or (selector == 70 and item["role"] == 4 and item["mid"] == "80501"))]
+        selected = [
+            item
+            for item in records
+            if (
+                (0 <= selector < 15 and item["role"] == selector)
+                or (selector == 50 and item["role"] in (3, 6))
+                or (selector == 52 and item["role"] in (3, 6, 9))
+                or (selector == 70 and item["role"] == 4 and item["mid"] == "80501")
+            )
+        ]
     if index >= len(selected):
         return None, len(selected)
-    page = [{name: item[name] for name in
-             ("mac", "macId", "name", "roomId", "mid", "hid", "key", "ver", "vender")}
-            for item in selected[index:index + 10]]
+    page = [
+        {name: item[name] for name in ("mac", "macId", "name", "roomId", "mid", "hid", "key", "ver", "vender")}
+        for item in selected[index : index + 10]
+    ]
     return {"t": "devListPush", "i": index, "sum": len(selected), "devList": page}, len(selected)
 
 
@@ -221,7 +288,7 @@ class ZtsHost:
             # Synthetic Linux times() clock at100Hz; original threshold9001 ticks.
             for peer in state.get("_peers", {}).values():
                 if peer["role"] in (3, 8, 9, 11):
-                    elapsed = (int(now * 100) - int(peer.get("hb_ticks", 0) * 100)) & 0xffffffff
+                    elapsed = (int(now * 100) - int(peer.get("hb_ticks", 0) * 100)) & 0xFFFFFFFF
                     peer["online"] = int(elapsed < 9001)
             state["_hb_next"] = now + 46
         sync_cid = state.get("_sync_retry")
@@ -234,8 +301,7 @@ class ZtsHost:
                     state["_sync_previous"], state["_sync_repeats"] = count, 0
                 peer = state.get("_peers", {}).get(sync_cid)
                 if peer is not None and "_address" in peer:
-                    reply = _reply(device, {"t": "syncDev", "cid": device.mac, "i": count},
-                                   peer, 0, state.get("_msgId", 0))
+                    reply = _reply(device, {"t": "syncDev", "cid": device.mac, "i": count}, peer, 0, state.get("_msgId", 0))
                     result.append((reply, peer["_address"]))
                 state["_sync_next"] = now + 1
             else:
@@ -307,12 +373,24 @@ class ZtsHost:
             peer["role"] = 5
         mini_input = peer["role"] == 5
         authorized = peer["role"] == 5 and (
-            state["matching"] in (2, 3)
-            or bool(state["Gnetkey"]) and fields.get("gnetkey") == state["Gnetkey"])
-        strings = {"mid": 16, "ver": 16, "devkey": 17, "hid": 40,
-                   "dis": 33, "Gnetkey": 9, "province": 64, "city": 64,
-                   "domain": 64, "lng": 64, "lat": 64, "soVer": 128,
-                   "orderID": 64, "nluHost": 33}
+            state["matching"] in (2, 3) or bool(state["Gnetkey"]) and fields.get("gnetkey") == state["Gnetkey"]
+        )
+        strings = {
+            "mid": 16,
+            "ver": 16,
+            "devkey": 17,
+            "hid": 40,
+            "dis": 33,
+            "Gnetkey": 9,
+            "province": 64,
+            "city": 64,
+            "domain": 64,
+            "lng": 64,
+            "lat": 64,
+            "soVer": 128,
+            "orderID": 64,
+            "nluHost": 33,
+        }
         values = {}
         for name in UBIND_FIELDS:
             key = name.lower()
@@ -334,7 +412,7 @@ class ZtsHost:
             if name in values:
                 peer[name] = values[name] & 255
         if "devCnt" in values:
-            state["_miniproCnt"] = values["devCnt"] & 0xffffffff
+            state["_miniproCnt"] = values["devCnt"] & 0xFFFFFFFF
             state["_miniprocurCnt"] = 0
         if state["nluinfo_flag"] != 1:
             if "nluPort" in values:
@@ -343,12 +421,11 @@ class ZtsHost:
             if "nluHost" in values:
                 state["nluHost"] = values["nluHost"]
         if authorized:
-            for name in ("homeId", "roomList", "Gnetkey", "province", "city", "domain",
-                         "lng", "lat", "GnetID", "orderID"):
+            for name in ("homeId", "roomList", "Gnetkey", "province", "city", "domain", "lng", "lat", "GnetID", "orderID"):
                 if name in ("province", "city", "domain", "lng", "lat", "orderID") and values.get(name) == "":
                     continue
                 if name in values:
-                    state[name] = values[name] & 0xffffffff if name in ("homeId", "GnetID") else values[name]
+                    state[name] = values[name] & 0xFFFFFFFF if name in ("homeId", "GnetID") else values[name]
             if "dis" in values:
                 state["host"] = values["dis"]
         if peer["role"] != 5:
@@ -369,16 +446,20 @@ class ZtsHost:
         peer["hb_ticks"] = monotonic()
         _put_peer(state, peer)
         peers = state["_peers"]
-        response = {"t": "UBindok", "mac": device.mac, "mid": "70501", "hid": HID,
-                    "ver": "V3.2.MF"}
+        response = {"t": "UBindok", "mac": device.mac, "mid": "70501", "hid": HID, "ver": "V3.2.MF"}
         if peer["role"] == 5:
-            response.update(orderID=state["orderID"], fastconMac=device.mac,
-                            key=peer["key"], devCnt=len(peers) - 1, Gnetkey=state["Gnetkey"])
+            response.update(
+                orderID=state["orderID"],
+                fastconMac=device.mac,
+                key=peer["key"],
+                devCnt=len(peers) - 1,
+                Gnetkey=state["Gnetkey"],
+            )
             if values.get("idSync") == 1:
                 response["fIdList"] = [state.get("GnetID", 0)] + [
-                    item["macId"] for item in peers.values() if item["role"] in (4, 6)]
-                response["bIdList"] = [
-                    item["macId"] for item in peers.values() if item["role"] == 3 and item["macId"]]
+                    item["macId"] for item in peers.values() if item["role"] in (4, 6)
+                ]
+                response["bIdList"] = [item["macId"] for item in peers.values() if item["role"] == 3 and item["macId"]]
             if not state["activation"] and state["Gnetkey"] and state["matching"] in (2, 3):
                 response["enable"] = 1
             response["mappVer"] = 0
@@ -409,8 +490,7 @@ class ZtsHost:
             if kind == "DeleteTiming":
                 if not multi:
                     # Original ordinary delete succeeds even when the node is absent.
-                    state.setdefault("_timers", {})[mac] = [
-                        record for record in records if record["timeid"] != tid]
+                    state.setdefault("_timers", {})[mac] = [record for record in records if record["timeid"] != tid]
                     result = 200
                 # Original multi-switch caller passes NULL, rejected by its callee.
             elif kind in ("AddTiming", "UpdateTiming"):
@@ -418,8 +498,9 @@ class ZtsHost:
                     values = {name: _integer(fields[name]) for name in ("mday", "hour", "min", "enable")}
                     action = deepcopy(fields["action"])
                     switch = _switch_name(action) if multi else None
-                    match = next((record for record in records
-                                  if record["timeid"] == tid and record["switch"] == switch), None)
+                    match = next(
+                        (record for record in records if record["timeid"] == tid and record["switch"] == switch), None
+                    )
                     if not multi or switch is not None:
                         if kind == "UpdateTiming":
                             if match is not None:
@@ -427,24 +508,33 @@ class ZtsHost:
                                 result = 200
                         else:
                             config = state["mid_config"]
-                            entry = next((value for mid, value in (config or {}).items()
-                                          if mid.lower() == target["mid"].lower()), None)
+                            entry = next(
+                                (value for mid, value in (config or {}).items() if mid.lower() == target["mid"].lower()), None
+                            )
                             limit = -1 if entry is None else entry.get("timers_max", 5)
                             if values["mday"] < 128 and limit > 0:
                                 if match is not None:
                                     result = 501
-                                elif sum(record["switch"] == switch for record in records) >= state.get("_timer_limits", {}).get(mac, limit):
+                                elif sum(record["switch"] == switch for record in records) >= state.get(
+                                    "_timer_limits", {}
+                                ).get(mac, limit):
                                     result = 503
                                 elif state.get("_timer_multi", {}).get(mac, multi) == multi:
                                     state.setdefault("_timer_limits", {}).setdefault(mac, limit)
                                     state.setdefault("_timer_multi", {})[mac] = multi
-                                    state.setdefault("_timers", {}).setdefault(mac, []).append({
-                                        "timeid": tid, **values, "action": action, "switch": switch})
+                                    state.setdefault("_timers", {}).setdefault(mac, []).append(
+                                        {"timeid": tid, **values, "action": action, "switch": switch}
+                                    )
                                     result = 200
         plain = {"t": "tres", "r": result, "timeid": tid, "mac": mac}
-        return {"type": 0, "topic": f"TimerRsp/{device.mac}/{sender}",
-                "payload": {"mac": device.mac, "plaintext": plain},
-                "source": "host", "cmd": "data", "retain": False}
+        return {
+            "type": 0,
+            "topic": f"TimerRsp/{device.mac}/{sender}",
+            "payload": {"mac": device.mac, "plaintext": plain},
+            "source": "host",
+            "cmd": "data",
+            "retain": False,
+        }
 
     def _status(self, device, state, request, fields, peer):
         target = fields.get("mac", fields.get("sub"))
@@ -478,16 +568,27 @@ class ZtsHost:
         if target is None:
             raise InvalidPacket("ZTS status requires mac/sub or list")
         _text(target, 17)
-        values = {"host": state["host"], "ver": peer["ver"], "hid": peer["hid"],
-                  "mid": peer["mid"], "time": state["time"], "active": state["active"]}
+        values = {
+            "host": state["host"],
+            "ver": peer["ver"],
+            "hid": peer["hid"],
+            "mid": peer["mid"],
+            "time": state["time"],
+            "active": state["active"],
+        }
         if target == device.mac:
             values.update(ver="V3.2.MF", hid=HID, mid="70501")
         if peer["role"] == 3:
             values["rssi"] = peer.get("RSSI", 0)
         # Source cols lookup is case-sensitive, unlike ordinary object members.
         columns = [name for name in _names(request.get("cols", [])) if name in values]
-        return {"mac": device.mac if target == device.mac else peer["mac"],
-                "cols": columns, "dat": [values[name] for name in columns], "t": "dat", "r": 200}
+        return {
+            "mac": device.mac if target == device.mac else peer["mac"],
+            "cols": columns,
+            "dat": [values[name] for name in columns],
+            "t": "dat",
+            "r": 200,
+        }
 
     def handle(self, device, outer, *, address=None):
         if outer.get("t") != "pack":
@@ -499,7 +600,7 @@ class ZtsHost:
         selector = _integer(fields.get("i"))
         if selector not in (0, 1, 2):
             raise InvalidPacket("unsupported ZTS key selector")
-        msg_id = _integer(fields.get("msgid")) & 0xffffffff
+        msg_id = _integer(fields.get("msgid")) & 0xFFFFFFFF
         state = deepcopy(device.state)
         stored = state.get("_peers", {}).get(cid)
         if selector == 0 and stored is None:
@@ -547,8 +648,7 @@ class ZtsHost:
             if members["t"] == "jsonCmd":
                 response = {"t": "res", "r": 200, "mac": target["mac"]}
             else:
-                response = {"t": "res", "r": 200 if target["online"] == 1 else 405,
-                            "opt": options, "p": deepcopy(values)}
+                response = {"t": "res", "r": 200 if target["online"] == 1 else 405, "opt": options, "p": deepcopy(values)}
                 if "mac" in members:
                     response["mac"] = _text(members["mac"], 17)
                 elif "sub" in members:
@@ -582,8 +682,7 @@ class ZtsHost:
                     raise InvalidPacket("ZTS updown entry must be an object")
                 item = _members(item)
                 if "sub" in item:
-                    results.append({"mac": _text(item["sub"], 17), "r": 200,
-                                    "reqId": _text(item.get("reqid"), 64)})
+                    results.append({"mac": _text(item["sub"], 17), "r": 200, "reqId": _text(item.get("reqid"), 64)})
             state["_updown_request_id"] = request_id
             peer["data"] = {"t": "updownFlagRes", "r": results}
             response = peer["data"]
@@ -693,7 +792,7 @@ class ZtsHost:
                         continue
                     record = dict(item)
                     if request.get("pairMod") == 1:
-                        room_id = _integer(record.get("roomId")) & 0xffffffff
+                        room_id = _integer(record.get("roomId")) & 0xFFFFFFFF
                         record["roomId"] = -1
                         for room in state.get("roomList", []):
                             if not room["name"]:
@@ -716,8 +815,7 @@ class ZtsHost:
                 state["_miniprocurCnt"] = index + len(listing)
             count, total = state.get("_miniprocurCnt", 0), state.get("_miniproCnt", 0)
             if count < total:
-                response = {"t": "devListPushRes", "i": index,
-                            "num": state.get("_devlist_size", 0), "sum": total}
+                response = {"t": "devListPushRes", "i": index, "num": state.get("_devlist_size", 0), "sum": total}
             else:
                 response = {"t": "syncDone", "mac": device.mac, "sum": count}
                 # Direct response plus the original event loop's ten syncDone sends.
@@ -768,14 +866,22 @@ class ZtsHost:
             for item in records[index:]:
                 if item["mac"] == cid or item["role"] == 5:
                     continue
-                result.append({name: item.get(name, "") for name in
-                               ("mac", "macId", "name", "roomId", "mid", "hid", "key", "ver", "vender", "online")})
+                result.append(
+                    {
+                        name: item.get(name, "")
+                        for name in ("mac", "macId", "name", "roomId", "mid", "hid", "key", "ver", "vender", "online")
+                    }
+                )
                 if len(result) == 10:
                     break
-            response = {"t": "syncDevList", "i": index,
-                        "sum": (len(records) - 1 if peer["role"] == 5 else
-                                len(records) - any(item["role"] == 5 for item in records) - 1),
-                        "devList": result}
+            response = {
+                "t": "syncDevList",
+                "i": index,
+                "sum": (
+                    len(records) - 1 if peer["role"] == 5 else len(records) - any(item["role"] == 5 for item in records) - 1
+                ),
+                "devList": result,
+            }
         elif kind == "roomlistpush":
             if peer["role"] != 5 or members["t"] != "roomListPush":
                 return []
@@ -787,7 +893,7 @@ class ZtsHost:
                 state["roomList"], state["_room_count"] = [], 0
             count = state.get("_room_count", 0)
             if index == count:
-                rooms = rooms[:200 - count]
+                rooms = rooms[: 200 - count]
                 state.setdefault("roomList", []).extend(rooms)
                 count += len(rooms)
                 state["_room_count"] = count
@@ -811,11 +917,14 @@ class ZtsHost:
                 for mac in _names(request.get(name)):
                     if mac in state.get("_peers", {}):
                         state["_peers"][mac]["online"] = online
-            records = [item for item in state.get("_peers", {}).values()
-                       if item["role"] not in (0, 3, 5, 9, 11)]
-            response = {"t": "connect", "online": 0, "mac": device.mac,
-                        "onlineSub": [item["mac"] for item in records if item.get("online") == 1],
-                        "offlineSub": [item["mac"] for item in records if item.get("online") != 1]}
+            records = [item for item in state.get("_peers", {}).values() if item["role"] not in (0, 3, 5, 9, 11)]
+            response = {
+                "t": "connect",
+                "online": 0,
+                "mac": device.mac,
+                "onlineSub": [item["mac"] for item in records if item.get("online") == 1],
+                "offlineSub": [item["mac"] for item in records if item.get("online") != 1],
+            }
             reply_selector = 1
         elif kind == "syncpersistent":
             oper = _integer(members.get("oper"))
@@ -857,17 +966,25 @@ class ZtsHost:
                 state["_online_index"] = index
                 records = list(state.get("_peers", {}).values())
                 if index < len(records) - 1:
-                    page = [item for item in records[index:index + 100] if item["role"] not in (0, 5)]
-                    response = {"t": "DevOnlinePush",
-                                "online": [item["mac"] for item in page if item["online"] == 1],
-                                "offline": [item["mac"] for item in page if item["online"] != 1],
-                                "sum": len(records) - 1, "i": index}
+                    page = [item for item in records[index : index + 100] if item["role"] not in (0, 5)]
+                    response = {
+                        "t": "DevOnlinePush",
+                        "online": [item["mac"] for item in page if item["online"] == 1],
+                        "offline": [item["mac"] for item in page if item["online"] != 1],
+                        "sum": len(records) - 1,
+                        "i": index,
+                    }
             else:
                 state["_check_index"] = index
                 failed = state.get("_check_failed", [])
                 if index < len(failed) or not failed:
-                    response = {"t": "CheckResPush", "failDev": failed[index:index + 100],
-                                "i": index, "sum": len(failed), "checkId": state.get("_check_id", 0)}
+                    response = {
+                        "t": "CheckResPush",
+                        "failDev": failed[index : index + 100],
+                        "i": index,
+                        "sum": len(failed),
+                        "checkId": state.get("_check_id", 0),
+                    }
             if response is not None:
                 peer["data"] = response
                 if peer["role"] == 5:
@@ -892,11 +1009,14 @@ class ZtsHost:
             # Remaining operations require selected plugins, scene/board services
             # or vendor OTA work; never substitute a companion success.
             return []
-        replies = [] if response is None else [
-            _reply(device, response, peer, reply_selector, msg_id) for _ in range(repeat)]
+        replies = [] if response is None else [_reply(device, response, peer, reply_selector, msg_id) for _ in range(repeat)]
         replies.extend(_reply(device, item, peer, 0, msg_id) for item in extra)
-        if (address is not None and selector != 2 and cid in state.get("_peers", {})
-                and (kind != "ubind" or response is not None)):
+        if (
+            address is not None
+            and selector != 2
+            and cid in state.get("_peers", {})
+            and (kind != "ubind" or response is not None)
+        ):
             peer["_address"] = address
         state["_msgId"] = msg_id
         device.advance(monotonic())
@@ -904,10 +1024,26 @@ class ZtsHost:
         return replies
 
 
-PROFILES = (Profile(
-    "sim-zts31a-v310-host", ("70501",), HID, SOURCE_SHA256,
-    {"host": "synthetic.invalid", "time": "2026-01-01 00:00:00", "active": 0,
-     "matching": 2, "activation": 0, "Gnetkey": "", "orderID": "synthetic-zts31a", "mid_config": None,
-     "nluHost": "", "nluPort": 0, "nluinfo_flag": 0},
-    ZtsHost(), max_request_bytes=5120,
-),)
+PROFILES = (
+    Profile(
+        "sim-zts31a-v310-host",
+        ("70501",),
+        HID,
+        SOURCE_SHA256,
+        {
+            "host": "synthetic.invalid",
+            "time": "2026-01-01 00:00:00",
+            "active": 0,
+            "matching": 2,
+            "activation": 0,
+            "Gnetkey": "",
+            "orderID": "synthetic-zts31a",
+            "mid_config": None,
+            "nluHost": "",
+            "nluPort": 0,
+            "nluinfo_flag": 0,
+        },
+        ZtsHost(),
+        max_request_bytes=5120,
+    ),
+)

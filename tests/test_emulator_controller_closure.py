@@ -1,4 +1,5 @@
 """Complete finite DV namespaces, source/raw versus synthetic readout boundaries."""
+
 import json
 from pathlib import Path
 
@@ -8,27 +9,40 @@ from gree_emulator.profiles import controller as controller_profile
 from gree_emulator.wire import InvalidPacket
 from tests.test_emulator_dv302 import controller, exchange, poll
 
-VECTORS = json.loads((Path(__file__).parent / "fixtures" / "emulator"
-                      / "controller-closure_research.json").read_text())
+VECTORS = json.loads((Path(__file__).parent / "fixtures" / "emulator" / "controller-closure_research.json").read_text())
 PROFILES = tuple(VECTORS["sources"])
 
 
 @pytest.mark.parametrize("profile", PROFILES)
 def test_complete_source_getter_table(profile):
     device = controller(profile)
-    expected = {**VECTORS["string_metadata"], **VECTORS["numeric_metadata"],
-                **VECTORS["scalar_initial"], "mac": device.mac, "mid": "3018",
-                "hid": device.profile.hid, "name": device.name,
-                **{name: 0 for name in VECTORS["raw_readouts"]}}
+    expected = {
+        **VECTORS["string_metadata"],
+        **VECTORS["numeric_metadata"],
+        **VECTORS["scalar_initial"],
+        "mac": device.mac,
+        "mid": "3018",
+        "hid": device.profile.hid,
+        "name": device.name,
+        **{name: 0 for name in VECTORS["raw_readouts"]},
+    }
     assert len(expected) + len(VECTORS["empty_metadata"]) == 103
     for name, value in expected.items():
         assert poll(device, [name, name]) == {
-            "t": "dat", "r": 200, "mac": device.mac,
-            "cols": [name, name], "dat": [value, value]}
+            "t": "dat",
+            "r": 200,
+            "mac": device.mac,
+            "cols": [name, name],
+            "dat": [value, value],
+        }
     for name in VECTORS["empty_metadata"]:
         assert poll(device, [name, "Pow", name]) == {
-            "t": "dat", "r": 200, "mac": device.mac,
-            "cols": [name, "Pow", name], "dat": [0]}
+            "t": "dat",
+            "r": 200,
+            "mac": device.mac,
+            "cols": [name, "Pow", name],
+            "dat": [0],
+        }
     assert poll(device, VECTORS["unknown"])["cols"] == []
 
 
@@ -38,8 +52,7 @@ def test_complete_scalar_commands_keep_requested_ack_and_byte_storage(profile, n
     device = controller(profile)
     values = [0, limit]
     reply = exchange(device, {"t": "cmd", "opt": [name, name], "p": values})
-    assert reply == {"t": "res", "r": 200, "opt": [name, name],
-                     "p": values, "val": values}
+    assert reply == {"t": "res", "r": 200, "opt": [name, name], "p": values, "val": values}
     stored = VECTORS["scalar_initial"][name] if name in VECTORS["no_store"] else limit & 255
     assert poll(device, [name, name])["dat"] == [stored, stored]
     assert poll(controller(profile), [name])["dat"] == [VECTORS["scalar_initial"][name]]
@@ -81,14 +94,12 @@ def test_v401_metadata_final_text_and_source_host_no_store():
 def test_exact_capacity_count_precedes_whitelist_filtering(profile):
     device = controller(profile)
     assert poll(device, ["Pow"] * 49)["dat"] == [0] * 49
-    assert poll(device, ["Pow"] * 49 + ["Unknown"]) == {
-        "t": "dat", "r": 200, "mac": device.mac, "cols": [], "dat": []}
+    assert poll(device, ["Pow"] * 49 + ["Unknown"]) == {"t": "dat", "r": 200, "mac": device.mac, "cols": [], "dat": []}
     reply = exchange(device, {"t": "cmd", "opt": ["Pow"] * 50, "p": [1] * 50})
     assert reply == {"t": "res", "r": 200, "opt": [], "p": [], "val": []}
     assert poll(device, ["Pow"])["dat"] == [1]
     before = dict(device.state), device.last_step
-    for inner in ({"t": "status", "mac": device.mac, "cols": ["Pow"] * 51},
-                  {"t": "cmd", "opt": ["Pow"] * 51, "p": [0] * 51}):
+    for inner in ({"t": "status", "mac": device.mac, "cols": ["Pow"] * 51}, {"t": "cmd", "opt": ["Pow"] * 51, "p": [0] * 51}):
         with pytest.raises(InvalidPacket):
             exchange(device, inner)
         assert (device.state, device.last_step) == before

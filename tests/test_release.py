@@ -10,9 +10,20 @@ VALIDATOR = Path(__file__).resolve().parents[1] / ".github/scripts/validate-rele
 
 def git(repo, *args):
     return subprocess.check_output(
-        ["git", "-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false",
-         "-c", "user.name=Release Test", "-c", "user.email=release@example.invalid", *args],
-        cwd=repo, text=True
+        [
+            "git",
+            "-c",
+            "tag.gpgsign=false",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=Release Test",
+            "-c",
+            "user.email=release@example.invalid",
+            *args,
+        ],
+        cwd=repo,
+        text=True,
     ).strip()
 
 
@@ -27,9 +38,7 @@ def release_repo(tmp_path):
 
 
 def validate(repo, tag):
-    return subprocess.run(
-        [sys.executable, str(VALIDATOR), tag], cwd=repo, text=True, capture_output=True
-    )
+    return subprocess.run([sys.executable, str(VALIDATOR), tag], cwd=repo, text=True, capture_output=True)
 
 
 @pytest.mark.parametrize("tag_options", [[], ["-a", "-m", "Release"]])

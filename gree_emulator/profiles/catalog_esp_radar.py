@@ -17,15 +17,52 @@ GENERIC_KEY = b"a3K8Bx%2r8Y7#xDh"
 CODEC = "aes-ecb-pkcs7"
 
 COMMON_COLUMNS = (
-    "WorkState", "count", "border", "JFerr", "doorenable", "doortotal", "borderlist",
-    "host", "ver", "name", "rssi", "hid", "InHid", "OEEPHid", "InHidDownPer",
-    "devinhidownver", "induptype",
+    "WorkState",
+    "count",
+    "border",
+    "JFerr",
+    "doorenable",
+    "doortotal",
+    "borderlist",
+    "host",
+    "ver",
+    "name",
+    "rssi",
+    "hid",
+    "InHid",
+    "OEEPHid",
+    "InHidDownPer",
+    "devinhidownver",
+    "induptype",
 )
 LATE_COLUMNS = (
-    "WorkState", "count", "NumPerson", "Rule", "Week", "timeStatus", "alarmMethod",
-    "recStatus", "alarmInterval", "time_range", "border", "JFerr", "doorenable",
-    "doortotal", "borderlist", "installtype", "setinstalltype", "host", "ver", "name",
-    "rssi", "hid", "InHid", "OEEPHid", "InHidDownPer", "devinhidownver", "induptype",
+    "WorkState",
+    "count",
+    "NumPerson",
+    "Rule",
+    "Week",
+    "timeStatus",
+    "alarmMethod",
+    "recStatus",
+    "alarmInterval",
+    "time_range",
+    "border",
+    "JFerr",
+    "doorenable",
+    "doortotal",
+    "borderlist",
+    "installtype",
+    "setinstalltype",
+    "host",
+    "ver",
+    "name",
+    "rssi",
+    "hid",
+    "InHid",
+    "OEEPHid",
+    "InHidDownPer",
+    "devinhidownver",
+    "induptype",
 )
 _STRING_COMMANDS = frozenset(("ReportClientID", "time_range", "time", "host", "Week"))
 
@@ -56,8 +93,7 @@ class Radar:
     def _boundary(self, state):
         if not self.late and not state.get("border", 0):
             return [" "]
-        doors = [{"x": 0.0, "y": 0.0, "doorposition": 0}
-                 for _ in range(state.get("doortotal", 0))]
+        doors = [{"x": 0.0, "y": 0.0, "doorposition": 0} for _ in range(state.get("doortotal", 0))]
         result = {}
         install = state.get("installtype", 0)
         if install == 1:
@@ -103,25 +139,41 @@ class Radar:
         return {"t": "pack", "i": index, "uid": uid, "cid": device.mac, "tcid": cid}
 
     def _reply(self, device, outer, inner, index=0):
-        reply = Reply(self._outer(device, outer, index), inner,
-                      GENERIC_KEY if index else device.key, CODEC)
+        reply = Reply(self._outer(device, outer, index), inner, GENERIC_KEY if index else device.key, CODEC)
         if len(encode_reply(reply)) >= 1024:
             raise InvalidPacket("radar reply exceeds native work buffer")
         return [reply]
 
     def advertise(self, device, outer):
-        return self._reply(device, outer if outer.get("t") == "pack" else {}, {
-            "t": "dev", "cid": device.mac, "bc": "gree", "brand": "gree", "catalog": "gree",
-            "mac": device.mac, "mid": "80261", "model": "gree", "series": "gree",
-            "name": device.name, "vender": "1", "ver": "V3.0.0", "lock": 0,
-        }, 1)
+        return self._reply(
+            device,
+            outer if outer.get("t") == "pack" else {},
+            {
+                "t": "dev",
+                "cid": device.mac,
+                "bc": "gree",
+                "brand": "gree",
+                "catalog": "gree",
+                "mac": device.mac,
+                "mid": "80261",
+                "model": "gree",
+                "series": "gree",
+                "name": device.name,
+                "vender": "1",
+                "ver": "V3.0.0",
+                "lock": 0,
+            },
+            1,
+        )
 
     @staticmethod
     def _names(value):
         # shortcut: 32 entries is a chosen safe bound; increase only with buffer qualification.
-        if (not isinstance(value, list) or len(value) > 32
-                or any(not isinstance(name, str) or not name or len(name.encode("utf-8")) > 63
-                       or "\0" in name for name in value)):
+        if (
+            not isinstance(value, list)
+            or len(value) > 32
+            or any(not isinstance(name, str) or not name or len(name.encode("utf-8")) > 63 or "\0" in name for name in value)
+        ):
             raise InvalidPacket("radar requires a bounded property-name array")
         return value
 
@@ -207,8 +259,11 @@ class Radar:
             # All remaining names are echoed source no-ops, not supported setters.
         if measure_index is not None and measure_index >= 10:
             raise InvalidPacket("radar measurement index exceeds ten board records")
-        if (boundary_refresh and state.get("_border_type", 0) < 6
-                and state.get("_border_type", 0) + state.get("_door_index", 0) >= 10):
+        if (
+            boundary_refresh
+            and state.get("_border_type", 0) < 6
+            and state.get("_border_type", 0) + state.get("_door_index", 0) >= 10
+        ):
             raise InvalidPacket("radar UART measurement index exceeds ten board records")
         waiting = measure_index is not None or set_install
         rollback = self.late and go_back == 1
@@ -251,13 +306,23 @@ class Radar:
                 state["_border_type"] = border_type
         if boundary_refresh and not timeout:
             state["borderlist"] = self._boundary(state)
-        if self.late and state.get("WorkState", 1) > 1 and any(
-                name in ("WorkState", "timeStatus", "alarmMethod", "recStatus",
-                         "alarmInterval", "Week", "time_range") for name in names):
+        if (
+            self.late
+            and state.get("WorkState", 1) > 1
+            and any(
+                name in ("WorkState", "timeStatus", "alarmMethod", "recStatus", "alarmInterval", "Week", "time_range")
+                for name in names
+            )
+        ):
             # Normal source record scheduling with the declared zero-occupancy board.
             state["WorkState"] = 3
-        response = {"t": "res", "r": 404 if timeout else 200, "mac": device.mac,
-                    "opt": ack_names if names else "", "p": ack_values if names else ""}
+        response = {
+            "t": "res",
+            "r": 404 if timeout else 200,
+            "mac": device.mac,
+            "opt": ack_names if names else "",
+            "p": ack_values if names else "",
+        }
         replies = self._reply(device, outer, response)
         state["_uid"] = replies[0].outer["uid"]
         state["_peer_cid"] = replies[0].outer["tcid"]
@@ -292,8 +357,9 @@ class Radar:
             device.state.update(_uid=replies[0].outer["uid"], _peer_cid=replies[0].outer["tcid"])
             return replies
         if operation == "bind" and index == 1:
-            replies = self._reply(device, outer, {"t": "bindok", "mac": device.mac,
-                                                "key": device.key.decode("ascii"), "r": 200}, 1)
+            replies = self._reply(
+                device, outer, {"t": "bindok", "mac": device.mac, "key": device.key.decode("ascii"), "r": 200}, 1
+            )
             device.state.update(_uid=replies[0].outer["uid"], _peer_cid=replies[0].outer["tcid"])
             return replies
         if operation == "wlan" and index == 1:
@@ -304,8 +370,7 @@ class Radar:
             metadata = self._outer(device, outer, 1)
             device.state.update(_uid=metadata["uid"], _peer_cid=metadata["tcid"])
             return [Reply({"t": "ret", "r": 200, "mac": device.mac})]
-        if (operation == "loginRes" and index == 1
-                or operation in ("hbok", "tm") and index == 2):
+        if operation == "loginRes" and index == 1 or operation in ("hbok", "tm") and index == 2:
             if operation == "loginRes" and "r" in inner and type(inner["r"]) is not int:
                 raise InvalidPacket("radar login response requires integer result")
             if operation == "tm":
@@ -337,8 +402,13 @@ class Radar:
             names = self._names(inner.get("cols"))
             if "track" in inner and type(inner["track"]) is not int:
                 raise InvalidPacket("radar track requires integer")
-            response = {"t": "dat", "r": 200, "mac": device.mac, "cols": names,
-                        "dat": [self._read(device, name) for name in names]}
+            response = {
+                "t": "dat",
+                "r": 200,
+                "mac": device.mac,
+                "cols": names,
+                "dat": [self._read(device, name) for name in names],
+            }
             replies = self._reply(device, outer, response)
             device.state.update(_uid=replies[0].outer["uid"], _peer_cid=replies[0].outer["tcid"])
             if "track" in inner and (not self.late or inner["track"] == 1):
@@ -351,12 +421,30 @@ class Radar:
 
 
 PROFILES = (
-    Profile("sim-esp32-gr-v1.1", ("80261",), "362001061890+U-ESP32_GRV1.1.bin",
-            "cfb8b5e7d3c2646307384c41661ffb46eafe23ec35c7773cc657311120e0abf7",
-            {"installtype": 0, "doortotal": 0}, Radar(False), max_request_bytes=1024),
-    Profile("sim-esp32-gr-v2.5", ("80261",), "362001061898+U-ESP32_GRV2.5.bin",
-            "e28d1233512b289e626c8ff9ade6a47e8a2b074fcd7e198938aae6632ba94ac9",
-            {"WorkState": 1, "installtype": 0, "doortotal": 0, "timeStatus": 0,
-             "alarmMethod": 0, "recStatus": 0, "alarmInterval": 0},
-            Radar(True), max_request_bytes=1024),
+    Profile(
+        "sim-esp32-gr-v1.1",
+        ("80261",),
+        "362001061890+U-ESP32_GRV1.1.bin",
+        "cfb8b5e7d3c2646307384c41661ffb46eafe23ec35c7773cc657311120e0abf7",
+        {"installtype": 0, "doortotal": 0},
+        Radar(False),
+        max_request_bytes=1024,
+    ),
+    Profile(
+        "sim-esp32-gr-v2.5",
+        ("80261",),
+        "362001061898+U-ESP32_GRV2.5.bin",
+        "e28d1233512b289e626c8ff9ade6a47e8a2b074fcd7e198938aae6632ba94ac9",
+        {
+            "WorkState": 1,
+            "installtype": 0,
+            "doortotal": 0,
+            "timeStatus": 0,
+            "alarmMethod": 0,
+            "recStatus": 0,
+            "alarmInterval": 0,
+        },
+        Radar(True),
+        max_request_bytes=1024,
+    ),
 )

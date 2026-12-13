@@ -15,13 +15,11 @@ BUFFER_BYTES = 0x5B4
 _NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?")
 
 
-
 class LegacyRT13Handler:
     fields = wb_raw.RT13_110_FIELDS
 
     def validate_state(self, state):
-        wb_raw.validate_state({name: value for name, value in state.items()
-                               if not name.startswith("_")}, self.fields)
+        wb_raw.validate_state({name: value for name, value in state.items() if not name.startswith("_")}, self.fields)
 
     def thermal_target(self, device):
         return simulated.thermal_target(device)
@@ -57,9 +55,8 @@ def source_integer(value):
 
 
 def source_number_has_suffix(value):
-    return (isinstance(value, _NumberToken)
-            and (match := _NUMBER.match(value)) is not None
-            and match.end() < len(value))
+    return isinstance(value, _NumberToken) and (match := _NUMBER.match(value)) is not None and match.end() < len(value)
+
 
 def source_values(values):
     if not isinstance(values, list):
@@ -76,8 +73,7 @@ def source_values(values):
 
 def _json_size(value):
     try:
-        return len(json.dumps(value, ensure_ascii=False, separators=(",", ":"),
-                             allow_nan=False).encode("utf-8"))
+        return len(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8"))
     except (TypeError, ValueError, UnicodeError) as exc:
         raise InvalidPacket("invalid legacy RT13 JSON value") from exc
 
@@ -93,6 +89,6 @@ def packed_reply(outer, inner, key):
 
 
 def reply(device, inner, index, uid, peer):
-    return packed_reply({"t": "pack", "i": index, "uid": uid,
-                         "cid": device.mac, "tcid": peer}, inner,
-                        GENERIC_KEY if index else device.key)
+    return packed_reply(
+        {"t": "pack", "i": index, "uid": uid, "cid": device.mac, "tcid": peer}, inner, GENERIC_KEY if index else device.key
+    )

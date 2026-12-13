@@ -7,11 +7,26 @@ from ..wire import InvalidPacket
 
 
 CONTROL_RANGES = {
-    "Pow": (0, 1), "Mod": (0, 4), "SetTem": (16, 30), "WdSpd": (0, 5),
-    "TemUn": (0, 1), "TemRec": (0, 1), "Air": (0, 1), "Blo": (0, 1),
-    "Health": (0, 1), "SwhSlp": (0, 1), "SlpMod": (0, 3), "Lig": (0, 1),
-    "SwingLfRig": (0, 6), "SwUpDn": (0, 11), "Quiet": (0, 3), "Tur": (0, 1),
-    "StHt": (0, 1), "SvSt": (0, 1), "Buzzer_ON_OFF": (0, 1), "BuzzerCtrl": (0, 1),
+    "Pow": (0, 1),
+    "Mod": (0, 4),
+    "SetTem": (16, 30),
+    "WdSpd": (0, 5),
+    "TemUn": (0, 1),
+    "TemRec": (0, 1),
+    "Air": (0, 1),
+    "Blo": (0, 1),
+    "Health": (0, 1),
+    "SwhSlp": (0, 1),
+    "SlpMod": (0, 3),
+    "Lig": (0, 1),
+    "SwingLfRig": (0, 6),
+    "SwUpDn": (0, 11),
+    "Quiet": (0, 3),
+    "Tur": (0, 1),
+    "StHt": (0, 1),
+    "SvSt": (0, 1),
+    "Buzzer_ON_OFF": (0, 1),
+    "BuzzerCtrl": (0, 1),
 }
 INITIAL_STATE = {name: 0 for name in CONTROL_RANGES}
 INITIAL_STATE["SetTem"] = 24
@@ -44,8 +59,7 @@ def encode_room(device, bias, upper):
 
 
 def apply_command(device, names, values):
-    if (not isinstance(names, list) or not isinstance(values, list)
-            or not names or len(names) != len(values)):
+    if not isinstance(names, list) or not isinstance(values, list) or not names or len(names) != len(values):
         raise InvalidPacket("command requires equally sized nonempty opt and p arrays")
     for name, value in zip(names, values):
         if not isinstance(name, str) or name not in CONTROL_RANGES:

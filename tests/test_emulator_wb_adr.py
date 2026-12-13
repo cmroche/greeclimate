@@ -16,10 +16,14 @@ from gree_emulator.wire import InvalidPacket, decode_outer, encode_reply
 
 
 DIRECTORY = Path(__file__).parent / "fixtures/emulator"
-FIXTURES = {build: json.loads((DIRECTORY / f"session-wb-{label}.json").read_text())
-            for build, label in (("BR", "br131"), ("ADR", "adr"))}
-RESEARCH = {build: json.loads((DIRECTORY / f"session-wb-{label}_research.json").read_text())
-            for build, label in (("BR", "br131"), ("ADR", "adr"))}
+FIXTURES = {
+    build: json.loads((DIRECTORY / f"session-wb-{label}.json").read_text())
+    for build, label in (("BR", "br131"), ("ADR", "adr"))
+}
+RESEARCH = {
+    build: json.loads((DIRECTORY / f"session-wb-{label}_research.json").read_text())
+    for build, label in (("BR", "br131"), ("ADR", "adr"))
+}
 KEY = b"0123456789abcdef"
 GENERIC = b"a3K8Bx%2r8Y7#xDh"
 
@@ -30,18 +34,27 @@ def devices(build, category="ac", mid=None, count=1):
     root_profile = next(p for p in profiles if p.id == identifier)
     suffix = "water" if category == "water_floor" else category
     profile = next(p for p in profiles if p.id == identifier + "-" + suffix)
-    root = EmulatedDevice(id="root", mac="020000000001", name="WB Gateway", mid=root_profile.mids[0],
-                          key=KEY, profile=root_profile, state={})
-    root.children = [EmulatedDevice(id=f"child-{i}", mac=f"0244668800{i:04x}", name=f"Child {i}",
-                                    mid=mid or profile.mids[0], key=KEY, profile=profile,
-                                    state=deepcopy(dict(profile.initial_state))) for i in range(count)]
+    root = EmulatedDevice(
+        id="root", mac="020000000001", name="WB Gateway", mid=root_profile.mids[0], key=KEY, profile=root_profile, state={}
+    )
+    root.children = [
+        EmulatedDevice(
+            id=f"child-{i}",
+            mac=f"0244668800{i:04x}",
+            name=f"Child {i}",
+            mid=mid or profile.mids[0],
+            key=KEY,
+            profile=profile,
+            state=deepcopy(dict(profile.initial_state)),
+        )
+        for i in range(count)
+    ]
     root.profile.handler.validate_topology(root)
     return root
 
 
 def exchange(root, inner, index=0, direct=False, **overrides):
-    outer = {"t": "subList" if direct else "pack", "cid": "app", "tcid": root.mac,
-             "uid": 7, "i": index, **overrides}
+    outer = {"t": "subList" if direct else "pack", "cid": "app", "tcid": root.mac, "uid": 7, "i": index, **overrides}
     if direct:
         outer.update(inner)
     else:
@@ -63,8 +76,7 @@ def status(root, child, cols):
 
 
 def command(root, child, names, values, **extra):
-    return exchange(root, {"t": "cmd", "mac": root.mac, "sub": child.mac,
-                           "opt": names, "p": values, **extra})[0]
+    return exchange(root, {"t": "cmd", "mac": root.mac, "sub": child.mac, "opt": names, "p": values, **extra})[0]
 
 
 @pytest.mark.parametrize("build", ("BR", "ADR"))
@@ -74,13 +86,21 @@ def test_every_finite_category_getter_has_an_independent_initial_report(build):
         child = root.children[0]
         assert status(root, child, vector["cols"]) == vector["dat"]
         assert status(root, child, ["TemSen", "missing", "mac", "mid", "hid"]) == [
-            "", "", root.mac, root.mid, root.profile.hid]
+            "",
+            "",
+            root.mac,
+            root.mid,
+            root.profile.hid,
+        ]
         assert root.profile.handler.thermal_target(child) is None
 
 
-READ_CASES = [(build, case) for build, fixture in RESEARCH.items()
-              for case in fixture["observations"]
-              if "field" in case and "supplied_raw" in case and isinstance(case.get("expected"), dict)]
+READ_CASES = [
+    (build, case)
+    for build, fixture in RESEARCH.items()
+    for case in fixture["observations"]
+    if "field" in case and "supplied_raw" in case and isinstance(case.get("expected"), dict)
+]
 
 
 @pytest.mark.parametrize("build,case", READ_CASES)
@@ -96,9 +116,12 @@ def test_original_callback_read_vectors(build, case):
     assert {case["field"]: raw_value(child, case["field"])} == case["expected"]
 
 
-CONVERTERS = [(build, case) for build, fixture in RESEARCH.items()
-              for case in fixture["observations"]
-              if case.get("case") in ("mode_write", "setpoint_write", "6098_unit_conversion")]
+CONVERTERS = [
+    (build, case)
+    for build, fixture in RESEARCH.items()
+    for case in fixture["observations"]
+    if case.get("case") in ("mode_write", "setpoint_write", "6098_unit_conversion")
+]
 
 
 @pytest.mark.parametrize("build,case", CONVERTERS)
@@ -117,9 +140,14 @@ def test_original_mode_setpoint_and_unit_writer_vectors(build, case):
         assert child.state["outbound"] == []
 
 
-@pytest.mark.parametrize("build,raw,expected", [(build, raw, expected) for build in ("BR", "ADR")
-                                              for raw, expected in ((0, ""), (1, 1), (5, 0), (12, 11),
-                                                                     (13, ""), (257, 1), (65535, ""))])
+@pytest.mark.parametrize(
+    "build,raw,expected",
+    [
+        (build, raw, expected)
+        for build in ("BR", "ADR")
+        for raw, expected in ((0, ""), (1, 1), (5, 0), (12, 11), (13, ""), (257, 1), (65535, ""))
+    ],
+)
 def test_source_mode_low_byte_getter_boundaries(build, raw, expected):
     root = devices(build)
     root.children[0].state["reported"]["007100"] = raw
@@ -158,8 +186,7 @@ def test_water_timer_combined_tuple_cycle_and_low_byte_mode(build):
     root = devices(build, "water_floor")
     child = root.children[0]
     command(root, child, ["WtmrMin", "WtmrHr", "WUTHCycle", "Wmod"], [300, 258, 255, 257])
-    assert child.state["outbound"] == [("007120", (44, 2)), ("006f1b", 1),
-                                       ("007119", 0), ("007118", 1), ("002115", None)]
+    assert child.state["outbound"] == [("007120", (44, 2)), ("006f1b", 1), ("007119", 0), ("007118", 1), ("002115", None)]
     assert status(root, child, ["WtmrMin", "WtmrHr", "WUTHCycle", "Wmod"]) == [44, 2, 0, 1]
     command(root, child, ["WUTHTmrMin", "WUTHTmrHr"], [-1, 257])
     assert child.state["outbound"] == [("00711a", (255, 1))]
@@ -169,12 +196,32 @@ def test_water_timer_combined_tuple_cycle_and_low_byte_mode(build):
 def test_filter_arrays_packed_flags_auxiliary_rows_and_no_emission(build):
     root = devices(build, "filter", "6098")
     child = root.children[0]
-    child.state["reported"].update({"00410a": 3, "004007": 80, "004008": 81,
-                                    "004d06": 65535, "004d08": 258,
-                                    "003f0f": 1, "003f16": 1, "003f10": 0, "003f17": 1,
-                                    "00410b": 3, "003d1d": 1, "003d09": 1})
+    child.state["reported"].update(
+        {
+            "00410a": 3,
+            "004007": 80,
+            "004008": 81,
+            "004d06": 65535,
+            "004d08": 258,
+            "003f0f": 1,
+            "003f16": 1,
+            "003f10": 0,
+            "003f17": 1,
+            "00410b": 3,
+            "003d1d": 1,
+            "003d09": 1,
+        }
+    )
     assert status(root, child, ["TemSor", "PM2P5", "GasAvail", "PctCle", "PctRe", "ErrType", "GasN", "ReportFreq"]) == [
-        [80, 81], [65535, 258], [1, 1], 3, 2, 3, "", ""]
+        [80, 81],
+        [65535, 258],
+        [1, 1],
+        3,
+        2,
+        3,
+        "",
+        "",
+    ]
     command(root, child, ["GasLED", "ReportFreq"], [258, 1])
     assert child.state["outbound"] == [("007d0b", 2)]
     assert status(root, child, ["GasLED", "ReportFreq"]) == [[0, 1], ""]
@@ -210,17 +257,28 @@ def test_br_energy_read_side_lifecycle_and_power_bias_without_physics():
     root = devices("BR", "energy", "6083")
     child = root.children[0]
     child.state["reported"].update({"00585a": 65535, "005858": 0, "005880": 1234, "081410": 0x01020304})
-    assert status(root, child, ["PVGenedPwr", "PSSGoCPwr", "OldGridTotEngy", "NewGridTotEngy", "OldGridTotEngy", "OldGridTotEngy", "TotalEle"]) == [
-        65535000, -32768000, 0, 1234, 0, 1234, 169090600]
+    assert status(
+        root,
+        child,
+        ["PVGenedPwr", "PSSGoCPwr", "OldGridTotEngy", "NewGridTotEngy", "OldGridTotEngy", "OldGridTotEngy", "TotalEle"],
+    ) == [65535000, -32768000, 0, 1234, 0, 1234, 169090600]
     child.state["reported"]["005858"] = 32768
     assert status(root, child, ["PSSGoCPwr"]) == [0]
 
 
 @pytest.mark.parametrize("build", ("BR", "ADR"))
-@pytest.mark.parametrize("names,values", ((["Pow", "Mod"], [1, 12]), (["Pow"], [True]),
-                                         (["Pow"], [1.0]), (["SetTem"], ["22"]),
-                                         (["Pow", "hid"], [1, "other"]),
-                                         (["SetTem"], [2**31]), (["Pow"], [])))
+@pytest.mark.parametrize(
+    "names,values",
+    (
+        (["Pow", "Mod"], [1, 12]),
+        (["Pow"], [True]),
+        (["Pow"], [1.0]),
+        (["SetTem"], ["22"]),
+        (["Pow", "hid"], [1, "other"]),
+        (["SetTem"], [2**31]),
+        (["Pow"], []),
+    ),
+)
 def test_safe_whole_batch_failure_preserves_controls_shared_cache_and_clocks(build, names, values):
     root = devices(build)
     child = root.children[0]
@@ -248,17 +306,18 @@ def test_bind_casing_alias_pagination_and_root_metadata(build):
     assert exchange(root, {"t": "bind", "mac": root.mac}, 1)[0]["t"] == "bindOk"
     for offset, identities in ((0, root.children[:5]), (1, root.children[1:6]), (5, root.children[5:]), (7, [])):
         for kind in ("subDev", "subList"):
-            assert exchange(root, {"t": kind, "mac": root.mac, "i": offset}) == [{
-                "t": "subList", "i": offset, "c": 7, "r": 200,
-                "list": [{"mac": c.mac, "mid": "6079"} for c in identities]}]
+            assert exchange(root, {"t": kind, "mac": root.mac, "i": offset}) == [
+                {"t": "subList", "i": offset, "c": 7, "r": 200, "list": [{"mac": c.mac, "mid": "6079"} for c in identities]}
+            ]
     child = root.children[0]
     assert status(root, child, ["MIdType", "mid", "mac", "hid"]) == ["6091", root.mid, root.mac, root.profile.hid]
     root.children = []
     assert exchange(root, {"t": "bind", "mac": root.mac}, 1)[0]["t"] == "bindok"
 
 
-@pytest.mark.parametrize("changes", ({"i": 2}, {"i": True}, {"uid": True}, {"uid": 2**31},
-                                      {"tcid": "020000000009"}, {"cid": "x" * 15}))
+@pytest.mark.parametrize(
+    "changes", ({"i": 2}, {"i": True}, {"uid": True}, {"uid": 2**31}, {"tcid": "020000000009"}, {"cid": "x" * 15})
+)
 def test_adr_does_not_accept_other_key_routes_or_malformed_envelopes(changes):
     root = devices("ADR")
     with pytest.raises(InvalidPacket):
@@ -275,20 +334,35 @@ def test_adr_identity_and_opaque_modes_are_not_rt13_ble_or_success_stubs():
     assert root.children[0].state["outbound"] == []
     advertised = root.profile.handler.advertise(root, {"t": "scan"})[0]
     assert advertised.codec == "aes-ecb-pkcs7"
-    assert advertised.inner == {"t": "dev", "bc": "", "catalog": "gree", "series": "gree", "model": "gree",
-                                "lock": 0, "vender": "1", "mid": "6400", "name": "WB Gateway",
-                                "ver": "V3.2.M", "mac": root.mac, "subCnt": 1}
+    assert advertised.inner == {
+        "t": "dev",
+        "bc": "",
+        "catalog": "gree",
+        "series": "gree",
+        "model": "gree",
+        "lock": 0,
+        "vender": "1",
+        "mid": "6400",
+        "name": "WB Gateway",
+        "ver": "V3.2.M",
+        "mac": root.mac,
+        "subCnt": 1,
+    }
 
 
 @pytest.mark.parametrize("build", ("BR", "ADR"))
 def test_turbo_quiet_order_sleep_swing_and_generic_widths(build):
     root = devices(build)
     child = root.children[0]
-    command(root, child, ["WdSpd", "Quiet", "SwhSlp", "SwUpDn", "Pow", "SetCoolHumi"],
-            [6, 0, 1, 1, -2, 257])
+    command(root, child, ["WdSpd", "Quiet", "SwhSlp", "SwUpDn", "Pow", "SetCoolHumi"], [6, 0, 1, 1, -2, 257])
     assert child.state["outbound"] == [
-        ("006f01", 1), ("00710c", 0), ("00710d", 4), ("007102", 2),
-        ("006f00", 1), ("007115", 1)]
+        ("006f01", 1),
+        ("00710c", 0),
+        ("00710d", 4),
+        ("007102", 2),
+        ("006f00", 1),
+        ("007115", 1),
+    ]
     assert status(root, child, ["WdSpd", "Quiet", "SwhSlp", "SwUpDn", "Pow", "SetCoolHumi"]) == [6, 0, 1, 1, 1, 1]
     command(root, child, ["WdSpd", "Quiet", "AutoClean"], [8, 0, 1])
     assert status(root, child, ["WdSpd", "Tur", "Quiet", "AutoClean"]) == [8, 0, 0, 1]
@@ -318,9 +392,13 @@ def test_br_price_chunks_ai_selector_and_raw_unavailable_getters():
     child = root.children[0]
     command(root, child, ["ElecPrice", "AISvst"], [list(range(24)), 3])
     assert child.state["outbound"] == [
-        ("7e1830", tuple(range(7))), ("7e1837", tuple(range(7, 14))),
-        ("7e183e", tuple(range(14, 21))), ("7e1845", (21, 22, 23)), ("0871b5", 0x6f)]
-    assert status(root, child, ["ElecPrice", "AISvst"]) == ["", 0x6f]
+        ("7e1830", tuple(range(7))),
+        ("7e1837", tuple(range(7, 14))),
+        ("7e183e", tuple(range(14, 21))),
+        ("7e1845", (21, 22, 23)),
+        ("0871b5", 0x6F),
+    ]
+    assert status(root, child, ["ElecPrice", "AISvst"]) == ["", 0x6F]
     before = deepcopy(child.state)
     with pytest.raises(InvalidPacket):
         command(root, child, ["ElecPrice"], [[1] * 23])
@@ -371,14 +449,22 @@ def test_read_reply_size_preflight_does_not_advance_shared_accumulators(build):
 def test_named_opt_values_are_authoritative_over_conflicting_packet_extras(build):
     root = devices(build)
     child = root.children[0]
-    ack = command(root, child, ["Pow", "Mod", "SetTem"], [0, 1, 22],
-                  Pow=1, Mod="untrusted", SetTem={"invalid": "extra"},
-                  **{"Add0.1": "invalid", "Add0.5": 1})
+    ack = command(
+        root,
+        child,
+        ["Pow", "Mod", "SetTem"],
+        [0, 1, 22],
+        Pow=1,
+        Mod="untrusted",
+        SetTem={"invalid": "extra"},
+        **{"Add0.1": "invalid", "Add0.5": 1},
+    )
     assert ack["p"] == ack["val"] == [0, 1, 22]
     assert child.state["outbound"] == [("006f00", 0), ("007100", 1), ("007300", 220)]
     assert status(root, child, ["Pow", "Mod", "SetTem", "Add0.1"]) == [0, 1, 22, 0]
-    ack = command(root, child, ["SetTem", "SetTem", "Add0.1"], [21, 25, 7],
-                  SetTem="untrusted", **{"Add0.1": {"invalid": "extra"}})
+    ack = command(
+        root, child, ["SetTem", "SetTem", "Add0.1"], [21, 25, 7], SetTem="untrusted", **{"Add0.1": {"invalid": "extra"}}
+    )
     assert ack["p"] == ack["val"] == [21, 25, 7]
     assert child.state["outbound"] == [("007300", 217), ("007300", 217)]
     assert status(root, child, ["SetTem", "Add0.1"]) == [21, 7]
@@ -391,8 +477,7 @@ def test_invalid_named_context_is_atomic_despite_valid_packet_extras_and_recover
     child = root.children[0]
     before, root_before, clock = deepcopy(child.state), deepcopy(root.state), child.last_step
     with pytest.raises(InvalidPacket):
-        command(root, child, ["Pow", "SetTem", "Add0.1"], [1, 22, invalid],
-                Pow=0, SetTem=24, **{"Add0.1": 7})
+        command(root, child, ["Pow", "SetTem", "Add0.1"], [1, 22, invalid], Pow=0, SetTem=24, **{"Add0.1": 7})
     assert child.state == before
     assert root.state == root_before
     assert child.last_step == clock

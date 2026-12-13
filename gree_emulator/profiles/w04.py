@@ -15,7 +15,8 @@ CODEC = "aes-ecb-pkcs7"
 HID = "362001061060+U-W04HV3.55.bin"
 SOURCE_SHA256 = "17b1c7812a3f98fa1e800e786b37606d842ebbf0b38a25c0ec5c173fcaaa9f2e"
 # Original first-match lookup: numeric slots0..444, metadata445..475.
-KNOWN_FIELDS = frozenset("""
+KNOWN_FIELDS = frozenset(
+    """
 Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn TemRec Lig Air Blo
 Health SvSt SwhSw HeatCoolType StHt LTemDry Wet SwhSlp SlpMod HasTmr TmrLpTms
 TmrOff TmrOn CurTmHor CurTmMin TmrOnHorLf TmrOnMinLf TmrOffHorLf TmrOffMinLf
@@ -47,22 +48,32 @@ HidDownPer InHidDownPer OEEPHidDownPer ACStupPos SaveGuid NoiseSet RoomLen RoomW
 RoomHigh CoolNoise HeatNoise rssi ElcErg ElcGear Elc1Kwh AutoUpdate AutoComnCloud
 lock apssid appsw host name time lat lon vender bc mid model series brand catalog
 country hid mac ver HidSvrVer InHid InHidSvrVer OEEPHid OEEPHidSvrVer
-""".split())
-METADATA_FIELDS = frozenset("""
+""".split()
+)
+METADATA_FIELDS = frozenset(
+    """
 apssid appsw host name time lat lon vender bc mid model series brand catalog
 country hid mac ver HidSvrVer InHid InHidSvrVer OEEPHid OEEPHidSvrVer
-""".split())
+""".split()
+)
 CONTROL_FIELDS = KNOWN_FIELDS - METADATA_FIELDS
-TEXT_BOUNDS = {"apssid": (1, 32), "appsw": (0, 32), "host": (1, 20),
-               "lat": (1, 10), "lon": (1, 10), "name": (0, 63)}
+TEXT_BOUNDS = {"apssid": (1, 32), "appsw": (0, 32), "host": (1, 20), "lat": (1, 10), "lon": (1, 10), "name": (0, 63)}
 
 
 def _runtime(device, state, now):
-    return state.setdefault("_runtime", {
-        "name": device.name, "host": "", "lat": "", "lon": "",
-        "apssid": "", "appsw": "", "clock": "2026-01-01 00:00:00",
-        "clock_origin": now,
-    })
+    return state.setdefault(
+        "_runtime",
+        {
+            "name": device.name,
+            "host": "",
+            "lat": "",
+            "lon": "",
+            "apssid": "",
+            "appsw": "",
+            "clock": "2026-01-01 00:00:00",
+            "clock_origin": now,
+        },
+    )
 
 
 def _integer(value):
@@ -72,29 +83,40 @@ def _integer(value):
 
 
 def _envelope(device, index, uid, peer):
-    return {"t": "pack", "i": index, "uid": uid,
-            "cid": device.mac, "tcid": peer}
+    return {"t": "pack", "i": index, "uid": uid, "cid": device.mac, "tcid": peer}
 
 
 def _metadata(device, runtime, now):
     try:
         clock = datetime.strptime(runtime["clock"], "%Y-%m-%d %H:%M:%S") + timedelta(
-            seconds=max(0, int(now - runtime["clock_origin"])))
+            seconds=max(0, int(now - runtime["clock_origin"]))
+        )
     except (ValueError, OverflowError) as exc:
         raise InvalidPacket("W04H synthetic calendar is out of range") from exc
     # Other recognized footer fields append a column but no data in the original.
-    return {"hid": HID, "mid": device.mid, "ver": "V3.0.0", "vender": "2",
-            "name": device.name, "mac": device.mac, "host": runtime["host"], "bc": "00000",
-            "lat": runtime["lat"], "lon": runtime["lon"], "InHid": "", "OEEPHid": "",
-            "time": clock.strftime("%Y-%m-%d %H:%M:%S"), "rssi": -51}
+    return {
+        "hid": HID,
+        "mid": device.mid,
+        "ver": "V3.0.0",
+        "vender": "2",
+        "name": device.name,
+        "mac": device.mac,
+        "host": runtime["host"],
+        "bc": "00000",
+        "lat": runtime["lat"],
+        "lon": runtime["lon"],
+        "InHid": "",
+        "OEEPHid": "",
+        "time": clock.strftime("%Y-%m-%d %H:%M:%S"),
+        "rssi": -51,
+    }
 
 
 def _reply(device, inner, index, uid, peer):
     # The firmware uses fixed 1024-byte buffers; do not reproduce buffer corruption.
     if len(json.dumps(inner, ensure_ascii=False, separators=(",", ":")).encode()) >= 1024:
         raise InvalidPacket("W04H reply exceeds the firmware buffer")
-    return Reply(_envelope(device, index, uid, peer), inner,
-                 GENERIC_KEY if index else device.key, CODEC)
+    return Reply(_envelope(device, index, uid, peer), inner, GENERIC_KEY if index else device.key, CODEC)
 
 
 class W04H:
@@ -112,10 +134,22 @@ class W04H:
         simulated.encode_room(device, 40, 65535)
 
     def advertise(self, device, outer):
-        inner = {"t": "dev", "cid": "", "bc": "00000", "hid": HID,
-                 "catalog": "gree", "mid": device.mid, "lock": device.state["lock"],
-                 "model": "gree", "name": device.name, "series": "gree",
-                 "vender": "2", "ver": "V3.0.0", "brand": "gree", "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "00000",
+            "hid": HID,
+            "catalog": "gree",
+            "mid": device.mid,
+            "lock": device.state["lock"],
+            "model": "gree",
+            "name": device.name,
+            "series": "gree",
+            "vender": "2",
+            "ver": "V3.0.0",
+            "brand": "gree",
+            "mac": device.mac,
+        }
         return [_reply(device, inner, 1, device.state["_uid"], device.state["_peer"])]
 
     def handle(self, device, outer):
@@ -139,12 +173,12 @@ class W04H:
         if kind == "bind":
             if inner.get("mac") != device.mac:
                 raise InvalidPacket("missing W04H bind identity")
-            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200,
-                                    "key": device.key.decode("ascii")}, 1, uid, peer)
+            reply = _reply(
+                device, {"t": "bindok", "mac": device.mac, "r": 200, "key": device.key.decode("ascii")}, 1, uid, peer
+            )
         elif kind == "status":
             columns = inner.get("cols")
-            if (not isinstance(columns, list) or len(columns) > 30
-                    or any(not isinstance(field, str) for field in columns)):
+            if not isinstance(columns, list) or len(columns) > 30 or any(not isinstance(field, str) for field in columns):
                 raise InvalidPacket("invalid W04H status columns")
             requested = []
             for field in columns:
@@ -157,13 +191,27 @@ class W04H:
                 raise InvalidPacket("unsafe unknown W04H field")
             metadata = _metadata(device, runtime, now)
             values = {**state, **metadata}
-            reply = _reply(device, {"t": "dat", "mac": device.mac, "r": 200,
-                                    "cols": requested, "dat": [values[field] for field in requested
-                                                              if field in values]}, 0, uid, peer)
+            reply = _reply(
+                device,
+                {
+                    "t": "dat",
+                    "mac": device.mac,
+                    "r": 200,
+                    "cols": requested,
+                    "dat": [values[field] for field in requested if field in values],
+                },
+                0,
+                uid,
+                peer,
+            )
         elif kind == "cmd":
             options, values = inner.get("opt"), inner.get("p")
-            if (not isinstance(options, list) or not isinstance(values, list)
-                    or len(options) != len(values) or len(options) > 30):
+            if (
+                not isinstance(options, list)
+                or not isinstance(values, list)
+                or len(options) != len(values)
+                or len(options) > 30
+            ):
                 raise InvalidPacket("invalid W04H command arrays")
             effective = []
             for field, value in zip(options, values):
@@ -188,8 +236,7 @@ class W04H:
                     effective.append(state[field])
                 elif field in metadata:
                     effective.append(metadata[field])
-            reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200,
-                                    "opt": options, "p": effective}, 0, uid, peer)
+            reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200, "opt": options, "p": effective}, 0, uid, peer)
         else:
             return []
         encode_reply(reply)
@@ -204,9 +251,14 @@ class W04H:
 
 
 HANDLER = W04H()
-PROFILES = (Profile(
-    id="sim-w04h-v3.55", mids=("10001",), hid=HID, source_sha256=SOURCE_SHA256,
-    initial_state={**dict.fromkeys(CONTROL_FIELDS, 0), "SetTem": 24, "Lig": 1,
-                   "_uid": 0, "_peer": ""}, handler=HANDLER,
-    max_request_bytes=1024,
-),)
+PROFILES = (
+    Profile(
+        id="sim-w04h-v3.55",
+        mids=("10001",),
+        hid=HID,
+        source_sha256=SOURCE_SHA256,
+        initial_state={**dict.fromkeys(CONTROL_FIELDS, 0), "SetTem": 24, "Lig": 1, "_uid": 0, "_peer": ""},
+        handler=HANDLER,
+        max_request_bytes=1024,
+    ),
+)

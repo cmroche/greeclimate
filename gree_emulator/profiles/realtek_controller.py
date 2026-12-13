@@ -18,35 +18,135 @@ from . import Profile
 GENERIC_KEY = b"a3K8Bx%2r8Y7#xDh"
 CODEC = "aes-ecb-pkcs7"
 W05R_FIELDS = (
-    "Pow", "Mod", "SwhSlp", "SwhSw", "WdSpd", "SetTem", "Blo", "Health",
-    "Lig", "Air", "SwUpDn", "SwingLfRig", "SvSt", "SlpMod", "Tur", "Quiet", "StHt",
-    "IntradayElect", "IntradayElectPow", "IntradayElectLim", "AutoPowDown",
-    "ProTimeReminder", "RealTimePower", "AppTimer", "ProTimeLen", "ProTimePow",
-    "Studied", "AddButton", "ConBtnNum", "ConBtnName", "DelButton", "SendButton",
-    "Electnumzero", "hid", "RefBtnList", "time",
+    "Pow",
+    "Mod",
+    "SwhSlp",
+    "SwhSw",
+    "WdSpd",
+    "SetTem",
+    "Blo",
+    "Health",
+    "Lig",
+    "Air",
+    "SwUpDn",
+    "SwingLfRig",
+    "SvSt",
+    "SlpMod",
+    "Tur",
+    "Quiet",
+    "StHt",
+    "IntradayElect",
+    "IntradayElectPow",
+    "IntradayElectLim",
+    "AutoPowDown",
+    "ProTimeReminder",
+    "RealTimePower",
+    "AppTimer",
+    "ProTimeLen",
+    "ProTimePow",
+    "Studied",
+    "AddButton",
+    "ConBtnNum",
+    "ConBtnName",
+    "DelButton",
+    "SendButton",
+    "Electnumzero",
+    "hid",
+    "RefBtnList",
+    "time",
 )
 W05R_CONTROLS = frozenset(W05R_FIELDS[:33])
 # Tuples preserve callbacks emitting zero or two dat items for one requested name.
 W05G_STATUS = {
-    "BleLink": ("000000000000",), "Mesh": (0,), "Meshota": ("",), "Reota": (),
-    "SubOnline": ("[]",), "Proaddr": ("0000",), "Random": ("00000000",),
-    "Unbind": ("000000000000",), "Subcount": (0,), "Pow": (), "Lpn": (),
-    "Meshid": ("0000",), "Onoff": ("OK",), "Sceneid": (0,), "Scene": ("FAIL",),
-    "Scenecontrol": (0,), "BleKey": ("", 0), "BleStatus": (0,), "AdminRadom": ("",),
-    "NoD": (), "apssid": (), "appsw": (), "host": ("",), "name": ("",),
-    "lat": ("",), "lon": ("",), "vender": ("",), "bc": (), "mid": (),
-    "model": (), "series": (), "brand": (), "catalog": (), "country": (),
-    "ver": ("",), "HidSvrVer": (), "InHid": (), "InHidSvrVer": (),
-    "OEEPHid": (), "OEEPHidSvrVer": (), "BtHid": ("",),
+    "BleLink": ("000000000000",),
+    "Mesh": (0,),
+    "Meshota": ("",),
+    "Reota": (),
+    "SubOnline": ("[]",),
+    "Proaddr": ("0000",),
+    "Random": ("00000000",),
+    "Unbind": ("000000000000",),
+    "Subcount": (0,),
+    "Pow": (),
+    "Lpn": (),
+    "Meshid": ("0000",),
+    "Onoff": ("OK",),
+    "Sceneid": (0,),
+    "Scene": ("FAIL",),
+    "Scenecontrol": (0,),
+    "BleKey": ("", 0),
+    "BleStatus": (0,),
+    "AdminRadom": ("",),
+    "NoD": (),
+    "apssid": (),
+    "appsw": (),
+    "host": ("",),
+    "name": ("",),
+    "lat": ("",),
+    "lon": ("",),
+    "vender": ("",),
+    "bc": (),
+    "mid": (),
+    "model": (),
+    "series": (),
+    "brand": (),
+    "catalog": (),
+    "country": (),
+    "ver": ("",),
+    "HidSvrVer": (),
+    "InHid": (),
+    "InHidSvrVer": (),
+    "OEEPHid": (),
+    "OEEPHidSvrVer": (),
+    "BtHid": ("",),
 }
 W05G_FIELDS = (
-    "BleLink", "Mesh", "Meshota", "Reota", "SubOnline", "Proaddr", "Random",
-    "Unbind", "Subcount", "Pow", "Lpn", "Meshid", "Onoff", "Sceneid", "Scene",
-    "Scenecontrol", "BleKey", "BleStatus", "AdminRadom", *("NoD",) * 6,
-    "apssid", "appsw", "host", "name", "time", "lat", "lon", *("NoD",) * 8,
-    "vender", "bc", "mid", "model", "series", "brand", "catalog", "country",
-    "hid", "mac", "ver", "HidSvrVer", "InHid", "InHidSvrVer", "OEEPHid",
-    "OEEPHidSvrVer", "BtHid", *("NoD",) * 3,
+    "BleLink",
+    "Mesh",
+    "Meshota",
+    "Reota",
+    "SubOnline",
+    "Proaddr",
+    "Random",
+    "Unbind",
+    "Subcount",
+    "Pow",
+    "Lpn",
+    "Meshid",
+    "Onoff",
+    "Sceneid",
+    "Scene",
+    "Scenecontrol",
+    "BleKey",
+    "BleStatus",
+    "AdminRadom",
+    *("NoD",) * 6,
+    "apssid",
+    "appsw",
+    "host",
+    "name",
+    "time",
+    "lat",
+    "lon",
+    *("NoD",) * 8,
+    "vender",
+    "bc",
+    "mid",
+    "model",
+    "series",
+    "brand",
+    "catalog",
+    "country",
+    "hid",
+    "mac",
+    "ver",
+    "HidSvrVer",
+    "InHid",
+    "InHidSvrVer",
+    "OEEPHid",
+    "OEEPHidSvrVer",
+    "BtHid",
+    *("NoD",) * 3,
 )
 
 
@@ -55,16 +155,23 @@ def _reply(device, inner, index, uid):
     encrypted_size = (size // 16 + 1) * 16
     if encrypted_size > 1024 or 4 * ((encrypted_size + 2) // 3) + 1 > 1024:
         raise InvalidPacket("Realtek reply exceeds native crypto/base64 scratch")
-    reply = Reply({"t": "pack", "i": index, "uid": uid,
-                   "cid": device.mac, "tcid": ""}, inner,
-                  GENERIC_KEY if index else device.key, CODEC, trailing_newline=True)
+    reply = Reply(
+        {"t": "pack", "i": index, "uid": uid, "cid": device.mac, "tcid": ""},
+        inner,
+        GENERIC_KEY if index else device.key,
+        CODEC,
+        trailing_newline=True,
+    )
     encode_reply(reply)
     return reply
 
 
 def _fields(value):
-    if (not isinstance(value, list) or len(value) > 128
-            or any(not isinstance(name, str) or not name or "\0" in name for name in value)):
+    if (
+        not isinstance(value, list)
+        or len(value) > 128
+        or any(not isinstance(name, str) or not name or "\0" in name for name in value)
+    ):
         raise InvalidPacket("Realtek requires at most128 nonempty property names")
     return value
 
@@ -74,18 +181,39 @@ def _runtime(device, state):
         state["_runtime"] = {
             # Epoch begins at the first accepted LAN transaction; elapsed uses the
             # server's monotonic device clock, not host wall-clock/RTC calibration.
-            "clock_origin": device.last_step, "clock": "2026-01-01 00:00:00",
-            "scratch": {}, "refs": [0] * 25, "labels": [""] * 25,
-            "flash_word": 0xffffffff, "learning": 0, "learn_pending": False,
-            "send_pending": False, "energy": 0, "timer": None, "persisted": {},
-            "address": "000000000000", "unbind": "000000000000", "meshid": "0000",
-            "ble_link": "000000000000", "ble_status": 0, "mesh_status": 0,
-            "host": "", "lat": "", "lon": "", "host_reconnect": False,
-            "registry": [], "children": {}, "current_scene": 0, "scene_result": 0,
+            "clock_origin": device.last_step,
+            "clock": "2026-01-01 00:00:00",
+            "scratch": {},
+            "refs": [0] * 25,
+            "labels": [""] * 25,
+            "flash_word": 0xFFFFFFFF,
+            "learning": 0,
+            "learn_pending": False,
+            "send_pending": False,
+            "energy": 0,
+            "timer": None,
+            "persisted": {},
+            "address": "000000000000",
+            "unbind": "000000000000",
+            "meshid": "0000",
+            "ble_link": "000000000000",
+            "ble_status": 0,
+            "mesh_status": 0,
+            "host": "",
+            "lat": "",
+            "lon": "",
+            "host_reconnect": False,
+            "registry": [],
+            "children": {},
+            "current_scene": 0,
+            "scene_result": 0,
             "descriptor_flags": {},
-            "selected": 0, "pending": [0] * 32,
-            "onoff_queue": [0] * 603, "scene_queue": [0] * 1003,
-            "control_header": [0] * 4, "control_frames": [0] * 1250,
+            "selected": 0,
+            "pending": [0] * 32,
+            "onoff_queue": [0] * 603,
+            "scene_queue": [0] * 1003,
+            "control_header": [0] * 4,
+            "control_frames": [0] * 1250,
             "power_queue": [0] * 43,
         }
     return state["_runtime"]
@@ -105,25 +233,28 @@ def _records(value, limit):
         records = json.loads(value)
     except (ValueError, TypeError) as exc:
         raise InvalidPacket("Realtek scene requires encoded JSON array") from exc
-    if (not isinstance(records, list) or len(records) > limit
-            or any(not isinstance(item, str) or not re.fullmatch(r"[0-9a-fA-F]{7}", item)
-                   for item in records)):
+    if (
+        not isinstance(records, list)
+        or len(records) > limit
+        or any(not isinstance(item, str) or not re.fullmatch(r"[0-9a-fA-F]{7}", item) for item in records)
+    ):
         raise InvalidPacket("Realtek scene requires bounded seven-hex records")
-    return [[int(item[:2], 16), int(item[2:4], 16),
-             *((ord(char) - (0x30 if char < "A" else 0x57)) & 255 for char in item[4:])]
-            for item in records]
+    return [
+        [int(item[:2], 16), int(item[2:4], 16), *((ord(char) - (0x30 if char < "A" else 0x57)) & 255 for char in item[4:])]
+        for item in records
+    ]
 
 
 def _ring(queue, frame, capacity, width, *, deduplicate=False, absolute=False):
     if deduplicate:
         for index in range(queue[0]):
             start = 3 + ((queue[2] + index) % capacity) * width
-            if queue[start:start + width] == frame:
+            if queue[start : start + width] == frame:
                 return
     start = queue[1] * width + (0 if absolute else 3)
     # Scene records use absolute base+12, unlike Onoff base+3+9.
     offset = 12 if absolute else 0
-    queue[start + offset:start + width] = frame[offset:]
+    queue[start + offset : start + width] = frame[offset:]
     queue[1] = (queue[1] + 1) % capacity
     if queue[0] < capacity:
         queue[0] += 1
@@ -137,15 +268,15 @@ def _control(runtime, slot, operation):
         return
     start = header[2] * 250
     frame = [0] * 250
-    frame[:4] = [0xaa, 0xaa, 0xff, 0xff]
+    frame[:4] = [0xAA, 0xAA, 0xFF, 0xFF]
     frame[8:15] = [3, 6, slot & 255, 4, 0x34, operation, slot & 255]
-    runtime["control_frames"][start:start + 250] = frame
+    runtime["control_frames"][start : start + 250] = frame
     header[0] += 1
     header[2] = (header[2] + 1) % 5
 
 
 def _decimal(value):
-    if not re.fullmatch(r"[0-9]+", value) or len(value) > 10 or int(value) > 0x7fffffff:
+    if not re.fullmatch(r"[0-9]+", value) or len(value) > 10 or int(value) > 0x7FFFFFFF:
         raise InvalidPacket("Realtek scene ID requires nonnegative signed32 decimal")
     return int(value) & 65535
 
@@ -172,11 +303,21 @@ class RealtekController:
         """No qualified ambient field or physical thermal model."""
 
     def advertise(self, device, outer):
-        inner = {"t": "dev", "cid": "", "bc": "gree", "catalog": "gree",
-                 "mid": device.mid, "lock": 0, "model": "gree", "name": device.name,
-                 "series": "gree", "vender": "1" if self.gateway else "2",
-                 "ver": "V1.1.13" if self.gateway else "V1.2.1",
-                 "brand": "gree", "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "gree",
+            "catalog": "gree",
+            "mid": device.mid,
+            "lock": 0,
+            "model": "gree",
+            "name": device.name,
+            "series": "gree",
+            "vender": "1" if self.gateway else "2",
+            "ver": "V1.1.13" if self.gateway else "V1.2.1",
+            "brand": "gree",
+            "mac": device.mac,
+        }
         return [_reply(device, inner, 1, device.state["_uid"])]
 
     def _get(self, device, state, runtime, name, *, command=False):
@@ -186,9 +327,10 @@ class RealtekController:
             return [_clock(device, runtime)]
         if not self.gateway:
             if name == "RefBtnList":
-                return [[item for item in runtime["refs"] if item not in (0, 65535)],
-                        [label for item, label in zip(runtime["refs"], runtime["labels"])
-                         if item not in (0, 65535)]]
+                return [
+                    [item for item in runtime["refs"] if item not in (0, 65535)],
+                    [label for item, label in zip(runtime["refs"], runtime["labels"]) if item not in (0, 65535)],
+                ]
             return [state[name]]
         if name == "mac":
             return [device.mac]
@@ -209,8 +351,7 @@ class RealtekController:
         if name == "Scene":
             return ["OK" if runtime["scene_result"] != 0 else "FAIL"]
         if name == "SubOnline":
-            return [json.dumps([mac for mac, active in runtime["children"].items() if active],
-                               separators=(",", ":"))]
+            return [json.dumps([mac for mac, active in runtime["children"].items() if active], separators=(",", ":"))]
         if name == "Subcount":
             return [sum(bool(active) for active in runtime["children"].values())]
         return list(W05G_STATUS[name])
@@ -237,11 +378,10 @@ class RealtekController:
             runtime["send_pending"] = True
         if name == "ProTimePow":
             state["ProTimeReminder"] = 0
-            runtime["timer"] = ({"requested_at": device.last_step,
-                                 "duration": state["ProTimeLen"], "power": cached}
-                                if cached else None)
-            runtime["persisted"] = {field: state.get(field, runtime["scratch"].get(field, 0))
-                                    for field in W05R_FIELDS}
+            runtime["timer"] = (
+                {"requested_at": device.last_step, "duration": state["ProTimeLen"], "power": cached} if cached else None
+            )
+            runtime["persisted"] = {field: state.get(field, runtime["scratch"].get(field, 0)) for field in W05R_FIELDS}
         elif name == "Studied" and cached == 2:
             state["Studied"] = 0
             runtime["learning"] = 2
@@ -252,7 +392,7 @@ class RealtekController:
         elif name == "DelButton":
             if not 1 <= cached <= 25:
                 raise InvalidPacket("Realtek delete button ID requires1..25")
-            if runtime["flash_word"] == 0xffffffff:
+            if runtime["flash_word"] == 0xFFFFFFFF:
                 runtime["refs"][cached - 1], runtime["labels"][cached - 1] = 0, ""
                 return [26]
             return [27]
@@ -311,18 +451,18 @@ class RealtekController:
             slot = runtime["selected"] if 0 < timer < 32768 else 0
             for record in _records(value, 128):
                 frame = [0] * 20
-                frame[:2] = [0xaa, 0xaa]
+                frame[:2] = [0xAA, 0xAA]
                 frame[9:17] = [8, 0x20, slot, *record]
                 _ring(runtime["onoff_queue"], frame, 30, 20, deduplicate=True)
         elif name == "Scene":
             records = _records(value, 37)
             frame = [0] * 200
             frame[12:15] = [5 * len(records) + 3, 0x21, runtime["selected"]]
-            frame[15:15 + 5 * len(records)] = [byte for record in records for byte in record]
+            frame[15 : 15 + 5 * len(records)] = [byte for record in records for byte in record]
             queue = runtime["scene_queue"]
             # Native assembles even when result==0, but advances only if nonzero.
             start = queue[1] * 200
-            queue[start + 12:start + 200] = frame[12:]
+            queue[start + 12 : start + 200] = frame[12:]
             if runtime["scene_result"] != 0:
                 timer = runtime["pending"][18] | runtime["pending"][19] << 8
                 if not 0 < timer < 32768:
@@ -338,43 +478,52 @@ class RealtekController:
             if queue[0] < 10:
                 start = 3 + queue[1] * 4
                 # Source uses Pow/Lpn low8 and two supplied action words (zero here).
-                queue[start:start + 4] = [state["Pow"] & 255, state["Lpn"] & 255, 0, 0]
+                queue[start : start + 4] = [state["Pow"] & 255, state["Lpn"] & 255, 0, 0]
                 queue[0] += 1
                 queue[1] = (queue[1] + 1) % 10
             runtime["pending"][26] = 0x45
         elif name in ("BleLink", "Mesh", "Meshota", "Reota"):
             queue = runtime["scene_queue"]
             start = queue[1] * 200
-            frame = queue[start:start + 200]
+            frame = queue[start : start + 200]
             kind = {"BleLink": 3, "Mesh": 4, "Meshota": 11, "Reota": 12}[name]
             frame[12:14] = [12 if kind == 3 else 8 if kind == 4 else 2, kind]
             if kind in (3, 4):
                 address = bytes.fromhex(runtime["address"])
                 frame[14:20] = address
                 if kind == 3:
-                    runtime["ble_link"], runtime["ble_status"] = runtime["address"], 0xfd
-                    seconds = int((datetime.strptime(_clock(device, runtime), "%Y-%m-%d %H:%M:%S")
-                                   - datetime(1970, 1, 1)).total_seconds()) & 0xffffffff
+                    runtime["ble_link"], runtime["ble_status"] = runtime["address"], 0xFD
+                    seconds = (
+                        int(
+                            (
+                                datetime.strptime(_clock(device, runtime), "%Y-%m-%d %H:%M:%S") - datetime(1970, 1, 1)
+                            ).total_seconds()
+                        )
+                        & 0xFFFFFFFF
+                    )
                     frame[20:24] = list(seconds.to_bytes(4, "big"))
                 else:
                     runtime["mesh_status"] = 2
-                    runtime["pending"][25] = 0x4a
+                    runtime["pending"][25] = 0x4A
             _ring(queue, frame, 5, 200, absolute=True)
 
     def handle(self, device, outer):
         if outer.get("t") != "pack" or outer.get("tcid") != device.mac:
             raise InvalidPacket("wrong Realtek root target")
         index, uid = outer.get("i"), outer.get("uid")
-        if (type(index) is not int or not -(1 << 31) <= index < (1 << 31)
-                or type(uid) is not int or not -(1 << 31) <= uid < (1 << 31)
-                or not isinstance(outer.get("cid", ""), str)):
+        if (
+            type(index) is not int
+            or not -(1 << 31) <= index < (1 << 31)
+            or type(uid) is not int
+            or not -(1 << 31) <= uid < (1 << 31)
+            or not isinstance(outer.get("cid", ""), str)
+        ):
             raise InvalidPacket("invalid Realtek key selector or route")
         inner = decode_pack(outer, GENERIC_KEY if index else device.key, CODEC)
         # Source R status checks inner.mac, G outer.tcid; cmds use outer.tcid.
         # Additional outer/conflicting-inner guards are explicit safe policy.
         for selector in ("mac", "sub"):
-            if (selector in inner and inner[selector] != device.mac
-                    and (inner.get("t"), selector) not in self.routed_selectors):
+            if selector in inner and inner[selector] != device.mac and (inner.get("t"), selector) not in self.routed_selectors:
                 raise InvalidPacket("conflicting Realtek inner identity")
         kind = inner.get("t")
         if not isinstance(kind, str) or not kind or "\0" in kind:
@@ -388,8 +537,7 @@ class RealtekController:
         if kind == "bind":
             if inner.get("mac") != device.mac:
                 raise InvalidPacket("wrong Realtek bind identity")
-            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200,
-                                    "key": device.key.decode("ascii")}, 1, uid)
+            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200, "key": device.key.decode("ascii")}, 1, uid)
         elif kind == "status":
             if not self.gateway and inner.get("mac") != device.mac:
                 raise InvalidPacket("wrong W05R status identity")
@@ -400,14 +548,21 @@ class RealtekController:
                     continue
                 selected.extend([name] * (17 if self.gateway and name == "NoD" else 1))
                 values.extend(self._get(device, pending, runtime, name))
-            reply = _reply(device, {"t": "dat", "mac": device.mac, "r": 200,
-                                    "cols": selected, "dat": values}, 0, uid)
+            reply = _reply(device, {"t": "dat", "mac": device.mac, "r": 200, "cols": selected, "dat": values}, 0, uid)
         elif kind == "cmd":
             names, values = _fields(inner.get("opt")), inner.get("p")
-            if (not isinstance(values, list) or len(names) != len(values)
-                    or any(type(value) not in (int, str, list, dict, type(None))
-                           or type(value) is int and not -(1 << 31) <= value < (1 << 31)
-                           or isinstance(value, str) and "\0" in value for value in values)):
+            if (
+                not isinstance(values, list)
+                or len(names) != len(values)
+                or any(
+                    type(value) not in (int, str, list, dict, type(None))
+                    or type(value) is int
+                    and not -(1 << 31) <= value < (1 << 31)
+                    or isinstance(value, str)
+                    and "\0" in value
+                    for value in values
+                )
+            ):
                 raise InvalidPacket("Realtek requires bounded signed32/JSON values")
             selected, applied = [], []
             position = 0
@@ -422,8 +577,11 @@ class RealtekController:
                         result = [value]
                     elif isinstance(value, str):
                         if name == "Onoff":
-                            if (position + 1 >= len(names) or names[position + 1] != "Scenecontrol"
-                                    or not isinstance(values[position + 1], str)):
+                            if (
+                                position + 1 >= len(names)
+                                or names[position + 1] != "Scenecontrol"
+                                or not isinstance(values[position + 1], str)
+                            ):
                                 raise InvalidPacket("Realtek Onoff requires Scenecontrol string companion")
                             result = self._g_string(device, pending, runtime, "Scenecontrol", values[position + 1])
                             selected.append("Scenecontrol")
@@ -439,8 +597,7 @@ class RealtekController:
                 position += 1
             if self.gateway and names and not (names[0] == "Onoff" and isinstance(values[0], str)):
                 self._g_action(device, pending, runtime, names[0])
-            reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200,
-                                    "opt": selected, "p": applied}, 0, uid)
+            reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200, "opt": selected, "p": applied}, 0, uid)
         else:
             device.state["_uid"] = uid
             return []
@@ -451,14 +608,22 @@ class RealtekController:
 
 
 PROFILES = (
-    Profile(id="sim-w05r-v2.35", mids=("80221",),
-            hid="362001061917+W05RV2.35.bin",
-            source_sha256="91d53e5611049c71460df61f2a92705a58c67ee4e211bd202dad20da5958a149",
-            initial_state={**dict.fromkeys(W05R_FIELDS[:33], 0), "_uid": 0},
-            handler=RealtekController(), max_request_bytes=1024),
-    Profile(id="sim-w05g-v4.3", mids=("80300",),
-            hid="362001061996+U-W05G(RELT)V4.3.bin",
-            source_sha256="ddd432e41527e8380a1596bdad85fc0555e9e8ddb253cd5d272e7cfd7fc29d8f",
-            initial_state={**dict.fromkeys(W05G_FIELDS, 0), "_uid": 0},
-            handler=RealtekController(gateway=True), max_request_bytes=1024),
+    Profile(
+        id="sim-w05r-v2.35",
+        mids=("80221",),
+        hid="362001061917+W05RV2.35.bin",
+        source_sha256="91d53e5611049c71460df61f2a92705a58c67ee4e211bd202dad20da5958a149",
+        initial_state={**dict.fromkeys(W05R_FIELDS[:33], 0), "_uid": 0},
+        handler=RealtekController(),
+        max_request_bytes=1024,
+    ),
+    Profile(
+        id="sim-w05g-v4.3",
+        mids=("80300",),
+        hid="362001061996+U-W05G(RELT)V4.3.bin",
+        source_sha256="ddd432e41527e8380a1596bdad85fc0555e9e8ddb253cd5d272e7cfd7fc29d8f",
+        initial_state={**dict.fromkeys(W05G_FIELDS, 0), "_uid": 0},
+        handler=RealtekController(gateway=True),
+        max_request_bytes=1024,
+    ),
 )

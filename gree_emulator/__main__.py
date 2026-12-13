@@ -20,12 +20,8 @@ from .wire import InvalidPacket
 
 
 _CONFIG_KEYS = {"listen", "port", "seed", "devices"}
-_DEVICE_KEYS = {
-    "id", "profile", "mid", "name", "mac", "parent", "room_c", "ambient_c", "state"
-}
-_IDENTITY_KEYS = {
-    "id", "profile", "mid", "name", "mac", "parent", "hid", "key", "keys", "tcid", "cid", "sub"
-}
+_DEVICE_KEYS = {"id", "profile", "mid", "name", "mac", "parent", "room_c", "ambient_c", "state"}
+_IDENTITY_KEYS = {"id", "profile", "mid", "name", "mac", "parent", "hid", "key", "keys", "tcid", "cid", "sub"}
 
 
 def _unknown_keys(value: dict, allowed: set[str], location: str) -> None:
@@ -59,7 +55,8 @@ def _temperature(value: object, location: str) -> float:
 def _digest(kind: str, seed: str, logical_id: str) -> bytes:
     encoded = json.dumps(
         [f"gree-emulator-{kind}", seed, logical_id],
-        ensure_ascii=False, separators=(",", ":"),
+        ensure_ascii=False,
+        separators=(",", ":"),
     ).encode("utf-8")
     return hashlib.sha256(encoded).digest()
 
@@ -117,19 +114,15 @@ def load_config(config: dict, *, seed: str | None = None) -> tuple[str, int, lis
         parents[logical_id] = parent
         if "mac" in record:
             mac = record["mac"]
-            if not isinstance(mac, str) or re.fullmatch(
-                rf"[0-9a-fA-F]{{{profile.identity_bytes * 2}}}", mac
-            ) is None:
-                raise ValueError(
-                    f"{location}.mac: expected exactly {profile.identity_bytes * 2} hexadecimal characters"
-                )
+            if not isinstance(mac, str) or re.fullmatch(rf"[0-9a-fA-F]{{{profile.identity_bytes * 2}}}", mac) is None:
+                raise ValueError(f"{location}.mac: expected exactly {profile.identity_bytes * 2} hexadecimal characters")
             mac = mac.lower()
             explicit_identities.add(logical_id)
         else:
-            identity = bytearray(_digest("mac", seed, logical_id)[:profile.identity_bytes])
+            identity = bytearray(_digest("mac", seed, logical_id)[: profile.identity_bytes])
             if profile.identity_suffix:
-                identity[-len(profile.identity_suffix):] = profile.identity_suffix
-            identity[0] = (identity[0] & 0xfc) | 0x02
+                identity[-len(profile.identity_suffix) :] = profile.identity_suffix
+            identity[0] = (identity[0] & 0xFC) | 0x02
             mac = identity.hex()
         if profile.identity_suffix and not mac.endswith(profile.identity_suffix.hex()):
             raise ValueError(f"{location}.mac: expected suffix {profile.identity_suffix.hex()}")
@@ -150,9 +143,13 @@ def load_config(config: dict, *, seed: str | None = None) -> tuple[str, int, lis
         except ValueError as exc:
             raise ValueError(f"{location}.state: {exc}") from exc
         device = EmulatedDevice(
-            id=logical_id, mac=mac, name=name, mid=mid,
+            id=logical_id,
+            mac=mac,
+            name=name,
+            mid=mid,
             key=_digest("key", seed, logical_id).hex()[:16].encode("ascii"),
-            profile=profile, state=state,
+            profile=profile,
+            state=state,
         )
         if profile.handler.thermal_target(device) is None:
             for field in ("room_c", "ambient_c"):
@@ -185,9 +182,7 @@ def load_config(config: dict, *, seed: str | None = None) -> tuple[str, int, lis
             if device.profile.parent_profiles:
                 raise ValueError(f"device {logical_id!r}.parent: required for child profile")
         elif devices[parent].profile.id not in device.profile.parent_profiles:
-            raise ValueError(
-                f"device {logical_id!r}.parent: unsupported parent profile {devices[parent].profile.id!r}"
-            )
+            raise ValueError(f"device {logical_id!r}.parent: unsupported parent profile {devices[parent].profile.id!r}")
         current = logical_id
         chain = []
         while current not in roots and parents[current] is not None:
@@ -215,9 +210,7 @@ def load_config(config: dict, *, seed: str | None = None) -> tuple[str, int, lis
             devices[parent].children.append(device)
     for device in devices.values():
         if len(device.children) > device.profile.max_children:
-            raise ValueError(
-                f"device {device.id!r}: profile allows at most {device.profile.max_children} children"
-            )
+            raise ValueError(f"device {device.id!r}: profile allows at most {device.profile.max_children} children")
         if parents[device.id] is None:
             validate_topology = getattr(device.profile.handler, "validate_topology", None)
             if validate_topology is not None:
@@ -254,10 +247,20 @@ def _json_constant(value: str) -> None:
 
 
 def _device_output(device: EmulatedDevice, parent: str | None = None) -> None:
-    print(json.dumps({
-        "id": device.id, "name": device.name, "profile": device.profile.id,
-        "mid": device.mid, "mac": device.mac, "parent": parent,
-    }, ensure_ascii=True), flush=True)
+    print(
+        json.dumps(
+            {
+                "id": device.id,
+                "name": device.name,
+                "profile": device.profile.id,
+                "mid": device.mid,
+                "mac": device.mac,
+                "parent": parent,
+            },
+            ensure_ascii=True,
+        ),
+        flush=True,
+    )
 
 
 async def _serve(devices: list[EmulatedDevice], listen: str, port: int) -> int:
@@ -304,9 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     quick_start = any(value is not None for value in (args.profile, args.mid, args.count))
     if args.list_profiles:
-        if args.config is not None or quick_start or any(
-            value is not None for value in (args.listen, args.port, args.seed)
-        ):
+        if args.config is not None or quick_start or any(value is not None for value in (args.listen, args.port, args.seed)):
             parser.error("--list-profiles cannot be combined with configuration or startup options")
         for profile in PROFILES.values():
             for mid in profile.mids:
@@ -316,10 +317,18 @@ def main(argv: list[str] | None = None) -> int:
                     role = "gateway/container"
                 else:
                     role = "standalone"
-                print(json.dumps({
-                    "profile": profile.id, "mid": mid, "role": role, "hid": profile.hid,
-                    "parents": list(profile.parent_profiles),
-                }), flush=True)
+                print(
+                    json.dumps(
+                        {
+                            "profile": profile.id,
+                            "mid": mid,
+                            "role": role,
+                            "hid": profile.hid,
+                            "parents": list(profile.parent_profiles),
+                        }
+                    ),
+                    flush=True,
+                )
         return 0
     if args.config is not None and quick_start:
         parser.error("--config cannot be combined with --profile, --mid, or --count")
@@ -331,16 +340,20 @@ def main(argv: list[str] | None = None) -> int:
         if args.config is not None:
             with open(args.config, encoding="utf-8") as source:
                 config = json.load(
-                    source, object_pairs_hook=_json_object,
-                    parse_float=_json_number, parse_constant=_json_constant,
+                    source,
+                    object_pairs_hook=_json_object,
+                    parse_float=_json_number,
+                    parse_constant=_json_constant,
                 )
             if not isinstance(config, dict):
                 raise ValueError("config: expected an object")
         else:
-            config = {"devices": [
-                {"id": f"device-{index}", "profile": args.profile, "mid": args.mid}
-                for index in range(1, (args.count if args.count is not None else 1) + 1)
-            ]}
+            config = {
+                "devices": [
+                    {"id": f"device-{index}", "profile": args.profile, "mid": args.mid}
+                    for index in range(1, (args.count if args.count is not None else 1) + 1)
+                ]
+            }
         for field in ("listen", "port", "seed"):
             value = getattr(args, field)
             if value is not None:
@@ -349,7 +362,8 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         parser.error(str(exc))
     logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
+        level=logging.INFO,
+        format="%(asctime)s %(name)s %(levelname)s %(message)s",
     )
     try:
         return asyncio.run(_serve(devices, listen, port))

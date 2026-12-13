@@ -23,15 +23,24 @@ def _evidence():
 
 
 def _device(evidence):
-    return load_config({"seed": "apj-source-vector", "devices": [{
-        "id": "apj", "profile": evidence["profile"], "mid": evidence["configured_mid"],
-        "mac": evidence["mac"],
-    }]})[2][0]
+    return load_config(
+        {
+            "seed": "apj-source-vector",
+            "devices": [
+                {
+                    "id": "apj",
+                    "profile": evidence["profile"],
+                    "mid": evidence["configured_mid"],
+                    "mac": evidence["mac"],
+                }
+            ],
+        }
+    )[2][0]
 
 
 def _scan_packet(payload):
     header = bytearray(16)
-    struct.pack_into("<IHH", header, 0, 0x123455bb, 0, len(payload))
+    struct.pack_into("<IHH", header, 0, 0x123455BB, 0, len(payload))
     header[8], header[9], header[12] = 1, 1, 0
     return bytes(header) + payload
 

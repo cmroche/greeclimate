@@ -28,8 +28,15 @@ ADDR = ("192.0.2.10", 5001)
 def controller(mac=MAC, mid="10001"):
     profile = next(profile for profile in family.PROFILES if profile.id == FIXTURE["profile_id"])
     return SimpleNamespace(
-        id="crt-root", children=[], mac=mac, mid=mid, name="Synthetic WB05C(RT)",
-        key=KEY, profile=profile, state=deepcopy(dict(profile.initial_state)), last_step=0,
+        id="crt-root",
+        children=[],
+        mac=mac,
+        mid=mid,
+        name="Synthetic WB05C(RT)",
+        key=KEY,
+        profile=profile,
+        state=deepcopy(dict(profile.initial_state)),
+        last_step=0,
     )
 
 
@@ -77,26 +84,28 @@ def response(reply, *, expect_uid=True):
 def expected_raw_status(payload, raw_clock_hex):
     vector = FIXTURE["raw_binary"]["bin_status"]
     encoded_payload = base64.b64encode(payload)
-    metadata = bytearray(
-        base64.b64decode(vector["wrapper"]["header"], validate=True)
-    )
+    metadata = bytearray(base64.b64decode(vector["wrapper"]["header"], validate=True))
     clock = bytes.fromhex(raw_clock_hex)
     clock_offset = vector["metadata_clock_offset"]
     assert len(metadata) == vector["metadata_length_bytes"]
     assert len(clock) == vector["metadata_clock_length"]
     metadata[3] = len(encoded_payload) & 255
-    metadata[clock_offset:clock_offset + len(clock)] = clock
+    metadata[clock_offset : clock_offset + len(clock)] = clock
     return {
-        "t": "binStatus", "mac": MAC,
+        "t": "binStatus",
+        "mac": MAC,
         "binStatus": encoded_payload.decode("ascii"),
         "header": base64.b64encode(metadata).decode("ascii"),
     }
+
+
 def decoded_tick(device, now):
     decoded = []
     for reply, destination in device.profile.handler.tick(device, now):
         outer, inner = response(reply, expect_uid="uid" in reply.outer)
         decoded.append((outer, inner, destination))
     return decoded
+
 
 def assert_ubindok_proactive(replies, *, utm_msg_id=0, login_msg_id=1, cur_gnet_id=0, host_mac=HOST_MAC):
     assert len(replies) == 2
@@ -111,7 +120,9 @@ def assert_ubindok_proactive(replies, *, utm_msg_id=0, login_msg_id=1, cur_gnet_
     assert login_outer["msgId"] == login_msg_id
     assert type(login_inner["curGnetID"]) is int
     assert login_inner == {
-        "t": "getLoginInfo", "loginInfo": ["GnetID"], "curGnetID": cur_gnet_id,
+        "t": "getLoginInfo",
+        "loginInfo": ["GnetID"],
+        "curGnetID": cur_gnet_id,
     }
 
 
@@ -120,8 +131,15 @@ def test_udp_registration_is_exact_and_general_cloud_only_callbacks_are_not_udp(
     source = FIXTURE["transport"]
     registered = [(item["name"], item["slot"]) for item in source["udp_table"]]
     assert registered == [
-        ("scan", 1), ("UBindok", 0), ("ret", 0), ("binCmd", 0), ("reset", 0),
-        ("hbok", 1), ("Utm", 0), ("loginInfoRes", 0), ("statusCheck", 0),
+        ("scan", 1),
+        ("UBindok", 0),
+        ("ret", 0),
+        ("binCmd", 0),
+        ("reset", 0),
+        ("hbok", 1),
+        ("Utm", 0),
+        ("loginInfoRes", 0),
+        ("statusCheck", 0),
     ]
     before = deepcopy(root.state)
     for operation in source["general_cloud_only"]:
@@ -157,16 +175,26 @@ def test_all_nine_udp_callbacks_match_the_source_output_contract():
         if reply_kind is None:
             assert replies == [], operation
             continue
-        reply, = replies
+        (reply,) = replies
         outer, inner = response(reply)
         assert outer == {
-            "t": "pack", "i": selector, "uid": 0xFFFFFFFF, "msgId": 0,
-            "cid": MAC, "tcid": "", "pack": outer["pack"],
+            "t": "pack",
+            "i": selector,
+            "uid": 0xFFFFFFFF,
+            "msgId": 0,
+            "cid": MAC,
+            "tcid": "",
+            "pack": outer["pack"],
         }
         if reply_kind == "scan":
             assert inner == {
-                "t": "UBind", "scene": inner["scene"], "mid": "10001", "ver": "V3.5.M",
-                "lock": 0, "devkey": KEY.decode("ascii"), "hid": FIXTURE["hid"],
+                "t": "UBind",
+                "scene": inner["scene"],
+                "mid": "10001",
+                "ver": "V3.5.M",
+                "lock": 0,
+                "devkey": KEY.decode("ascii"),
+                "hid": FIXTURE["hid"],
             }
             assert type(inner["scene"]) is int
             assert inner["scene"] in FIXTURE["transport"]["scan"]["scene_numeric_values"]
@@ -188,7 +216,7 @@ def test_source_key_slots_and_lf_framing_are_not_gree_lan_framing():
         AES.block_size,
     )
     assert plaintext == b'{"t":"scan"}\n'
-    reply, = send(root, {"t": "scan"}, selector=1)
+    (reply,) = send(root, {"t": "scan"}, selector=1)
     encoded = encode_reply(reply)
     outer_reply = json.loads(encoded)
     assert not encoded.endswith(b"\n")
@@ -240,16 +268,24 @@ def test_emulator_server_routes_udp5001_to_fixed_reply_port5000_without_tcid_fil
             {"t": "getLoginInfo", "loginInfo": ["GnetID"], "curGnetID": 0},
         ]
         assert [outer["msgId"] for outer, _ in proactive] == [
-            counter["ubindok_utm_msg_id"], counter["ubindok_login_msg_id"],
+            counter["ubindok_utm_msg_id"],
+            counter["ubindok_login_msg_id"],
         ]
         assert all(outer["cid"] == MAC and outer["tcid"] == HOST_MAC for outer, _ in proactive)
         assert root.state["_runtime"]["msg_id"] == counter["counter_after_ubindok"]
 
         server.datagram_received(packet, ("127.0.0.1", 5000))
-        oversized = json.dumps({
-            "t": "pack", "i": 1, "uid": 12, "cid": "host", "tcid": "x" * 1600,
-            "pack": "AAAA",
-        }, separators=(",", ":")).encode()
+        oversized = json.dumps(
+            {
+                "t": "pack",
+                "i": 1,
+                "uid": 12,
+                "cid": "host",
+                "tcid": "x" * 1600,
+                "pack": "AAAA",
+            },
+            separators=(",", ":"),
+        ).encode()
         server.datagram_received(oversized, ("127.0.0.1", 5001))
         assert len(sent) == 3
         server.close()
@@ -261,7 +297,8 @@ def test_managed_host_room_uid_counters_and_source_proactive_lifecycle():
     root = controller()
     host_addr = ("192.0.2.99", 5001)
     replies = send(
-        root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1, "roomId": 258, "lock": 0},
+        root,
+        {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1, "roomId": 258, "lock": 0},
         addr=host_addr,
     )
     assert_ubindok_proactive(replies)
@@ -274,7 +311,7 @@ def test_managed_host_room_uid_counters_and_source_proactive_lifecycle():
     assert runtime["msg_id"] == 2
 
     assert send(root, {"t": "scan"}, selector=1) == []
-    bound_scan, = send(root, {"t": "scan", "i": 1}, selector=1)
+    (bound_scan,) = send(root, {"t": "scan", "i": 1}, selector=1)
     bound_outer, bound_inner = response(bound_scan)
     assert bound_inner["t"] == "UBind"
     assert type(bound_inner["scene"]) is int
@@ -285,6 +322,7 @@ def test_managed_host_room_uid_counters_and_source_proactive_lifecycle():
     assert runtime["host_managed"] == 0 and runtime["host_mac"] == ""
     assert runtime["host_addr"] is None
     assert runtime["room_id"] == 2
+
 
 def test_ubindok_missing_host_managed_enters_native_managed_branch_and_ignores_lock():
     root = controller()
@@ -305,7 +343,7 @@ def test_unmanaged_ubind_retries_use_virtual_source_countdowns():
     expected = retry["synthetic_test_outbound"]
 
     def assert_ubind_send(now):
-        (reply, addr), = root.profile.handler.tick(root, now)
+        ((reply, addr),) = root.profile.handler.tick(root, now)
         assert addr == (expected["destination_host"], expected["destination_port"])
         outer, inner = response(reply, expect_uid=False)
         assert outer["i"] == expected["selector"] and outer["msgId"] == expected["msgId"]
@@ -346,12 +384,12 @@ def test_unmanaged_ubind_retries_use_virtual_source_countdowns():
 def test_managed_worker_login_info_uses_the_1500ms_source_countdown():
     root = controller()
     host_addr = ("192.0.2.99", 5001)
-    cur_gnet_id = FIXTURE["lifecycle"]["ubindok"]["proactive_packets"]["getLoginInfo"][
-        "synthetic_test_curGnetID_u8"
-    ]
+    cur_gnet_id = FIXTURE["lifecycle"]["ubindok"]["proactive_packets"]["getLoginInfo"]["synthetic_test_curGnetID_u8"]
     root.state["_runtime"]["controller_id_available"] = cur_gnet_id
     proactive = send(
-        root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1}, addr=host_addr,
+        root,
+        {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1},
+        addr=host_addr,
     )
     assert_ubindok_proactive(proactive, cur_gnet_id=cur_gnet_id)
 
@@ -361,7 +399,7 @@ def test_managed_worker_login_info_uses_the_1500ms_source_countdown():
     assert root.profile.handler.tick(root, first_due + 1.399) == []
     assert runtime["source_state_7"] == 0x41
     scheduled = root.profile.handler.tick(root, first_due + 1.401)
-    (reply, addr), = scheduled
+    ((reply, addr),) = scheduled
     assert addr == (host_addr[0], 5000)
     outer, inner = response(reply, expect_uid=False)
     assert outer["i"] == 0 and outer["msgId"] == 3
@@ -375,7 +413,9 @@ def test_managed_ubindok_starts_60s_heartbeat_and_61s_watchdog():
     root = controller()
     host_addr = ("192.0.2.99", 5001)
     replies = send(
-        root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1}, addr=host_addr,
+        root,
+        {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1},
+        addr=host_addr,
     )
     assert_ubindok_proactive(replies)
     runtime = root.state["_runtime"]
@@ -395,24 +435,31 @@ def test_managed_ubindok_starts_60s_heartbeat_and_61s_watchdog():
     assert runtime["msg_id"] == 3
 
 
-
 @pytest.mark.parametrize(("initial_msg_id", "expected_msg_id"), [(41, 41), (65535, 65535), (65536, 0)])
 def test_heartbeat_period_emits_exact_generic_hb_without_incrementing_msg_id(
-    initial_msg_id, expected_msg_id,
+    initial_msg_id,
+    expected_msg_id,
 ):
     root = controller()
     heartbeat = FIXTURE["lifecycle"]["heartbeat"]
     host_addr = ("192.0.2.99", 5001)
     runtime = root.state["_runtime"]
-    runtime.update({
-        "host_managed": 1, "host_mac": HOST_MAC, "host_addr": host_addr,
-        "msg_id": initial_msg_id, "rssi": heartbeat["synthetic_test_rssi_u32"],
-        "source_state_7": 0, "heartbeat_timer_active": True,
-        "heartbeat_period_due": 1000.0, "heartbeat_period_ms": 60000,
-        "heartbeat_watchdog_due": 1061.0,
-    })
+    runtime.update(
+        {
+            "host_managed": 1,
+            "host_mac": HOST_MAC,
+            "host_addr": host_addr,
+            "msg_id": initial_msg_id,
+            "rssi": heartbeat["synthetic_test_rssi_u32"],
+            "source_state_7": 0,
+            "heartbeat_timer_active": True,
+            "heartbeat_period_due": 1000.0,
+            "heartbeat_period_ms": 60000,
+            "heartbeat_watchdog_due": 1061.0,
+        }
+    )
     assert root.profile.handler.tick(root, 999.999) == []
-    (reply, addr), = root.profile.handler.tick(root, 1000.001)
+    ((reply, addr),) = root.profile.handler.tick(root, 1000.001)
     assert addr == (host_addr[0], 5000)
     outer, inner = response(reply)
     assert outer["i"] == 1 and outer["uid"] == 0
@@ -427,11 +474,18 @@ def test_watchdog_virtual_jitter_schedules_a_distinct_one_second_heartbeat():
     root = controller()
     runtime = root.state["_runtime"]
     host_addr = ("192.0.2.99", 5001)
-    runtime.update({
-        "virtual_boot_time": 0.0, "host_managed": 1, "host_mac": HOST_MAC,
-        "host_addr": host_addr, "source_state_7": 0, "heartbeat_timer_active": True,
-        "heartbeat_watchdog_due": 61.0, "heartbeat_period_due": None,
-    })
+    runtime.update(
+        {
+            "virtual_boot_time": 0.0,
+            "host_managed": 1,
+            "host_mac": HOST_MAC,
+            "host_addr": host_addr,
+            "source_state_7": 0,
+            "heartbeat_timer_active": True,
+            "heartbeat_watchdog_due": 61.0,
+            "heartbeat_period_due": None,
+        }
+    )
     watchdog_now = 61.001
     assert root.profile.handler.tick(root, watchdog_now) == []
     assert runtime["heartbeat_watchdog_due"] == pytest.approx(watchdog_now + 61)
@@ -442,13 +496,14 @@ def test_watchdog_virtual_jitter_schedules_a_distinct_one_second_heartbeat():
     assert runtime["heartbeat_period_ms"] == 1000
     assert runtime["heartbeat_period_due"] == pytest.approx(expected_due)
     assert root.profile.handler.tick(root, expected_due - 0.001) == []
-    (reply, addr), = root.profile.handler.tick(root, expected_due + 0.001)
+    ((reply, addr),) = root.profile.handler.tick(root, expected_due + 0.001)
     assert addr == (host_addr[0], 5000)
     outer, inner = response(reply)
     assert outer["i"] == 1 and outer["uid"] == 0
     assert inner["t"] == "hb"
     assert runtime["heartbeat_miss_count"] == 1
     assert runtime["heartbeat_period_ms"] == 60000
+
 
 def test_three_unanswered_watchdog_heartbeats_clear_binding_but_preserve_retry_gate(
     monkeypatch,
@@ -463,7 +518,9 @@ def test_three_unanswered_watchdog_heartbeats_clear_binding_but_preserve_retry_g
     root.state["_runtime"]["virtual_boot_time"] = 0.0
     root.state["_runtime"].update(retry_gate)
     replies = send(
-        root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1}, addr=host_addr,
+        root,
+        {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1},
+        addr=host_addr,
     )
     assert_ubindok_proactive(replies)
     runtime = root.state["_runtime"]
@@ -474,9 +531,7 @@ def test_three_unanswered_watchdog_heartbeats_clear_binding_but_preserve_retry_g
     assert send(root, {"t": "hbok"}, selector=1) == []
     runtime = root.state["_runtime"]
     assert runtime["msg_id"] == 3
-    assert send(
-        root, {"t": "loginInfoRes", "r": 200, "result": {"platform": 3}}
-    ) == []
+    assert send(root, {"t": "loginInfoRes", "r": 200, "result": {"platform": 3}}) == []
     runtime = root.state["_runtime"]
     assert runtime["source_state_7"] == 0
 
@@ -505,7 +560,7 @@ def test_three_unanswered_watchdog_heartbeats_clear_binding_but_preserve_retry_g
     initial = tick_until(first_due + 0.001)
     initial_heartbeats = [item for item in initial if item[2]["t"] == "hb"]
     assert len(initial_heartbeats) == 1
-    initial_heartbeat, = initial_heartbeats
+    (initial_heartbeat,) = initial_heartbeats
     assert initial_heartbeat[1]["i"] == 1 and initial_heartbeat[1]["uid"] == 0
     assert initial_heartbeat[1]["msgId"] == 3
     assert runtime["heartbeat_miss_count"] == 0
@@ -549,9 +604,7 @@ def test_source_byte_countdown_0x4a_expires_after_ten_100ms_callbacks():
     root = controller()
     runtime = root.state["_runtime"]
     runtime["countdown_next_at"] = 1000.1
-    runtime["countdown_bytes"][6] = int(
-        FIXTURE["lifecycle"]["udp_worker"]["byte_timer_countdown_values"]["1000ms"], 16
-    )
+    runtime["countdown_bytes"][6] = int(FIXTURE["lifecycle"]["udp_worker"]["byte_timer_countdown_values"]["1000ms"], 16)
     assert root.profile.handler.tick(root, 1000.999) == []
     assert runtime["countdown_bytes"][6] == 0x41
     assert root.profile.handler.tick(root, 1001.001) == []
@@ -585,26 +638,18 @@ def test_countdown_active_markers_and_ten_callback_phase_match_source(monkeypatc
     assert root.profile.handler.tick(root, clock[0]) == []
     runtime = root.state["_runtime"]
     assert runtime["countdown_bytes"][1] == int(byte_three["after_three_callbacks"], 16)
-    assert runtime["countdown_halfwords"][0] == int(
-        halfword_marker["after_one_table_update"], 16
-    )
-    assert runtime["countdown_halfwords"][1] == int(
-        halfword_one["after_one_table_update"], 16
-    )
+    assert runtime["countdown_halfwords"][0] == int(halfword_marker["after_one_table_update"], 16)
+    assert runtime["countdown_halfwords"][1] == int(halfword_one["after_one_table_update"], 16)
     assert runtime["countdown_calls"] == 0
 
 
 def test_huge_elapsed_countdown_gap_is_bounded_and_preserves_source_phase(monkeypatch):
     vector = FIXTURE["lifecycle"]["udp_worker"]["synthetic_large_elapsed_gap_vector"]
     callbacks = vector["callbacks_due"]
-    slow_updates, calls_after = divmod(
-        vector["initial_countdown_calls"] + callbacks, 10
-    )
+    slow_updates, calls_after = divmod(vector["initial_countdown_calls"] + callbacks, 10)
     assert slow_updates == vector["slow_table_updates_due"]
     assert calls_after == vector["countdown_calls_after"]
-    assert vector["first_countdown_deadline_s"] + callbacks / 10 == pytest.approx(
-        vector["next_countdown_deadline_s"]
-    )
+    assert vector["first_countdown_deadline_s"] + callbacks / 10 == pytest.approx(vector["next_countdown_deadline_s"])
 
     actual_count_down = family._count_down
     count_down_calls = 0
@@ -635,21 +680,17 @@ def test_huge_elapsed_countdown_gap_is_bounded_and_preserves_source_phase(monkey
     assert runtime["countdown_halfwords"][0] == int(vector["halfword_output"], 16)
     assert runtime["countdown_extra_byte"] == int(vector["extra_byte_output"], 16)
     assert runtime["countdown_calls"] == calls_after
-    assert runtime["countdown_next_at"] == pytest.approx(
-        vector["next_countdown_deadline_s"]
-    )
+    assert runtime["countdown_next_at"] == pytest.approx(vector["next_countdown_deadline_s"])
 
 
 @pytest.mark.parametrize("one_ulp_below", [False, True])
 def test_source_countdown_decimal_boundary_uses_inclusive_callback_count(
-    one_ulp_below, monkeypatch,
+    one_ulp_below,
+    monkeypatch,
 ):
     vector = FIXTURE["lifecycle"]["udp_worker"]["synthetic_float_boundary_vector"]
     expected = vector["one_ulp_below"] if one_ulp_below else vector
-    target = (
-        math.nextafter(vector["target_monotonic_s"], -math.inf)
-        if one_ulp_below else vector["target_monotonic_s"]
-    )
+    target = math.nextafter(vector["target_monotonic_s"], -math.inf) if one_ulp_below else vector["target_monotonic_s"]
     root = controller()
     clock = [vector["initial_monotonic_s"]]
     monkeypatch.setattr(family, "monotonic", lambda: clock[0])
@@ -665,7 +706,6 @@ def test_source_countdown_decimal_boundary_uses_inclusive_callback_count(
     assert runtime["countdown_calls"] == expected["expected_callbacks_due"]
     assert runtime["countdown_next_at"] == expected["next_countdown_deadline_s"]
     assert runtime["countdown_next_at"] > target
-
 
 
 def test_ubindok_queues_type6_source_report_and_retries_four_times(monkeypatch):
@@ -692,10 +732,7 @@ def test_ubindok_queues_type6_source_report_and_retries_four_times(monkeypatch):
     runtime["raw_clock"] = bytes.fromhex(vectors["initial_virtual_raw_clock_hex"])
 
     before_msg_id = runtime["msg_id"]
-    first = [
-        item for item in decoded_tick(root, first_due)
-        if item[1].get("t") == "binStatus"
-    ]
+    first = [item for item in decoded_tick(root, first_due) if item[1].get("t") == "binStatus"]
     assert len(first) == 1
     outer, inner, destination = first[0]
     assert outer["i"] == 0 and "uid" not in outer and outer["msgId"] == before_msg_id == 2
@@ -705,17 +742,14 @@ def test_ubindok_queues_type6_source_report_and_retries_four_times(monkeypatch):
     assert inner == expected_raw_status(frame, clock_hex)
     assert base64.b64decode(inner["binStatus"], validate=True) == frame
     assert runtime["msg_id"] == before_msg_id
-    assert runtime["report_marker"] == 0x4a and runtime["report_retry_count"] == 1
+    assert runtime["report_marker"] == 0x4A and runtime["report_retry_count"] == 1
 
     for attempt in range(2, 5):
         due = first_due + attempt - 1
         early = decoded_tick(root, due - 0.001)
         assert not any(inner.get("t") == "binStatus" for _outer, inner, _destination in early)
         before_msg_id = root.state["_runtime"]["msg_id"]
-        packets = [
-            item for item in decoded_tick(root, due)
-            if item[1].get("t") == "binStatus"
-        ]
+        packets = [item for item in decoded_tick(root, due) if item[1].get("t") == "binStatus"]
         assert len(packets) == 1
         outer, inner, destination = packets[0]
         assert outer["msgId"] == before_msg_id
@@ -728,32 +762,25 @@ def test_ubindok_queues_type6_source_report_and_retries_four_times(monkeypatch):
         runtime = root.state["_runtime"]
         if attempt < 4:
             assert runtime["report_ready"] == 1
-            assert runtime["report_marker"] == 0x4a
+            assert runtime["report_marker"] == 0x4A
             assert runtime["report_retry_count"] == attempt
         else:
             assert runtime["report_ready"] == 0 and runtime["report_type"] == 0
             assert runtime["report_marker"] == 0 and runtime["report_retry_count"] == -1
 
-    assert not any(
-        inner.get("t") == "binStatus"
-        for _outer, inner, _destination in decoded_tick(root, first_due + 4)
-    )
+    assert not any(inner.get("t") == "binStatus" for _outer, inner, _destination in decoded_tick(root, first_due + 4))
 
 
 def test_ubindok_type6_report_waits_for_independent_network_ready_gate():
     root = controller()
-    assert_ubindok_proactive(
-        send(root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1})
-    )
+    assert_ubindok_proactive(send(root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1}))
     runtime = root.state["_runtime"]
     assert runtime["ubind_gate_4ed"] == 0
     assert runtime["report_type"] == 6 and runtime["report_ready"] == 0
     due = runtime["countdown_next_at"]
     assert due is not None
-    assert not any(
-        inner.get("t") == "binStatus"
-        for _outer, inner, _destination in decoded_tick(root, due)
-    )
+    assert not any(inner.get("t") == "binStatus" for _outer, inner, _destination in decoded_tick(root, due))
+
 
 def test_ret_r200_clears_pending_type6_retry_context_without_ack():
     queue = FIXTURE["lifecycle"]["raw_report_queue"]
@@ -762,25 +789,17 @@ def test_ret_r200_clears_pending_type6_retry_context_without_ack():
     root = controller()
     root.state["_runtime"]["ubind_gate_4ed"] = 1
     root.state["raw_status_frames"][int(address, 16)] = frame
-    assert_ubindok_proactive(
-        send(root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1})
-    )
+    assert_ubindok_proactive(send(root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1}))
     runtime = root.state["_runtime"]
     first_due = runtime["countdown_next_at"]
-    assert len([
-        item for item in decoded_tick(root, first_due)
-        if item[1].get("t") == "binStatus"
-    ]) == 1
-    assert root.state["_runtime"]["report_marker"] == 0x4a
+    assert len([item for item in decoded_tick(root, first_due) if item[1].get("t") == "binStatus"]) == 1
+    assert root.state["_runtime"]["report_marker"] == 0x4A
 
     assert send(root, {"t": "ret", "r": 200}) == []
     assert root.state["_runtime"]["report_marker"] == 0
     next_callback = root.state["_runtime"]["countdown_next_at"]
     assert next_callback is not None
-    assert not any(
-        inner.get("t") == "binStatus"
-        for _outer, inner, _destination in decoded_tick(root, next_callback)
-    )
+    assert not any(inner.get("t") == "binStatus" for _outer, inner, _destination in decoded_tick(root, next_callback))
     runtime = root.state["_runtime"]
     assert runtime["report_ready"] == 0 and runtime["report_type"] == 0
 
@@ -795,11 +814,10 @@ def test_status_check_type7_selector_and_virtual_timestamp():
 
     caches = vectors["raw_cache_frames_hex"]
     raw_command = {"t": "binCmd"}
-    raw_command.update({
-        name: base64.b64encode(bytes.fromhex(caches[f"raw_{name}"])).decode("ascii")
-        for name in ("hex92", "hex93", "hex6A")
-    })
-    ack, = send(root, raw_command)
+    raw_command.update(
+        {name: base64.b64encode(bytes.fromhex(caches[f"raw_{name}"])).decode("ascii") for name in ("hex92", "hex93", "hex6A")}
+    )
+    (ack,) = send(root, raw_command)
     assert response(ack)[1] == {"t": "res", "r": 200, "mac": MAC}
     assert_ubindok_proactive(
         send(root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1}),
@@ -822,10 +840,7 @@ def test_status_check_type7_selector_and_virtual_timestamp():
     runtime["virtual_clock_elapsed_seconds"] = 0
     runtime["raw_clock"] = initial_clock
     before_msg_id = runtime["msg_id"]
-    first = [
-        item for item in decoded_tick(root, first_due)
-        if item[1].get("t") == "statusCheckRes"
-    ]
+    first = [item for item in decoded_tick(root, first_due) if item[1].get("t") == "statusCheckRes"]
     assert len(first) == 1
     outer, inner, destination = first[0]
     assert outer["i"] == 0 and "uid" not in outer and outer["msgId"] == before_msg_id == 3
@@ -841,7 +856,7 @@ def test_status_check_type7_selector_and_virtual_timestamp():
 
     runtime = root.state["_runtime"]
     assert runtime["raw_status_source_flag"] == 1
-    assert root.state["raw_hex6A"][3] == 0x6a
+    assert root.state["raw_hex6A"][3] == 0x6A
     runtime["raw_status_source_flag"] = 0
     assert send(root, {"t": "statusCheck"}) == []
     default = bytes.fromhex(vectors["default_aggregate_hex"])
@@ -851,10 +866,7 @@ def test_status_check_type7_selector_and_virtual_timestamp():
     runtime["virtual_clock_started_at"] = second_due
     runtime["virtual_clock_elapsed_seconds"] = 0
     runtime["raw_clock"] = initial_clock
-    second = [
-        item for item in decoded_tick(root, second_due)
-        if item[1].get("t") == "statusCheckRes"
-    ]
+    second = [item for item in decoded_tick(root, second_due) if item[1].get("t") == "statusCheckRes"]
     assert len(second) == 1
     _outer, inner, _destination = second[0]
     assert inner == {
@@ -873,10 +885,7 @@ def test_status_check_type7_selector_and_virtual_timestamp():
     runtime["virtual_clock_started_at"] = third_due
     runtime["virtual_clock_elapsed_seconds"] = 0
     runtime["raw_clock"] = initial_clock
-    third = [
-        item for item in decoded_tick(root, third_due)
-        if item[1].get("t") == "statusCheckRes"
-    ]
+    third = [item for item in decoded_tick(root, third_due) if item[1].get("t") == "statusCheckRes"]
     assert len(third) == 1
     _outer, inner, _destination = third[0]
     assert inner == {
@@ -889,7 +898,7 @@ def test_status_check_type7_selector_and_virtual_timestamp():
 
 def test_ret_hbok_utm_login_result_and_status_check_update_only_native_fields():
     root = controller()
-    root.state["_runtime"].update({"report_timer": 0x4005, "report_marker": 0x4a})
+    root.state["_runtime"].update({"report_timer": 0x4005, "report_marker": 0x4A})
     assert send(root, {"t": "ret", "r": 456}) == []
     runtime = root.state["_runtime"]
     assert runtime["report_marker"] == 0 and runtime["report_timer"] == 0x4005
@@ -916,11 +925,10 @@ def test_ret_hbok_utm_login_result_and_status_check_update_only_native_fields():
     runtime = root.state["_runtime"]
     assert runtime["cloud_platform"] == 3
 
-    platform_vector = FIXTURE["lifecycle"]["loginInfoRes"][
-        "synthetic_platform_u8_vector"
-    ]
+    platform_vector = FIXTURE["lifecycle"]["loginInfoRes"]["synthetic_platform_u8_vector"]
     login_info_res = {
-        "t": "loginInfoRes", "r": 406,
+        "t": "loginInfoRes",
+        "r": 406,
         "result": {"platform": platform_vector["input"]},
     }
     assert send(root, login_info_res) == []
@@ -939,17 +947,20 @@ def test_ret_hbok_utm_login_result_and_status_check_update_only_native_fields():
 def test_hbok_on_unmanaged_device_clears_misses_and_leaves_watchdog_stopped():
     root = controller()
     runtime = root.state["_runtime"]
-    runtime.update({
-        "msg_id": 41, "heartbeat_miss_count": 2,
-        "heartbeat_timer_active": True, "heartbeat_watchdog_due": 1234.0,
-    })
+    runtime.update(
+        {
+            "msg_id": 41,
+            "heartbeat_miss_count": 2,
+            "heartbeat_timer_active": True,
+            "heartbeat_watchdog_due": 1234.0,
+        }
+    )
     assert send(root, {"t": "hbok", "r": 0}, selector=1) == []
     runtime = root.state["_runtime"]
     assert runtime["msg_id"] == 42 and runtime["heartbeat_miss_count"] == 0
     assert runtime["heartbeat_timer_ms"] == 61000
     assert runtime["heartbeat_timer_active"] is False
     assert runtime["heartbeat_watchdog_due"] is None
-
 
 
 def test_reset_matches_probe_interpreted_requested_length_comparison_and_missing_mac_has_no_effect():
@@ -974,7 +985,7 @@ def test_reset_matches_probe_interpreted_requested_length_comparison_and_missing
 
     matched = {**before, "reset_requested": True}
     for requested_mac in (MAC, MAC[:10], ""):
-        reply, = send(root, {"t": "reset", "mac": requested_mac})
+        (reply,) = send(root, {"t": "reset", "mac": requested_mac})
         assert response(reply)[1] == {"t": "ret", "r": 200, "mac": MAC}
         assert reset_projection() == matched
 
@@ -985,16 +996,17 @@ def test_raw_binary_frames_are_exact_cached_synthetic_bytes_and_ack_is_not_mcu_e
     raw = {name: bytes.fromhex(vectors[name]) for name in ("hex91", "hex92", "hex93", "hex6A")}
     request = {"t": "binCmd"}
     request.update({name: base64.b64encode(value).decode("ascii") for name, value in raw.items()})
-    reply, = send(root, request)
+    (reply,) = send(root, request)
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     for name, data in raw.items():
         cache = root.state["raw_" + name]
         capacity = FIXTURE["raw_binary"]["buffer_capacities"][name]
-        assert len(cache) == capacity and cache[:len(data)] == data
-        assert cache[len(data):] == bytes(capacity - len(data))
+        assert len(cache) == capacity and cache[: len(data)] == data
+        assert cache[len(data) :] == bytes(capacity - len(data))
     runtime = root.state["_runtime"]
     assert runtime["dirty"] == 0xE0 and runtime["pending"] == 5
     assert runtime["report_timer"] == 0x4005
+
 
 def test_hex91_preserves_existing_raw_cache_when_source_metadata_gate_is_closed():
     root = controller()
@@ -1002,7 +1014,7 @@ def test_hex91_preserves_existing_raw_cache_when_source_metadata_gate_is_closed(
     old[3] = 0x91
     root.state["raw_hex91"] = bytes(old)
     frame = bytes.fromhex(FIXTURE["raw_binary"]["synthetic_raw_frame_vectors"]["hex91"])
-    reply, = send(root, {"t": "binCmd", "hex91": base64.b64encode(frame).decode("ascii")})
+    (reply,) = send(root, {"t": "binCmd", "hex91": base64.b64encode(frame).decode("ascii")})
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     assert root.state["raw_hex91"] == bytes(old)
     assert root.state["_runtime"]["dirty"] == 0x20
@@ -1013,7 +1025,7 @@ def test_hex91_preserves_existing_raw_cache_when_source_metadata_gate_is_closed(
 def test_hex92_and_hex93_set_their_distinct_source_pending_bits(field, dirty, pending):
     root = controller()
     raw = bytes.fromhex(FIXTURE["raw_binary"]["synthetic_raw_frame_vectors"][field])
-    reply, = send(root, {"t": "binCmd", field: base64.b64encode(raw).decode("ascii")})
+    (reply,) = send(root, {"t": "binCmd", field: base64.b64encode(raw).decode("ascii")})
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     runtime = root.state["_runtime"]
     assert runtime["dirty"] == dirty and runtime["pending"] == pending
@@ -1033,10 +1045,8 @@ def test_temporary_hex6b_to_hex6e_frames_drive_only_their_source_side_effects():
     }
     frames = {name: bytes.fromhex(raw) for name, raw in frame_vectors.items()}
     first_mode = mode_vectors[0]
-    root.state["_runtime"]["source_mode_0x4ac"] = (
-        first_mode["previous_source_mode_0x4ac_u8"]
-    )
-    reply, = send(
+    root.state["_runtime"]["source_mode_0x4ac"] = first_mode["previous_source_mode_0x4ac_u8"]
+    (reply,) = send(
         root,
         {"t": "binCmd", "hex6C": base64.b64encode(frames["hex6C"]).decode("ascii")},
     )
@@ -1048,15 +1058,13 @@ def test_temporary_hex6b_to_hex6e_frames_drive_only_their_source_side_effects():
     assert runtime["source_mode_0x4ac"] == mode_vectors[1]["previous_source_mode_0x4ac_u8"]
     request = {"t": "binCmd"}
     request.update({name: base64.b64encode(frame).decode("ascii") for name, frame in frames.items()})
-    reply, = send(root, request)
+    (reply,) = send(root, request)
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     runtime = root.state["_runtime"]
     assert runtime["time"] == "2026-01-02 03:04:05"
     assert runtime["gnet_key"] == bytes.fromhex(copy_vectors[0]["copied_ascii_hex"])
-    second_key_frame = bytes.fromhex(
-        vectors[copy_vectors[1]["input_frame_vector"]]
-    )
-    reply, = send(
+    second_key_frame = bytes.fromhex(vectors[copy_vectors[1]["input_frame_vector"]])
+    (reply,) = send(
         root,
         {"t": "binCmd", "hex6D": base64.b64encode(second_key_frame).decode("ascii")},
     )
@@ -1071,19 +1079,19 @@ def test_temporary_hex6b_to_hex6e_frames_drive_only_their_source_side_effects():
     blocked_gates = room_id["synthetic_blocked_restart_vector"]
     runtime = root.state["_runtime"]
     assert runtime["gnet_key"] == bytes.fromhex(blocked_gates["gnet_key_hex"])
-    runtime.update({
-        "controller_id_available": blocked_gates["controller_id_available"],
-        "ubind_gate_4e5": blocked_gates["ubind_gate_4e5"],
-        "ubind_gate_4ed": blocked_gates["ubind_gate_4ed"],
-        "network_restart_pending": False,
-    })
-    reply, = send(root, {"t": "binCmd", "roomId": room_id["synthetic_input"]})
+    runtime.update(
+        {
+            "controller_id_available": blocked_gates["controller_id_available"],
+            "ubind_gate_4e5": blocked_gates["ubind_gate_4e5"],
+            "ubind_gate_4ed": blocked_gates["ubind_gate_4ed"],
+            "network_restart_pending": False,
+        }
+    )
+    (reply,) = send(root, {"t": "binCmd", "roomId": room_id["synthetic_input"]})
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     runtime = root.state["_runtime"]
     assert runtime["room_id"] == room_id["expected_low8"]
-    assert runtime["network_restart_pending"] is (
-        blocked_gates["expected_network_restart_pending"]
-    )
+    assert runtime["network_restart_pending"] is (blocked_gates["expected_network_restart_pending"])
     assert runtime["timer_0x1c"] == 0x400A
 
 
@@ -1096,9 +1104,20 @@ def test_fragment_mask_vectors_and_metadata_selector_match_source_mutation_abi()
         offset = vector["byte"] + fragment["buffer_offset_bias"]
         data[offset] = vector["before"]
         root.state[field] = bytes(data)
-        reply, = send(root, {"t": "binCmd", "fragment": [[
-            vector["cmd_type"], vector["byte"], vector["mask"], vector["value"],
-        ]]})
+        (reply,) = send(
+            root,
+            {
+                "t": "binCmd",
+                "fragment": [
+                    [
+                        vector["cmd_type"],
+                        vector["byte"],
+                        vector["mask"],
+                        vector["value"],
+                    ]
+                ],
+            },
+        )
         assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
         assert root.state[field][offset] == vector["after"]
 
@@ -1116,9 +1135,9 @@ def _scene_record(scene_id, frames):
     frame_width = scene["frame_offsets"]["hex93"] - scene["frame_offsets"]["hex91"]
     for name, offset in scene["frame_offsets"].items():
         raw = bytes.fromhex(frames[name])
-        record[offset:offset + frame_width] = raw + bytes(frame_width - len(raw))
+        record[offset : offset + frame_width] = raw + bytes(frame_width - len(raw))
     offset = scene["scene_id_offset"]
-    record[offset:offset + 4] = scene_id.to_bytes(4, "little")
+    record[offset : offset + 4] = scene_id.to_bytes(4, "little")
     return bytes(record)
 
 
@@ -1135,26 +1154,31 @@ def test_scene_create_update_delete_keep_source_frame_order_and_little_endian_id
     assert len(root.state["raw_scenes"]) == scene["slot_count"]
     assert all(len(record) == scene["record_bytes"] for record in root.state["raw_scenes"])
     frames = scene["synthetic_frames_by_name"]
-    request = {"t": "binCmd", "sceneId": scene["synthetic_scene_id"], "operType": 1,
-               "sence_enable": 1}
-    request.update({name: base64.b64encode(bytes.fromhex(raw)).decode("ascii")
-                    for name, raw in frames.items()})
-    reply, = send(root, request)
+    request = {"t": "binCmd", "sceneId": scene["synthetic_scene_id"], "operType": 1, "sence_enable": 1}
+    request.update({name: base64.b64encode(bytes.fromhex(raw)).decode("ascii") for name, raw in frames.items()})
+    (reply,) = send(root, request)
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     expected = _scene_record(scene["synthetic_scene_id"], frames)
     assert root.state["raw_scenes"][0] == expected
-    assert int.from_bytes(expected[scene["scene_id_offset"]:], "little") == scene["synthetic_scene_id"]
+    assert int.from_bytes(expected[scene["scene_id_offset"] :], "little") == scene["synthetic_scene_id"]
 
     updated_frame = bytes.fromhex(scene["synthetic_update_hex91"])
-    reply, = send(root, {"t": "binCmd", "sceneId": scene["synthetic_scene_id"], "operType": 0,
-                         "hex91": base64.b64encode(updated_frame).decode("ascii")})
+    (reply,) = send(
+        root,
+        {
+            "t": "binCmd",
+            "sceneId": scene["synthetic_scene_id"],
+            "operType": 0,
+            "hex91": base64.b64encode(updated_frame).decode("ascii"),
+        },
+    )
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     expected = bytearray(expected)
     offset = scene["frame_offsets"]["hex91"]
-    expected[offset:offset + frame_width] = updated_frame + bytes(frame_width - len(updated_frame))
+    expected[offset : offset + frame_width] = updated_frame + bytes(frame_width - len(updated_frame))
     assert root.state["raw_scenes"][0] == bytes(expected)
 
-    reply, = send(root, {"t": "binCmd", "sceneId": scene["synthetic_scene_id"], "operType": 2})
+    (reply,) = send(root, {"t": "binCmd", "sceneId": scene["synthetic_scene_id"], "operType": 2})
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     assert root.state["raw_scenes"][0] == bytes(scene["record_bytes"])
 
@@ -1163,7 +1187,7 @@ def test_scene_no_controller_id_reply_and_bounded_full_table_result():
     root = controller()
     scene = FIXTURE["raw_binary"]["scenes"]
     vector = scene["no_controller_id_vector"]
-    reply, = send(root, vector["request"])
+    (reply,) = send(root, vector["request"])
     assert response(reply)[1] == vector["reply"]
     gate = scene["scene_controller_id_gate"]
     assert root.state["_runtime"][gate["runtime_key"]] == gate["synthetic_default_gate"]
@@ -1174,12 +1198,12 @@ def test_scene_no_controller_id_reply_and_bounded_full_table_result():
     for scene_id in full_table["occupied_scene_ids"]:
         record = bytearray(scene["record_bytes"])
         offset = scene["scene_id_offset"]
-        record[offset:offset + 4] = scene_id.to_bytes(4, "little")
+        record[offset : offset + 4] = scene_id.to_bytes(4, "little")
         records.append(bytes(record))
     assert len(records) == scene["slot_count"]
     root.state["raw_scenes"] = records
     before = list(records)
-    reply, = send(root, full_table["request"])
+    (reply,) = send(root, full_table["request"])
     assert response(reply)[1] == full_table["reply"]
     assert root.state["raw_scenes"] == before
 
@@ -1188,19 +1212,19 @@ def test_raw_status_metadata_and_wrapper_match_independent_source_vectors():
     vector = FIXTURE["raw_binary"]["bin_status"]["metadata_test_vector"]
     root = controller(mac=vector["module_mac_hex"], mid=vector["formatted_mid_hex"])
     metadata = family.build_raw_status_metadata(
-        root, vector["payload_base64_length"], clock=bytes.fromhex(vector["raw_clock_hex"]),
+        root,
+        vector["payload_base64_length"],
+        clock=bytes.fromhex(vector["raw_clock_hex"]),
     )
     assert len(metadata) == FIXTURE["raw_binary"]["bin_status"]["metadata_length_bytes"]
     assert metadata.hex() == vector["metadata_hex"]
     assert base64.b64encode(metadata).decode("ascii") == vector["metadata_base64"]
 
     root = controller()
-    assert root.state["_runtime"]["raw_clock"].hex() == (
-        FIXTURE["raw_binary"]["bin_status"]["initial_synthetic_raw_clock_hex"]
+    assert (
+        root.state["_runtime"]["raw_clock"].hex() == (FIXTURE["raw_binary"]["bin_status"]["initial_synthetic_raw_clock_hex"])
     )
-    root.state["_runtime"]["raw_clock"] = bytes.fromhex(
-        FIXTURE["raw_binary"]["bin_status"]["wrapper_raw_clock_hex"]
-    )
+    root.state["_runtime"]["raw_clock"] = bytes.fromhex(FIXTURE["raw_binary"]["bin_status"]["wrapper_raw_clock_hex"])
     payload = bytes.fromhex(FIXTURE["raw_binary"]["bin_status"]["opaque_payload_hex"])
     wrapped = family.build_raw_status(root, payload)
     assert wrapped == FIXTURE["raw_binary"]["bin_status"]["wrapper"]
@@ -1210,7 +1234,7 @@ def test_raw_status_metadata_and_wrapper_match_independent_source_vectors():
     bin_status = FIXTURE["raw_binary"]["bin_status"]
     flags = bytes.fromhex(bin_status["metadata_flags_hex"])
     flags_offset = bin_status["mid_uint32_be_offset"] + 4
-    assert metadata[flags_offset:flags_offset + len(flags)] == flags
+    assert metadata[flags_offset : flags_offset + len(flags)] == flags
     assert len(metadata) == FIXTURE["raw_binary"]["bin_status"]["metadata_length_bytes"]
     assert wrapped["binStatus"] == FIXTURE["raw_binary"]["bin_status"]["opaque_payload_base64"]
 
@@ -1219,7 +1243,8 @@ def test_managed_pending_status_payload_stays_synthetic_and_ack_is_local_only():
     root = controller()
     host_addr = ("192.0.2.99", 5001)
     proactive = send(
-        root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1, "roomId": 2},
+        root,
+        {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1, "roomId": 2},
         addr=host_addr,
     )
     assert_ubindok_proactive(proactive)
@@ -1228,7 +1253,7 @@ def test_managed_pending_status_payload_stays_synthetic_and_ack_is_local_only():
     frames = {name: bytes.fromhex(vectors[name]) for name in ("hex91", "hex92", "hex93")}
     command = {"t": "binCmd"}
     command.update({name: base64.b64encode(value).decode("ascii") for name, value in frames.items()})
-    ack, = send(root, command, uid=0xFFFFFFFF)
+    (ack,) = send(root, command, uid=0xFFFFFFFF)
     ack_outer, ack_inner = response(ack)
     assert ack_inner == {"t": "res", "r": 200, "mac": MAC}
     assert ack_outer["uid"] == 0xFFFFFFFF and ack_outer["tcid"] == HOST_MAC
@@ -1236,9 +1261,7 @@ def test_managed_pending_status_payload_stays_synthetic_and_ack_is_local_only():
 
     expected_payload = b"".join(frames[name] for name in ("hex91", "hex92", "hex93"))
     report = family.build_raw_status(root, expected_payload)
-    assert report == expected_raw_status(
-        expected_payload, root.state["_runtime"]["raw_clock"].hex()
-    )
+    assert report == expected_raw_status(expected_payload, root.state["_runtime"]["raw_clock"].hex())
     assert root.state["_runtime"]["pending"] == 5
     assert "typed_status" not in report and "mcu_executed" not in report
 
@@ -1249,9 +1272,7 @@ def test_ubindok_proactive_counter_boundaries_and_dynamic_gnetid_byte():
     for counter_vector in counter_vectors:
         root = controller()
         root.state["_runtime"]["msg_id"] = counter_vector["initial_msg_id"]
-        root.state["_runtime"]["controller_id_available"] = (
-            get_login_info["synthetic_test_curGnetID_u8"]
-        )
+        root.state["_runtime"]["controller_id_available"] = get_login_info["synthetic_test_curGnetID_u8"]
         replies = send(root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1})
         assert_ubindok_proactive(
             replies,
@@ -1261,28 +1282,24 @@ def test_ubindok_proactive_counter_boundaries_and_dynamic_gnetid_byte():
         )
         assert root.state["_runtime"]["msg_id"] == counter_vector["post_ubindok_msg_id"]
         if "next_utm_msg_id" in counter_vector:
-            next_replies = send(
-                root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1}
-            )
+            next_replies = send(root, {"t": "UBindok", "host": HOST_MAC, "hostManaged": 1})
             assert_ubindok_proactive(
                 next_replies,
                 utm_msg_id=counter_vector["next_utm_msg_id"],
                 login_msg_id=counter_vector["next_login_msg_id"],
                 cur_gnet_id=get_login_info["synthetic_test_curGnetID_u8"],
             )
-            assert root.state["_runtime"]["msg_id"] == (
-                counter_vector["next_post_ubindok_msg_id"]
-            )
+            assert root.state["_runtime"]["msg_id"] == (counter_vector["next_post_ubindok_msg_id"])
 
 
 def test_message_id_counter_wraps_only_after_uint16_max_and_uid_is_echoed():
     root = controller()
     runtime = root.state["_runtime"]
     runtime["msg_id"] = 65535
-    first, = send(root, {"t": "scan"}, selector=1, uid=0xFFFFFFFF)
+    (first,) = send(root, {"t": "scan"}, selector=1, uid=0xFFFFFFFF)
     first_outer, _ = response(first)
     assert first_outer["msgId"] == 65535 and first_outer["uid"] == 0xFFFFFFFF
-    second, = send(root, {"t": "scan"}, selector=1, uid=0)
+    (second,) = send(root, {"t": "scan"}, selector=1, uid=0)
     second_outer, _ = response(second)
     assert second_outer["msgId"] == 0 and second_outer["uid"] == 0
     assert root.state["_runtime"]["msg_id"] == 1
@@ -1304,15 +1321,20 @@ def test_timestamp_fragment_and_raw_capacity_failures_are_atomic():
         {"t": "binCmd", "hex6C": base64.b64encode(bytes(56)).decode("ascii")},
         {"t": "binCmd", "hex6C": base64.b64encode(truncated).decode("ascii")},
         {"t": "binCmd", "hex6B": base64.b64encode(bad_clock).decode("ascii")},
-        {"t": "binCmd", "hex91": base64.b64encode(bytes.fromhex(vectors["hex91"])).decode("ascii"),
-         "fragment": [[145, 62, 1, 1]]},
+        {
+            "t": "binCmd",
+            "hex91": base64.b64encode(bytes.fromhex(vectors["hex91"])).decode("ascii"),
+            "fragment": [[145, 62, 1, 1]],
+        },
     ]
     for field in ("hex6B", "hex6D", "hex6E"):
         capacity = FIXTURE["raw_binary"]["buffer_capacities"]["temporary_" + field]
-        failures.append({
-            "t": "binCmd",
-            field: base64.b64encode(bytes(capacity + 1)).decode("ascii"),
-        })
+        failures.append(
+            {
+                "t": "binCmd",
+                field: base64.b64encode(bytes(capacity + 1)).decode("ascii"),
+            }
+        )
     for field in ("hex92", "hex93"):
         failures.append({"t": "binCmd", field: oversize_cache})
     for payload in failures:
@@ -1327,8 +1349,16 @@ def test_timestamp_fragment_and_raw_capacity_failures_are_atomic():
     scene = FIXTURE["raw_binary"]["scenes"]
     before = deepcopy(root.state)
     with pytest.raises(InvalidPacket):
-        send(root, {"t": "binCmd", "sceneId": scene["synthetic_scene_id"], "operType": 1,
-                    "sence_enable": 1, "hex91": base64.b64encode(bytes(56)).decode("ascii")})
+        send(
+            root,
+            {
+                "t": "binCmd",
+                "sceneId": scene["synthetic_scene_id"],
+                "operType": 1,
+                "sence_enable": 1,
+                "hex91": base64.b64encode(bytes(56)).decode("ascii"),
+            },
+        )
     assert root.state == before
 
     root = controller()
@@ -1343,12 +1373,14 @@ def test_timestamp_fragment_and_raw_capacity_failures_are_atomic():
 def test_login_info_res_missing_r_clears_worker_state_without_ack():
     root = controller()
     runtime = root.state["_runtime"]
-    runtime.update({
-        "source_state_7": 0x4F,
-        "ubind_gate_4e5": 1,
-        "ubind_gate_4ed": 0,
-        "network_restart_pending": False,
-    })
+    runtime.update(
+        {
+            "source_state_7": 0x4F,
+            "ubind_gate_4e5": 1,
+            "ubind_gate_4ed": 0,
+            "network_restart_pending": False,
+        }
+    )
 
     assert send(root, {"t": "loginInfoRes"}) == []
     runtime = root.state["_runtime"]
@@ -1363,13 +1395,15 @@ def test_login_info_res_r500_uses_both_native_gates_and_not_host_managed():
     for vector in vectors:
         root = controller()
         runtime = root.state["_runtime"]
-        runtime.update({
-            "source_state_7": 0x4F,
-            "ubind_gate_4e5": vector["ubind_gate_4e5"],
-            "ubind_gate_4ed": vector["ubind_gate_4ed"],
-            "host_managed": vector["host_managed"],
-            "network_restart_pending": False,
-        })
+        runtime.update(
+            {
+                "source_state_7": 0x4F,
+                "ubind_gate_4e5": vector["ubind_gate_4e5"],
+                "ubind_gate_4ed": vector["ubind_gate_4ed"],
+                "host_managed": vector["host_managed"],
+                "network_restart_pending": False,
+            }
+        )
 
         assert send(root, {"t": "loginInfoRes", "r": 500}) == []
         runtime = root.state["_runtime"]
@@ -1387,20 +1421,28 @@ def test_login_info_res_success_restart_uses_product_identity_and_ubind_gates():
         for gates in restart["synthetic_gate_vectors"]:
             root = controller()
             runtime = root.state["_runtime"]
-            runtime.update({
-                "source_state_7": 0x4F,
-                "controller_id_available": gates["controller_id_available"],
-                "ubind_gate_4e5": gates["ubind_gate_4e5"],
-                "ubind_gate_4ed": gates["ubind_gate_4ed"],
-                "gnet_key": b"",
-                "network_restart_pending": False,
-            })
+            runtime.update(
+                {
+                    "source_state_7": 0x4F,
+                    "controller_id_available": gates["controller_id_available"],
+                    "ubind_gate_4e5": gates["ubind_gate_4e5"],
+                    "ubind_gate_4ed": gates["ubind_gate_4ed"],
+                    "gnet_key": b"",
+                    "network_restart_pending": False,
+                }
+            )
 
-            assert send(root, {
-                "t": "loginInfoRes",
-                "r": result["r"],
-                "result": {"platform": result["platform_input"]},
-            }) == []
+            assert (
+                send(
+                    root,
+                    {
+                        "t": "loginInfoRes",
+                        "r": result["r"],
+                        "result": {"platform": result["platform_input"]},
+                    },
+                )
+                == []
+            )
             runtime = root.state["_runtime"]
             assert runtime["cloud_platform"] == result["stored_platform"]
             assert runtime["source_state_7"] == 0
@@ -1411,20 +1453,20 @@ def test_login_info_res_success_restart_uses_product_identity_and_ubind_gates():
 
 def test_bin_cmd_room_id_restart_uses_source_gates_not_gnet_key_presence():
     room_id = FIXTURE["raw_binary"]["room_id"]
-    gate_vectors = FIXTURE["lifecycle"]["loginInfoRes"][
-        "successful_restart_gate"
-    ]["synthetic_gate_vectors"]
+    gate_vectors = FIXTURE["lifecycle"]["loginInfoRes"]["successful_restart_gate"]["synthetic_gate_vectors"]
     for gates in gate_vectors:
         root = controller()
-        root.state["_runtime"].update({
-            "controller_id_available": gates["controller_id_available"],
-            "ubind_gate_4e5": gates["ubind_gate_4e5"],
-            "ubind_gate_4ed": gates["ubind_gate_4ed"],
-            "gnet_key": b"",
-            "network_restart_pending": False,
-        })
+        root.state["_runtime"].update(
+            {
+                "controller_id_available": gates["controller_id_available"],
+                "ubind_gate_4e5": gates["ubind_gate_4e5"],
+                "ubind_gate_4ed": gates["ubind_gate_4ed"],
+                "gnet_key": b"",
+                "network_restart_pending": False,
+            }
+        )
 
-        reply, = send(root, {"t": "binCmd", "roomId": room_id["synthetic_input"]})
+        (reply,) = send(root, {"t": "binCmd", "roomId": room_id["synthetic_input"]})
         assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
         runtime = root.state["_runtime"]
         assert runtime["room_id"] == room_id["expected_low8"]
@@ -1433,24 +1475,30 @@ def test_bin_cmd_room_id_restart_uses_source_gates_not_gnet_key_presence():
 
 
 def test_unmanaged_ubindok_room_update_does_not_restart_with_gates_open():
-    vector = FIXTURE["lifecycle"]["ubindok"]["room_id_update"][
-        "synthetic_unmanaged_no_restart_vector"
-    ]
+    vector = FIXTURE["lifecycle"]["ubindok"]["room_id_update"]["synthetic_unmanaged_no_restart_vector"]
     root = controller()
-    root.state["_runtime"].update({
-        "controller_id_available": vector["controller_id_available"],
-        "ubind_gate_4e5": vector["ubind_gate_4e5"],
-        "ubind_gate_4ed": vector["ubind_gate_4ed"],
-        "gnet_key": bytes.fromhex(vector["gnet_key_hex"]),
-        "network_restart_pending": False,
-    })
+    root.state["_runtime"].update(
+        {
+            "controller_id_available": vector["controller_id_available"],
+            "ubind_gate_4e5": vector["ubind_gate_4e5"],
+            "ubind_gate_4ed": vector["ubind_gate_4ed"],
+            "gnet_key": bytes.fromhex(vector["gnet_key_hex"]),
+            "network_restart_pending": False,
+        }
+    )
 
-    assert send(root, {
-        "t": "UBindok",
-        "host": HOST_MAC,
-        "hostManaged": vector["hostManaged"],
-        "roomId": vector["room_id_input"],
-    }) == []
+    assert (
+        send(
+            root,
+            {
+                "t": "UBindok",
+                "host": HOST_MAC,
+                "hostManaged": vector["hostManaged"],
+                "roomId": vector["room_id_input"],
+            },
+        )
+        == []
+    )
     runtime = root.state["_runtime"]
     assert runtime["room_id"] == vector["expected_room_id"]
     assert runtime["network_restart_pending"] is vector["expected_network_restart_pending"]
@@ -1458,12 +1506,17 @@ def test_unmanaged_ubindok_room_update_does_not_restart_with_gates_open():
 
 def test_bin_cmd_unchanged_room_id_still_restarts_when_source_gates_allow():
     root = controller()
-    root.state["_runtime"].update({
-        "room_id": 7, "controller_id_available": 1,
-        "ubind_gate_4e5": 1, "ubind_gate_4ed": 0,
-        "gnet_key": b"", "network_restart_pending": False,
-    })
-    reply, = send(root, {"t": "binCmd", "roomId": 7})
+    root.state["_runtime"].update(
+        {
+            "room_id": 7,
+            "controller_id_available": 1,
+            "ubind_gate_4e5": 1,
+            "ubind_gate_4ed": 0,
+            "gnet_key": b"",
+            "network_restart_pending": False,
+        }
+    )
+    (reply,) = send(root, {"t": "binCmd", "roomId": 7})
     assert response(reply)[1] == {"t": "res", "r": 200, "mac": MAC}
     runtime = root.state["_runtime"]
     assert runtime["room_id"] == 7

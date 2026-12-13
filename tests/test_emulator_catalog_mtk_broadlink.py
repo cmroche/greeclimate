@@ -1,4 +1,5 @@
 """Original callback vectors and independently encrypted RTL8710 wire cases."""
+
 import base64
 from copy import deepcopy
 import json
@@ -19,24 +20,34 @@ VECTORS = json.loads((Path(__file__).parent / "fixtures/emulator/catalog-mtk-bro
 def device(monkeypatch):
     monkeypatch.setattr("gree_emulator.profiles.catalog_mtk.monotonic", lambda: 1000)
     profile = next(profile for profile in PROFILES if type(profile.handler) is Broadlink)
-    return EmulatedDevice("broad", VECTORS["mac"], "board", "10001", VECTORS["key"].encode(),
-                          profile, {}, last_step=1000)
+    return EmulatedDevice("broad", VECTORS["mac"], "board", "10001", VECTORS["key"].encode(), profile, {}, last_step=1000)
 
 
 def packet(device, inner, index=0, key=None):
     selected = key if key is not None else GENERIC_KEY if index else device.key
     plain = json.dumps(inner, separators=(",", ":")).encode()
-    return {"t": "pack", "i": index, "uid": 37, "cid": "raw-peer", "tcid": device.mac,
-            "pack": base64.b64encode(AES.new(selected, AES.MODE_ECB).encrypt(pad(plain, 16))).decode()}
+    return {
+        "t": "pack",
+        "i": index,
+        "uid": 37,
+        "cid": "raw-peer",
+        "tcid": device.mac,
+        "pack": base64.b64encode(AES.new(selected, AES.MODE_ECB).encrypt(pad(plain, 16))).decode(),
+    }
 
 
 def reply(device, inner, index=0):
-    result, = device.profile.handler.handle(device, packet(device, inner, index))
+    (result,) = device.profile.handler.handle(device, packet(device, inner, index))
     encoded = encode_reply(result)
     assert not encoded.endswith(b"\n")
     envelope = json.loads(encoded)
     assert {name: value for name, value in envelope.items() if name != "pack"} == {
-        "t": "pack", "i": index, "uid": 37, "cid": device.mac, "tcid": "raw-peer"}
+        "t": "pack",
+        "i": index,
+        "uid": 37,
+        "cid": device.mac,
+        "tcid": "raw-peer",
+    }
     selected = GENERIC_KEY if index else device.key
     return json.loads(unpad(AES.new(selected, AES.MODE_ECB).decrypt(base64.b64decode(envelope["pack"])), 16))
 
@@ -68,7 +79,7 @@ def test_platform9_sensor_keeps_encoded_bias_and_sentinel(device):
 
 
 def test_native_scan_bind_and_compiled_hid(device):
-    result, = device.profile.handler.advertise(device, {"t": "scan"})
+    (result,) = device.profile.handler.advertise(device, {"t": "scan"})
     envelope = json.loads(encode_reply(result))
     assert envelope["i"] == 1
     scan = json.loads(unpad(AES.new(GENERIC_KEY, AES.MODE_ECB).decrypt(base64.b64decode(envelope["pack"])), 16))
@@ -121,7 +132,11 @@ def test_calendar_write_only_report_and_ignored_mid_do_not_leak_private_state(de
 
 
 def test_self_enumeration_is_not_a_fabricated_second_device(device):
-    for start, expected in ((0, [{"mac": device.mac, "mid": "10001", "name": "GreeHot", "model": "gree", "lock": 0}]), (1, []), (-1, [])):
+    for start, expected in (
+        (0, [{"mac": device.mac, "mid": "10001", "name": "GreeHot", "model": "gree", "lock": 0}]),
+        (1, []),
+        (-1, []),
+    ):
         assert reply(device, {"t": "subDev", "i": start}) == {"t": "subList", "r": 200, "i": start, "c": 1, "list": expected}
 
 

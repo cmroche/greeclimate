@@ -106,13 +106,37 @@ class DehumidifierMode(IntEnum):
 
 
 _CAPABILITY_NAMES = (
-    "power", "mode", "target_temperature", "temperature_units", "current_temperature",
-    "fan_speed", "fresh_air", "xfan", "anion", "sleep", "light", "horizontal_swing",
-    "vertical_swing", "quiet", "turbo", "steady_heat", "power_save", "buzzer_control",
-    "target_humidity", "dehumidifier_mode", "current_humidity", "clean_filter", "water_full",
-    "inlet_water_temperature_c", "outlet_water_temperature_c", "room_temperature_c",
-    "tank_temperature_c", "heating_room_target_temperature_c", "cooling_room_target_temperature_c",
-    "heating_water_target_temperature_c", "cooling_water_target_temperature_c",
+    "power",
+    "mode",
+    "target_temperature",
+    "temperature_units",
+    "current_temperature",
+    "fan_speed",
+    "fresh_air",
+    "xfan",
+    "anion",
+    "sleep",
+    "light",
+    "horizontal_swing",
+    "vertical_swing",
+    "quiet",
+    "turbo",
+    "steady_heat",
+    "power_save",
+    "buzzer_control",
+    "target_humidity",
+    "dehumidifier_mode",
+    "current_humidity",
+    "clean_filter",
+    "water_full",
+    "inlet_water_temperature_c",
+    "outlet_water_temperature_c",
+    "room_temperature_c",
+    "tank_temperature_c",
+    "heating_room_target_temperature_c",
+    "cooling_room_target_temperature_c",
+    "heating_water_target_temperature_c",
+    "cooling_water_target_temperature_c",
     "tank_target_temperature_c",
 )
 
@@ -153,12 +177,12 @@ class Device(DeviceProtocol2, Taskable):
         self._logger = logging.getLogger(__name__)
         self.device_info: DeviceInfo = device_info
         self._mid_profile = match_mid_profile(device_info.mid if device_info is not None else None)
-        
+
         self._bind_timeout = bind_timeout
         self._closed = False
         self._bind_lock = asyncio.Lock()
         self._bind_waiter: asyncio.Future | None = None
-        
+
         """ Device properties """
         self.hid = None
         self._hid_logged = False
@@ -424,21 +448,20 @@ class Device(DeviceProtocol2, Taskable):
         except asyncio.TimeoutError:
             raise DeviceTimeoutError
         else:
-            temperature_changed = any(
-                self._dirty.get(name) != pending.get(name) for name in _TEMPERATURE_PROPERTIES
-            )
+            temperature_changed = any(self._dirty.get(name) != pending.get(name) for name in _TEMPERATURE_PROPERTIES)
             for name, value in pending.items():
                 if temperature_changed and name in _TEMPERATURE_PROPERTIES:
                     continue
                 if self._dirty.get(name) == value:
                     self._dirty.pop(name, None)
 
-
     def __eq__(self, other):
         """Compare two devices for equality based on their properties state and device info."""
-        return self.device_info == other.device_info \
-            and self.raw_properties == other.raw_properties \
+        return (
+            self.device_info == other.device_info
+            and self.raw_properties == other.raw_properties
             and self.device_cipher.key == other.device_cipher.key
+        )
 
     def __ne__(self, other):
         return not self.__eq__(other)
@@ -466,9 +489,10 @@ class Device(DeviceProtocol2, Taskable):
                     if name in self._capability_names:
                         capabilities[name] = supported
             profile = self._device_profile
-            if self._capability_family == "air_conditioner" and profile is not None and any(
-                name in ("Buzzer_ON_OFF", "BuzzerCtrl")
-                for name in profile.buzzer_properties
+            if (
+                self._capability_family == "air_conditioner"
+                and profile is not None
+                and any(name in ("Buzzer_ON_OFF", "BuzzerCtrl") for name in profile.buzzer_properties)
             ):
                 capabilities["buzzer_control"] = True
             if profile is not None:
@@ -485,9 +509,7 @@ class Device(DeviceProtocol2, Taskable):
     def set_property(self, name: Union[str, enum.Enum], value: Any) -> None:
         """Stage an explicit raw protocol property without appliance validation."""
         name = _property_name(name)
-        if self._properties.get(name) == value and (
-            name not in self._dirty or self._dirty[name] == value
-        ):
+        if self._properties.get(name) == value and (name not in self._dirty or self._dirty[name] == value):
             return
         self._properties[name] = value
         self._dirty[name] = value

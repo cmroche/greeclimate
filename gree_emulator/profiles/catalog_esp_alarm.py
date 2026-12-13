@@ -31,9 +31,14 @@ def _integer(value):
 
 def _names(value):
     # Safe model limit, not a source table or native receive limit.
-    if (not isinstance(value, list) or not 1 <= len(value) <= 64
-            or any(not isinstance(name, str) or not name or len(name.encode()) > 64
-                   or any(ord(char) < 32 for char in name) for name in value)):
+    if (
+        not isinstance(value, list)
+        or not 1 <= len(value) <= 64
+        or any(
+            not isinstance(name, str) or not name or len(name.encode()) > 64 or any(ord(char) < 32 for char in name)
+            for name in value
+        )
+    ):
         raise InvalidPacket("alarm requires1..64 bounded property names")
     return value
 
@@ -45,8 +50,7 @@ def _requested(value):
         # Safe input range avoids implementation-dependent native numeric overflow.
         text = str(_integer(int(value)))
     elif isinstance(value, str):
-        if (len(value.encode()) > 64 or any(ord(char) < 32 for char in value)
-                or value.startswith(("[", "{"))):
+        if len(value.encode()) > 64 or any(ord(char) < 32 for char in value) or value.startswith(("[", "{")):
             raise InvalidPacket("alarm requires a bounded scalar string")
         text = value
     else:
@@ -59,9 +63,12 @@ def _requested(value):
 
 
 def _reply(device, inner, selector, uid, key=None):
-    reply = Reply({"t": "pack", "i": selector, "uid": uid,
-                   "cid": device.mac, "tcid": "app"}, inner,
-                  GENERIC_KEY if selector else key or device.key, CODEC)
+    reply = Reply(
+        {"t": "pack", "i": selector, "uid": uid, "cid": device.mac, "tcid": "app"},
+        inner,
+        GENERIC_KEY if selector else key or device.key,
+        CODEC,
+    )
     # Source common handler owns a1024-byte envelope scratch buffer.
     if len(encode_reply(reply)) >= 1024:
         raise InvalidPacket("alarm reply exceeds native envelope scratch")
@@ -88,8 +95,7 @@ def _commit(device, state, key, now):
 
 
 class Alarm:
-    plaintext_types = ("bind", "status", "cmd", "upgrade", "ota", "restart",
-                       "reset", "hbok", "loginRes", "tm")
+    plaintext_types = ("bind", "status", "cmd", "upgrade", "ota", "restart", "reset", "hbok", "loginRes", "tm")
 
     def validate_state(self, state):
         for name, value in state.items():
@@ -105,10 +111,22 @@ class Alarm:
     def advertise(self, device, outer):
         now = monotonic()
         candidate, key = _snapshot(device, now)
-        inner = {"t": "dev", "cid": device.mac, "bc": "gree", "brand": "gree",
-                 "catalog": "gree", "mac": device.mac, "mid": "80260",
-                 "model": "gree", "series": "gree", "name": device.name,
-                 "vender": "1", "ver": "V1.0", "lock": 0, "subCnt": 0}
+        inner = {
+            "t": "dev",
+            "cid": device.mac,
+            "bc": "gree",
+            "brand": "gree",
+            "catalog": "gree",
+            "mac": device.mac,
+            "mid": "80260",
+            "model": "gree",
+            "series": "gree",
+            "name": device.name,
+            "vender": "1",
+            "ver": "V1.0",
+            "lock": 0,
+            "subCnt": 0,
+        }
         reply = _reply(device, inner, 1, candidate.get("_uid", 0), key)
         _commit(device, candidate, key, now)
         return [reply]
@@ -136,22 +154,32 @@ class Alarm:
         candidate["_uid"] = uid
         kind = inner.get("t")
         if kind == "bind":
-            response = {"t": "bindok", "mac": device.mac,
-                        "key": key.decode("ascii"), "r": 200}
+            response = {"t": "bindok", "mac": device.mac, "key": key.decode("ascii"), "r": 200}
             reply_selector = 1
         elif kind == "scan":
             _commit(device, candidate, key, now)
             return self.advertise(device, outer)
         elif kind == "status":
             columns = _names(inner.get("cols"))
-            values = {**candidate, "WorkState": candidate["Pow"],
-                      "host": "ts.dis.gree.com", "name": device.name,
-                      "rssi": "", "hid": device.profile.hid,
-                      "InHid": "", "OEEPHid": "", "AllErr": ""}
+            values = {
+                **candidate,
+                "WorkState": candidate["Pow"],
+                "host": "ts.dis.gree.com",
+                "name": device.name,
+                "rssi": "",
+                "hid": device.profile.hid,
+                "InHid": "",
+                "OEEPHid": "",
+                "AllErr": "",
+            }
             # Unknowns are readable zero, not proof of typed property support.
-            response = {"t": "dat", "r": 200, "mac": device.mac,
-                        "cols": columns, "dat": [values.get(name, 0) if not name.startswith("_")
-                                                   else 0 for name in columns]}
+            response = {
+                "t": "dat",
+                "r": 200,
+                "mac": device.mac,
+                "cols": columns,
+                "dat": [values.get(name, 0) if not name.startswith("_") else 0 for name in columns],
+            }
             reply_selector = 0
         elif kind == "cmd":
             options = _names(inner.get("opt"))
@@ -165,8 +193,7 @@ class Alarm:
                 if name in FIELDS:
                     candidate["Pow" if name == "WorkState" else name] = number
             # Unknown and metadata names are source no-ops, still acknowledged.
-            response = {"t": "res", "r": 200, "mac": device.mac,
-                        "opt": options, "p": requested}
+            response = {"t": "res", "r": 200, "mac": device.mac, "opt": options, "p": requested}
             reply_selector = 0
         elif kind in ("upgrade", "ota"):
             raise InvalidPacket("alarm OTA requires external HTTP/flash, not simulated")
@@ -199,8 +226,14 @@ class Alarm:
         return replies
 
 
-PROFILES = (Profile(
-    "sim-mstwb801a-v1", ("80260",), "362001062978+U-MSTWB801AV1.01.bin",
-    "5102a8e6c0efc5fe850a3767709c60fd20433b4a0e25bc165e3cb5917f5d095f",
-    INITIAL_STATE, Alarm(), max_request_bytes=1460,
-),)
+PROFILES = (
+    Profile(
+        "sim-mstwb801a-v1",
+        ("80260",),
+        "362001062978+U-MSTWB801AV1.01.bin",
+        "5102a8e6c0efc5fe850a3767709c60fd20433b4a0e25bc165e3cb5917f5d095f",
+        INITIAL_STATE,
+        Alarm(),
+        max_request_bytes=1460,
+    ),
+)

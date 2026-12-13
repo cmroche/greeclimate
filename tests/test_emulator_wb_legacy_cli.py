@@ -1,4 +1,5 @@
 """Source-qualified V1.04/V1.10 ECB and V1.45 GCM real CLI acceptance."""
+
 import asyncio
 import base64
 import json
@@ -19,7 +20,14 @@ from greeclimate.deviceinfo import DeviceInfo
 from greeclimate.network import Response
 
 from tests.test_emulator_firmware_cli import (
-    AAD, ECB_KEY, GCM_KEY, NONCE, Peer, cli_server, packet, unpack,
+    AAD,
+    ECB_KEY,
+    GCM_KEY,
+    NONCE,
+    Peer,
+    cli_server,
+    packet,
+    unpack,
 )
 
 
@@ -60,13 +68,17 @@ class SourcePeer(Peer):
         selected = self.generic if index else self.key
         envelope, response = unpack(self.receive(), selected, gcm=self.gcm)
         assert {name: value for name, value in envelope.items() if name not in ("pack", "tag")} == {
-            "t": "pack", "i": index, "uid": 42, "cid": MAC, "tcid": "app"}
+            "t": "pack",
+            "i": index,
+            "uid": 42,
+            "cid": MAC,
+            "tcid": "app",
+        }
         return response
 
     def bind_session(self, index=1, mac=MAC):
         response = self.exchange({"t": "bind", "mac": mac}, index=index)
-        assert {name: value for name, value in response.items() if name != "key"} == {
-            "r": 200, "t": "bindok", "mac": MAC}
+        assert {name: value for name, value in response.items() if name != "key"} == {"r": 200, "t": "bindok", "mac": MAC}
         key = response["key"].encode("ascii")
         assert len(key) == 16
         if self.key is not None:
@@ -83,7 +95,12 @@ class SourcePeer(Peer):
         self.sock.sendto(b'{"t":"scan"}', self.address)
         envelope, advertised = unpack(self.receive())
         assert {name: value for name, value in envelope.items() if name != "pack"} == {
-            "t": "pack", "i": 1, "uid": 0, "cid": "", "tcid": ""}
+            "t": "pack",
+            "i": 1,
+            "uid": 0,
+            "cid": "",
+            "tcid": "",
+        }
         assert (advertised["t"], advertised["mac"], advertised["mid"]) == ("dev", MAC, "10001")
         if self.version in ("1.04", "1.10"):
             source = json.loads((FIXTURES / f"wb-rt13-v{self.version.replace('.', '')}-source_research.json").read_text())
@@ -102,34 +119,51 @@ def test_rt13_sensor_raw_storage_and_thermal_refresh(version, monkeypatch):
     profile = PROFILES["sim-wb05rt13-v" + version]
     key = b"0123456789abcdef"
     device = EmulatedDevice(
-        "office", MAC, "Emulator Office", "10001", key,
-        profile, dict(profile.initial_state), last_step=1000,
+        "office",
+        MAC,
+        "Emulator Office",
+        "10001",
+        key,
+        profile,
+        dict(profile.initial_state),
+        last_step=1000,
     )
     gcm = version == "1.45"
 
     def exchange(inner):
         outer = {
-            "t": "pack", "i": 0, "uid": 42,
-            "cid": "app", "tcid": MAC,
+            "t": "pack",
+            "i": 0,
+            "uid": 42,
+            "cid": "app",
+            "tcid": MAC,
         }
-        reply, = profile.handler.handle(
-            device, json.loads(packet(outer, inner, key, gcm=gcm))
-        )
+        (reply,) = profile.handler.handle(device, json.loads(packet(outer, inner, key, gcm=gcm)))
         return unpack(encode_reply(reply), key, gcm=gcm)[1]
 
     for requested, stored in ((511, 511), (-1, 65535)):
-        acknowledgement = exchange({
-            "t": "cmd", "opt": ["TemSen"], "p": [requested],
-        })
+        acknowledgement = exchange(
+            {
+                "t": "cmd",
+                "opt": ["TemSen"],
+                "p": [requested],
+            }
+        )
         assert acknowledgement["p"] == [requested]
-        assert exchange({
-            "t": "status", "cols": ["TemSen"],
-        })["dat"] == [stored]
+        assert exchange(
+            {
+                "t": "status",
+                "cols": ["TemSen"],
+            }
+        )["dat"] == [stored]
 
     device.advance(1001)
-    assert exchange({
-        "t": "status", "cols": ["TemSen"],
-    })["dat"] == [66]
+    assert exchange(
+        {
+            "t": "status",
+            "cols": ["TemSen"],
+        }
+    )["dat"] == [66]
 
 
 @pytest.mark.parametrize("version,source_sha256", CASES, ids=[row[0] for row in CASES])
@@ -149,8 +183,17 @@ async def test_new_rt13_actual_cli_fields_operations_numeric_tokens_and_restart(
     raw_names = [name for name in names if name not in local | classifier]
     assert len(namespace["numeric_slots"]) == 495
     assert len(raw_names) == {"1.04": 278, "1.10": 283, "1.45": 288}[version]
-    records = [{"id": "office", "profile": profile, "mid": "10001", "mac": MAC,
-                "name": "Emulator Office", "room_c": 26, "ambient_c": 26}]
+    records = [
+        {
+            "id": "office",
+            "profile": profile,
+            "mid": "10001",
+            "mac": MAC,
+            "name": "Emulator Office",
+            "room_c": 26,
+            "ambient_c": 26,
+        }
+    ]
     with cli_server(records) as (address, identities), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         peer = SourcePeer(sock, address, version)
         advertised = peer.discover()
@@ -162,7 +205,7 @@ async def test_new_rt13_actual_cli_fields_operations_numeric_tokens_and_restart(
         assert acknowledgement == {"t": "res", "mac": MAC, "opt": ["Pow", "SetTem"], "p": [-1, 65537], "r": 200}
         assert peer.status(["Pow", "SetTem"]) == [65535, 1]
         for lexeme in (b"1.9", b"1e3"):
-            response = peer.exchange(literal=b'{"t":"cmd","opt":["Pow"],"p":[' + lexeme + b']}')
+            response = peer.exchange(literal=b'{"t":"cmd","opt":["Pow"],"p":[' + lexeme + b"]}")
             assert response["p"] == [1]
             assert peer.status(["Pow"]) == [1]
         for literal in (
@@ -182,16 +225,18 @@ async def test_new_rt13_actual_cli_fields_operations_numeric_tokens_and_restart(
         ):
             peer.quiet(malformed)
             assert peer.status(["Pow", "SetTem"]) == [1, 1]
-        wrong_codec = packet({"t": "pack", "i": 1, "uid": 42, "cid": "app", "tcid": MAC},
-                             {"t": "bind", "mac": MAC}, ECB_KEY if peer.gcm else GCM_KEY,
-                             gcm=not peer.gcm)
+        wrong_codec = packet(
+            {"t": "pack", "i": 1, "uid": 42, "cid": "app", "tcid": MAC},
+            {"t": "bind", "mac": MAC},
+            ECB_KEY if peer.gcm else GCM_KEY,
+            gcm=not peer.gcm,
+        )
         peer.quiet(wrong_codec)
         assert peer.status(["Pow"]) == [1]
         peer.bind_session(mac=["invalid"])
         peer.bind_session(index=0)
         assert peer.status(["Pow"]) == [1]
-        response = peer.exchange({"t": "status", "opt": ["time", "Pow"],
-                                  "p": ["2024-01-02 03:04:05", 8]})
+        response = peer.exchange({"t": "status", "opt": ["time", "Pow"], "p": ["2024-01-02 03:04:05", 8]})
         assert response["dat"] == ["2024-01-02 03:04:05", 8]
         assert peer.status(["Pow"]) == [8]
         response = peer.exchange({"t": "cmd", "opt": ["ReportClientID"], "p": ["room-1"]})
@@ -202,16 +247,35 @@ async def test_new_rt13_actual_cli_fields_operations_numeric_tokens_and_restart(
             empty_getter = peer.exchange({"t": "status", "cols": ["MOta", "Pow"]})
             assert empty_getter["cols"] == ["MOta", "Pow"] and empty_getter["dat"] == [8]
             peer.quiet(peer.wire({"t": "cmd", "cols": ["MOta"]}))
-        timer = {"id": 3, "name": "native", "enable": 1, "tz": 0, "hr": 19,
-                 "min": 30, "sec": 45, "week": [1, 0, 1, 0, 0, 0, 0],
-                 "cmd": [{"opt": ["Pow"], "p": [1]}]}
+        timer = {
+            "id": 3,
+            "name": "native",
+            "enable": 1,
+            "tz": 0,
+            "hr": 19,
+            "min": 30,
+            "sec": 45,
+            "week": [1, 0, 1, 0, 0, 0, 0],
+            "cmd": [{"opt": ["Pow"], "p": [1]}],
+        }
         assert peer.exchange({"t": "setT", **timer}) == {"t": "resT", "r": 200}
-        expected_row = {"id": 3, "enable": 1, "week": timer["week"], "hr": 19, "min": 30, "sec": 45,
-                        "cmd": {"mac": [MAC], "opt": ["Pow"], "p": [1]}}
+        expected_row = {
+            "id": 3,
+            "enable": 1,
+            "week": timer["week"],
+            "hr": 19,
+            "min": 30,
+            "sec": 45,
+            "cmd": {"mac": [MAC], "opt": ["Pow"], "p": [1]},
+        }
         if version != "1.04":
             expected_row["name"] = "native"
         assert peer.exchange({"t": "queryT", "index": 3, "count": 1}) == {
-            "t": "listT", "total": 1, "index": 3, "list": [expected_row]}
+            "t": "listT",
+            "total": 1,
+            "index": 3,
+            "list": [expected_row],
+        }
         assert peer.exchange({"t": "queryT", "index": 0, "count": 1})["list"] == []
         updated = dict(timer, name="updated", enable=0, sec=12, cmd=[{"opt": ["Pow"], "p": [0]}])
         assert peer.exchange({"t": "updateT", **updated}) == {"t": "resT", "r": 200}
@@ -225,13 +289,13 @@ async def test_new_rt13_actual_cli_fields_operations_numeric_tokens_and_restart(
         assert peer.exchange({"t": "dump", "period": 2, "cnt": 0}) == {"t": "ret", "r": 200}
         assert peer.exchange({"t": "upgrade", "url": "https://example.invalid/fw.bin"}) == {"t": "ret", "r": 200}
         if peer.gcm:
-            peer.quiet(peer.wire({"t": "freqCount", "opt": ["SendFreq", "FreqTime", "DRTime"],
-                                  "p": [1, 30, 60]}))
-            peer.quiet(peer.wire({"t": "ReportCtrl", "ActiveTime": 7, "ReportInterval": 13,
-                                  "reportAnyway": True}))
+            peer.quiet(peer.wire({"t": "freqCount", "opt": ["SendFreq", "FreqTime", "DRTime"], "p": [1, 30, 60]}))
+            peer.quiet(peer.wire({"t": "ReportCtrl", "ActiveTime": 7, "ReportInterval": 13, "reportAnyway": True}))
             frame = base64.b64encode(bytes.fromhex("7e7e0601020304af")).decode()
             assert peer.exchange({"t": "binCmd", "hex01": frame, "ReportClientID": "room-1", "ReportFreq": 255}) == {
-                "t": "res", "r": 200}
+                "t": "res",
+                "r": 200,
+            }
             assert peer.exchange({"t": "binCmd", "hex15": frame}) == {"t": "res", "r": 200}
             peer.quiet(peer.wire({"t": "reset", "mac": MAC}))
             assert peer.exchange({"t": "reset", "mac": "020000000099"}) == {}
@@ -239,14 +303,16 @@ async def test_new_rt13_actual_cli_fields_operations_numeric_tokens_and_restart(
         assert peer.status(["Pow", "SetTem"]) == [8, 1]
         for offset in range(0, len(raw_names), 8):
             # The live thermal ticker owns TemSen; test its raw cache separately.
-            selected = [
-                name for name in raw_names[offset:offset + 8]
-                if name != "TemSen"
-            ]
+            selected = [name for name in raw_names[offset : offset + 8] if name != "TemSen"]
             for requested, stored in ((511, 511), (-1, 65535)):
                 values = [requested] * len(selected)
                 assert peer.exchange({"t": "cmd", "opt": selected, "p": values}) == {
-                    "t": "res", "mac": MAC, "opt": selected, "p": values, "r": 200}
+                    "t": "res",
+                    "mac": MAC,
+                    "opt": selected,
+                    "p": values,
+                    "r": 200,
+                }
                 assert peer.status(selected) == [stored] * len(selected)
         for name in write_only:
             assert peer.exchange({"t": "cmd", "opt": [name], "p": [65537]})["p"] == [65537]
@@ -257,8 +323,7 @@ async def test_new_rt13_actual_cli_fields_operations_numeric_tokens_and_restart(
             assert response["cols"] == response["dat"] == []
             for name in absent:
                 peer.quiet(peer.wire({"t": "cmd", "opt": [name], "p": [7]}))
-        client = Device(DeviceInfo(address[0], address[1], MAC, "Emulator Office", mid="10001"),
-                        timeout=2, bind_timeout=1)
+        client = Device(DeviceInfo(address[0], address[1], MAC, "Emulator Office", mid="10001"), timeout=2, bind_timeout=1)
         data, results = asyncio.Queue(), asyncio.Queue()
         client.add_handler(Response.DATA, data.put_nowait)
         client.add_handler(Response.RESULT, results.put_nowait)

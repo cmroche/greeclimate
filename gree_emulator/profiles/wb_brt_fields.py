@@ -1,7 +1,8 @@
 """Exact per-build commercial WB tables; duplicate/null records are not merged builds."""
 
 FIELDS = {
-    "1.38": frozenset("""
+    "1.38": frozenset(
+        """
         SwhWifi SwhWifiRes SwhWifiConf AutoUpdate AutoConnCloud lock datDump datRep datFailRep
         datPeroid subCnt useTCP vender bc mid model series apssid appsw brand catalog country hid host
         mac name time ver city cnty cityid lat lon Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig
@@ -36,8 +37,10 @@ FIELDS = {
         ECO1StartHr ECO1StartMin ECO1EndHr ECO1EndMin ECO2StartHr ECO2StartMin ECO2EndHr ECO2EndMin
         ConsumeDisplayEn ACLkg LkgModEN Hum DeHum AirBoxLgSwt HumSet DeHumSet HECoreCleRes RunModSet
         AutoModEN
-    """.split()),
-    "1.50": frozenset("""
+    """.split()
+    ),
+    "1.50": frozenset(
+        """
         SwhWifi SwhWifiRes SwhWifiConf AutoUpdate AutoConnCloud lock datDump datRep datFailRep
         datPeroid subCnt useTCP vender bc mid model series apssid appsw brand catalog country hid host
         mac name time ver city cnty cityid lat lon Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig
@@ -74,8 +77,10 @@ FIELDS = {
         AutoModEN NewWind AssistHeat Rinse TemRecC TemRecH AutoTemFlag Buzzer_ON_OFF override DRLevel
         Duration RemainDuration MaxTempRise DRState ElcP ElcAllKwhH ElcAllKwhL DRType DROnline
         TempRiseValid
-    """.split()),
-    "1.14": frozenset("""
+    """.split()
+    ),
+    "1.14": frozenset(
+        """
         SwhWifi SwhWifiRes SwhWifiConf AutoUpdate AutoConnCloud lock datDump datRep datFailRep
         datPeroid subCnt useTCP vender bc mid model series apssid appsw brand catalog country hid host
         mac name time ver city cnty cityid lat lon Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig
@@ -104,5 +109,6 @@ FIELDS = {
         WatBoxTemLo RmoHomTemHi RmoHomTemLo WatBoxElcHeRunSta SyAnFroRunSta ElcHe1RunSta ElcHe2RunSta
         AnFrzzRunSta VersatiSeries WatBoxExt BordTest RomHomTemExt FocModSwh ColColetSwh EndTemCotSwh
         HanFroSwh WatSyExhSwh NoD NoDNoD
-    """.split()),
+    """.split()
+    ),
 }

@@ -43,8 +43,12 @@ class Reply:
         ):
             raise ValueError("reply destination port must be between 1 and 65535")
         if self.raw_payload is not None and (
-            type(self.raw_payload) is not bytes or self.outer or self.inner is not None
-            or self.key is not None or self.codec is not None or self.trailing_newline
+            type(self.raw_payload) is not bytes
+            or self.outer
+            or self.inner is not None
+            or self.key is not None
+            or self.codec is not None
+            or self.trailing_newline
         ):
             raise ValueError("raw replies own their entire byte framing")
 
@@ -86,9 +90,13 @@ def _json(data: bytes, *, number_parser=None) -> dict:
         return _float(token) if number_parser is None else number_parser(token)
 
     try:
-        value = json.loads(data.decode("utf-8"), object_pairs_hook=_object,
-                           parse_constant=_constant, parse_float=parse_float,
-                           parse_int=int if number_parser is None else number_parser)
+        value = json.loads(
+            data.decode("utf-8"),
+            object_pairs_hook=_object,
+            parse_constant=_constant,
+            parse_float=parse_float,
+            parse_int=int if number_parser is None else number_parser,
+        )
         _check_unicode(value)
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise InvalidPacket("invalid JSON") from exc
@@ -103,15 +111,16 @@ def decode_outer(data: bytes, *, plaintext_types=()) -> dict:
 
 def _validate_outer(outer: dict, *, plaintext_types=()) -> dict:
     kind = outer.get("t")
-    if not isinstance(kind, str) or (
-        kind not in ("scan", "mate", "wlan", "pack", "subList") and kind not in plaintext_types
-    ):
+    if not isinstance(kind, str) or (kind not in ("scan", "mate", "wlan", "pack", "subList") and kind not in plaintext_types):
         raise InvalidPacket("unsupported envelope")
     if outer["t"] == "mate":
         host = outer.get("host")
         # Safe model boundary: one printable ASCII host, not native unchecked copying.
-        if (not isinstance(host, str) or not 1 <= len(host) <= 255
-                or any(not 0x21 <= ord(character) <= 0x7e for character in host)):
+        if (
+            not isinstance(host, str)
+            or not 1 <= len(host) <= 255
+            or any(not 0x21 <= ord(character) <= 0x7E for character in host)
+        ):
             raise InvalidPacket("invalid mate host")
         return outer
     for key in ("cid", "tcid"):
@@ -121,15 +130,13 @@ def _validate_outer(outer: dict, *, plaintext_types=()) -> dict:
         if key in outer and type(outer[key]) is not int:
             raise InvalidPacket(f"invalid {key}")
     if outer["t"] == "pack" and not (
-        isinstance(outer.get("pack"), str)
-        or (outer.get("i") == 2 and isinstance(outer.get("pack"), dict))
+        isinstance(outer.get("pack"), str) or (outer.get("i") == 2 and isinstance(outer.get("pack"), dict))
     ):
         raise InvalidPacket("missing encrypted or slot-two object pack")
     return outer
 
 
-def decode_pack(outer: dict, key: bytes, codec: str, *, number_parser=None,
-                strip_ascii_spaces: bool = False) -> dict:
+def decode_pack(outer: dict, key: bytes, codec: str, *, number_parser=None, strip_ascii_spaces: bool = False) -> dict:
     if codec not in ("aes-ecb-pkcs7", "aes-ecb-pkcs7-nul-input", "aes-ecb-pkcs7-lf", "aes-gcm"):
         raise ValueError(f"unknown codec: {codec}")
     payload = outer.get("pack")
@@ -179,8 +186,7 @@ def encode_reply(reply: Reply) -> bytes:
     if reply.inner is not None:
         if reply.codec not in ("aes-ecb-pkcs7", "aes-ecb-pkcs7-nul-input", "aes-ecb-pkcs7-lf", "aes-gcm"):
             raise ValueError(f"unknown codec: {reply.codec}")
-        plain = json.dumps(reply.inner, ensure_ascii=False, separators=(",", ":"),
-                           allow_nan=False).encode("utf-8")
+        plain = json.dumps(reply.inner, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
         if reply.codec == "aes-ecb-pkcs7-lf":
             plain += b"\n"
         if reply.codec == "aes-gcm":
@@ -191,6 +197,5 @@ def encode_reply(reply: Reply) -> bytes:
         else:
             encrypted = AES.new(reply.key, AES.MODE_ECB).encrypt(pad(plain, AES.block_size))
         outer["pack"] = base64.b64encode(encrypted).decode("ascii")
-    encoded = json.dumps(outer, ensure_ascii=False, separators=(",", ":"),
-                         allow_nan=False).encode("utf-8")
+    encoded = json.dumps(outer, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
     return encoded + b"\n" if reply.trailing_newline else encoded

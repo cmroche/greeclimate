@@ -33,9 +33,18 @@ QUIRKS = {
 
 def device_for(profile_id, mac="020000000001", key=b"0123456789abcdef"):
     profile = PROFILES[profile_id]
-    return EmulatedDevice("root", mac, "", profile.mids[0], key, profile,
-                          dict(profile.initial_state), room_c=None, ambient_c=None,
-                          last_step=1000)
+    return EmulatedDevice(
+        "root",
+        mac,
+        "",
+        profile.mids[0],
+        key,
+        profile,
+        dict(profile.initial_state),
+        room_c=None,
+        ambient_c=None,
+        last_step=1000,
+    )
 
 
 def packet(device, inner=None, *, index=0, key=None, plaintext=None):
@@ -43,8 +52,14 @@ def packet(device, inner=None, *, index=0, key=None, plaintext=None):
         plaintext = json.dumps(inner, separators=(",", ":")).encode()
     key = key if key is not None else GENERIC_KEY if index else device.key
     ciphertext = AES.new(key, AES.MODE_ECB).encrypt(pad(plaintext, 16))
-    return {"t": "pack", "i": index, "uid": 42, "cid": "app", "tcid": device.mac,
-            "pack": base64.b64encode(ciphertext).decode()}
+    return {
+        "t": "pack",
+        "i": index,
+        "uid": 42,
+        "cid": "app",
+        "tcid": device.mac,
+        "pack": base64.b64encode(ciphertext).decode(),
+    }
 
 
 def peer_reply(device, reply):
@@ -61,7 +76,7 @@ def peer_reply(device, reply):
 
 
 def exchange(device, inner, **kwargs):
-    reply, = device.profile.handler.handle(device, packet(device, inner, **kwargs))
+    (reply,) = device.profile.handler.handle(device, packet(device, inner, **kwargs))
     return peer_reply(device, reply)[1]
 
 
@@ -79,8 +94,11 @@ def test_native_valid_outer_ciphertext_vectors(profile_id):
     research = RESEARCH[profile_id]
     for position, vector in enumerate(research["source_vectors"]["vectors"][:3]):
         outer = vector["request_outer"]
-        replies = (device.profile.handler.advertise(device, outer) if outer["t"] == "scan"
-                   else device.profile.handler.handle(device, outer))
+        replies = (
+            device.profile.handler.advertise(device, outer)
+            if outer["t"] == "scan"
+            else device.profile.handler.handle(device, outer)
+        )
         decoded = [peer_reply(device, reply) for reply in replies]
         assert [inner for _, inner in decoded] == vector["expected_inner"]
         assert [outer["i"] for outer, _ in decoded] == [1 if position < 2 else 0]
@@ -93,8 +111,7 @@ def test_original_native_conflicting_command_is_rejected_atomically(profile_id):
     device = device_for(profile_id)
     vector = RESEARCH[profile_id]["source_vectors"]["vectors"][3]
     outer = vector["request_outer"]
-    plaintext = unpad(AES.new(device.key, AES.MODE_ECB).decrypt(
-        base64.b64decode(outer["pack"], validate=True)), 16)
+    plaintext = unpad(AES.new(device.key, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"], validate=True)), 16)
     inner = json.loads(plaintext)
     assert outer["tcid"] == device.mac
     assert inner["t"] == "cmd" and inner["mac"] == "020000000002"
@@ -155,8 +172,7 @@ def test_duplicate_signed32_ack_and_fresh_status_distinction(profile_id):
     assert "val" not in result
     result = status(device, ["Pow", "Unknown", "hid", "Pow"])
     assert result["cols"] == ["Pow", "hid", "Pow"]
-    assert result["dat"] == ([65535, device.profile.hid, 65535] if profile_id == IDS[0]
-                             else [device.profile.hid])
+    assert result["dat"] == ([65535, device.profile.hid, 65535] if profile_id == IDS[0] else [device.profile.hid])
     assert command(device, [], [])["p"] == []
     assert status(device, [])["dat"] == []
 
@@ -173,18 +189,24 @@ def test_source_key_selector_is_not_an_operation_permission(profile_id):
 
 
 @pytest.mark.parametrize("profile_id", IDS)
-@pytest.mark.parametrize("changes", [
-    {"opt": ["Pow", "Pow"], "p": [1]}, {"opt": ["Pow"], "p": [1, 2]},
-    {"opt": "Pow", "p": [1]}, {"opt": ["Pow"], "p": "1"},
-    {"opt": ["Pow", "Pow"], "p": [1, True]},
-    {"opt": ["Pow", "Pow"], "p": [1, 1.5]},
-    {"opt": ["Pow", "Pow"], "p": [1, 1 << 31]},
-    {"opt": ["Pow", "Pow"], "p": [1, -(1 << 31) - 1]},
-    {"opt": ["Pow", None], "p": [1, 2]}, {"opt": ["Pow", ""], "p": [1, 2]},
-    {"opt": ["Pow", "Pow\0ignored"], "p": [1, 2]},
-    {"opt": ["Pow"] * 129, "p": [1] * 129},
-    {"opt": ["Pow"] * 75, "p": [65535] * 75},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"opt": ["Pow", "Pow"], "p": [1]},
+        {"opt": ["Pow"], "p": [1, 2]},
+        {"opt": "Pow", "p": [1]},
+        {"opt": ["Pow"], "p": "1"},
+        {"opt": ["Pow", "Pow"], "p": [1, True]},
+        {"opt": ["Pow", "Pow"], "p": [1, 1.5]},
+        {"opt": ["Pow", "Pow"], "p": [1, 1 << 31]},
+        {"opt": ["Pow", "Pow"], "p": [1, -(1 << 31) - 1]},
+        {"opt": ["Pow", None], "p": [1, 2]},
+        {"opt": ["Pow", ""], "p": [1, 2]},
+        {"opt": ["Pow", "Pow\0ignored"], "p": [1, 2]},
+        {"opt": ["Pow"] * 129, "p": [1] * 129},
+        {"opt": ["Pow"] * 75, "p": [65535] * 75},
+    ],
+)
 def test_invalid_and_reply_scratch_overflow_batches_are_atomic(profile_id, changes):
     device = device_for(profile_id)
     before = dict(device.state)
@@ -207,23 +229,24 @@ def test_wrong_identity_keys_and_invalid_inner_json_are_atomic(profile_id):
     requests = []
     for kind in ("bind", "status", "cmd"):
         for selector in ("mac", "sub"):
-            inner = {"t": kind, "mac": device.mac, "cols": ["Pow"], "opt": ["Pow"], "p": [1],
-                     selector: "020000000002"}
+            inner = {"t": kind, "mac": device.mac, "cols": ["Pow"], "opt": ["Pow"], "p": [1], selector: "020000000002"}
             requests.append(packet(device, inner))
     valid = {"t": "cmd", "opt": ["Pow"], "p": [1]}
-    requests.extend([
-        {**packet(device, valid), "tcid": "020000000002"},
-        packet(device, valid, key=b"fedcba9876543210"),
-        packet(device, plaintext=b'{"t":"cmd","t":"status"}'),
-        packet(device, plaintext=b'{"t":"cmd","opt":["Pow"],"p":[NaN]}'),
-        packet(device, plaintext=b'{"t":"cmd","opt":["Pow"],"p":[1]}\x00'),
-        packet(device, plaintext=b'[]'),
-        packet(device, {"t": None}),
-        packet(device, {"t": ["cmd"]}),
-        {**packet(device, valid), "i": True},
-        {**packet(device, valid), "uid": None},
-        {**packet(device, valid), "pack": "not-base64"},
-    ])
+    requests.extend(
+        [
+            {**packet(device, valid), "tcid": "020000000002"},
+            packet(device, valid, key=b"fedcba9876543210"),
+            packet(device, plaintext=b'{"t":"cmd","t":"status"}'),
+            packet(device, plaintext=b'{"t":"cmd","opt":["Pow"],"p":[NaN]}'),
+            packet(device, plaintext=b'{"t":"cmd","opt":["Pow"],"p":[1]}\x00'),
+            packet(device, plaintext=b"[]"),
+            packet(device, {"t": None}),
+            packet(device, {"t": ["cmd"]}),
+            {**packet(device, valid), "i": True},
+            {**packet(device, valid), "uid": None},
+            {**packet(device, valid), "pack": "not-base64"},
+        ]
+    )
     for outer in requests:
         before = dict(device.state)
         with pytest.raises(InvalidPacket):
@@ -243,11 +266,10 @@ def test_invalid_and_oversize_getters_do_not_mutate(profile_id, cols):
 
 @pytest.mark.parametrize("profile_id", IDS)
 def test_seeded_independent_sensorless_state_and_rebind(profile_id):
-    records = [{"id": name, "profile": profile_id, "mid": PROFILES[profile_id].mids[0]}
-               for name in ("first", "second")]
+    records = [{"id": name, "profile": profile_id, "mid": PROFILES[profile_id].mids[0]} for name in ("first", "second")]
     config = {"seed": "realtek", "devices": records}
     first, second = load_config(config)[2]
-    restarted, = load_config({"seed": "realtek", "devices": records[:1]})[2]
+    (restarted,) = load_config({"seed": "realtek", "devices": records[:1]})[2]
     assert first.key == restarted.key and first.key != second.key
     assert first.mac == restarted.mac and first.mac != second.mac
     assert first.children == second.children == []
@@ -266,8 +288,7 @@ def test_seeded_independent_sensorless_state_and_rebind(profile_id):
     first.advance(first.last_step + 100)
     assert first.state == before
     assert first.room_c is first.ambient_c is None
-    for field, value in (("TemSen", 50), ("Pow", -1), ("Pow", 65536), ("Pow", True),
-                         ("_uid", 1), ("hid", "wrong")):
+    for field, value in (("TemSen", 50), ("Pow", -1), ("Pow", 65536), ("Pow", True), ("_uid", 1), ("hid", "wrong")):
         with pytest.raises(ValueError):
             load_config({"devices": [{**records[0], "state": {field: value}}]})
     for field in ("room_c", "ambient_c"):
@@ -353,8 +374,7 @@ def test_r_button_registry_cardinality_occupied_delete_and_numeric_name_guard():
     result = command(device, ["ConBtnNum", "AddButton", "ConBtnName"], [1, 1, "first"])
     assert result["opt"] == ["ConBtnNum", "AddButton", "ConBtnName"]
     assert result["p"] == [1, 26, 1, "first"]
-    assert status(device, ["RefBtnList", "ConBtnName", "RefBtnList"])["dat"] == [
-        [1], ["first"], 0, [1], ["first"]]
+    assert status(device, ["RefBtnList", "ConBtnName", "RefBtnList"])["dat"] == [[1], ["first"], 0, [1], ["first"]]
     assert command(device, ["ConBtnName"], ["occupied"])["p"] == [26, "occupied"]
     assert status(device, ["RefBtnList"])["dat"] == [[1], ["first"]]
     for value in (1, None, [], "x" * 16, "é" * 8, "bad\0name"):
@@ -366,7 +386,7 @@ def test_r_button_registry_cardinality_occupied_delete_and_numeric_name_guard():
     runtime["flash_word"] = 0
     assert command(device, ["DelButton"], [1])["p"] == [27]
     assert status(device, ["RefBtnList"])["dat"] == [[1], ["first"]]
-    device.state["_runtime"]["flash_word"] = 0xffffffff
+    device.state["_runtime"]["flash_word"] = 0xFFFFFFFF
     assert command(device, ["DelButton"], [1])["p"] == [26]
     assert status(device, ["RefBtnList"])["dat"] == [[], []]
     for name, value in (("DelButton", 0), ("DelButton", 26)):
@@ -430,18 +450,19 @@ def test_clock_backing_elapsed_numeric_scratch_and_isolation(profile_id):
 
 def test_g_strings_are_independent_of_numeric_scratch_and_invalid_lengths_retain():
     device = device_for(IDS[1])
-    assert command(device, ["host", "lat", "lon", "Meshid"], [
-        "host.local", "12.34", "-123.45", "ABCD"])["p"] == ["host.local", "12.34", "-123.45", "abcd"]
-    assert command(device, ["host", "lat", "lon"], ["", "a" * 11, ""])["p"] == [
-        "host.local", "12.34", "-123.45"]
+    assert command(device, ["host", "lat", "lon", "Meshid"], ["host.local", "12.34", "-123.45", "ABCD"])["p"] == [
+        "host.local",
+        "12.34",
+        "-123.45",
+        "abcd",
+    ]
+    assert command(device, ["host", "lat", "lon"], ["", "a" * 11, ""])["p"] == ["host.local", "12.34", "-123.45"]
     assert command(device, ["host", "lat", "Meshid"], [-1, 65537, 7])["p"] == [-1, 65537, 7]
     assert status(device, ["host", "lat", "Meshid"])["dat"] == ["host.local", "12.34", "abcd"]
-    assert command(device, ["BleLink", "Mesh"], ["AABBCCDDEEFF", "010203040506"])["p"] == [
-        "aabbccddeeff", "010203040506"]
+    assert command(device, ["BleLink", "Mesh"], ["AABBCCDDEEFF", "010203040506"])["p"] == ["aabbccddeeff", "010203040506"]
     # Only original opt[0] selects the deferred action, using the LAST parsed
     # address in the batch; source readout aliases change, not physical pairing.
-    assert status(device, ["BleLink", "Mesh", "BleStatus", "BleKey"])["dat"] == [
-        "010203040506", 0, 253, "", 253]
+    assert status(device, ["BleLink", "Mesh", "BleStatus", "BleKey"])["dat"] == ["010203040506", 0, 253, "", 253]
     assert command(device, ["Unbind"], ["AABBCCDDEEFF"])["p"] == ["aabbccddeeff"]
     assert status(device, ["Unbind"])["dat"] == ["aabbccddeeff"]
     for name in ("BleLink", "Mesh", "Unbind", "Meshid"):
@@ -450,7 +471,12 @@ def test_g_strings_are_independent_of_numeric_scratch_and_invalid_lengths_retain
             command(device, ["Pow", name], [7, "not-hex"])
         assert device.state == before
     assert command(device, ["BleKey", "NoD", "Pow"], ["not-a-key", {}, None]) == {
-        "t": "res", "mac": device.mac, "r": 200, "opt": ["BleKey", "NoD", "Pow"], "p": ["", 253]}
+        "t": "res",
+        "mac": device.mac,
+        "r": 200,
+        "opt": ["BleKey", "NoD", "Pow"],
+        "p": ["", 253],
+    }
 
 
 def test_g_unbind_descriptor_flag_does_not_invent_offline_transition():
@@ -490,10 +516,8 @@ def test_g_coupled_ack_conversion_dedup_and_source_scene_offsets():
     runtime = device.state["_runtime"]
     assert runtime["onoff_queue"][:3] == [1, 1, 0]
     assert bytes(runtime["onoff_queue"][3:23]).hex() == "aaaa000000000000000820010102010a0f000000"
-    assert command(device, ["Onoff", "Scenecontrol"], ['["01021AF"]', "1"])["opt"] == [
-        "Scenecontrol", "Onoff"]
-    assert bytes(device.state["_runtime"]["onoff_queue"][23:43]).hex() == (
-        "aaaa00000000000000082001010201eaef000000")
+    assert command(device, ["Onoff", "Scenecontrol"], ['["01021AF"]', "1"])["opt"] == ["Scenecontrol", "Onoff"]
+    assert bytes(device.state["_runtime"]["onoff_queue"][23:43]).hex() == ("aaaa00000000000000082001010201eaef000000")
     assert device.state["_runtime"]["control_header"][0] == 1  # Duplicate companion suppressed.
     assert command(device, ["Scene"], ['["01021af"]'])["p"] == ["OK"]
     runtime = device.state["_runtime"]
@@ -538,16 +562,19 @@ def test_g_separate_queue_capacities_overwrite_drop_and_first_option_selection()
         assert fresh.state["_runtime"]["scene_queue"][12:14] == [length, kind]
 
 
-@pytest.mark.parametrize("names,values", [
-    (["Onoff"], ['["01021af"]']),
-    (["Onoff", "Pow"], ['["01021af"]', "1"]),
-    (["Onoff", "Scenecontrol"], ['["01021af"]', 1]),
-    (["Onoff", "Scenecontrol"], ['["short"]', "1"]),
-    (["Scene"], ["[]junk"]),
-    (["Scene"], ["{}"]),
-    (["Scene"], [json.dumps(["01021af"] * 38)]),
-    (["Scene"], ['["01021ag"]']),
-])
+@pytest.mark.parametrize(
+    "names,values",
+    [
+        (["Onoff"], ['["01021af"]']),
+        (["Onoff", "Pow"], ['["01021af"]', "1"]),
+        (["Onoff", "Scenecontrol"], ['["01021af"]', 1]),
+        (["Onoff", "Scenecontrol"], ['["short"]', "1"]),
+        (["Scene"], ["[]junk"]),
+        (["Scene"], ["{}"]),
+        (["Scene"], [json.dumps(["01021af"] * 38)]),
+        (["Scene"], ['["01021ag"]']),
+    ],
+)
 def test_g_scene_errors_reject_companion_and_prior_mutations_atomically(names, values):
     device = device_for(IDS[1])
     command(device, ["Sceneid"], ["1"])

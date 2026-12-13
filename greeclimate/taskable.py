@@ -47,4 +47,3 @@ class Taskable:
         self._tasks.append(task)
         task.add_done_callback(self._task_done_callback)
         return task
-

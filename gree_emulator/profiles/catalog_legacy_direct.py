@@ -26,7 +26,8 @@ HID = "362001062071+U-W06MV1.03.bin"
 SOURCE_SHA256 = "65da0894f3b78fe801519c2145b9f429daf036d5d3f42ded0fa037fc0a9edaba"
 
 # Original 495 pointers at 0x4501f0, including duplicate and placeholder names.
-NAMES = tuple("""
+NAMES = tuple(
+    """
 Pow Mod SetTem WdSpd Tur Quiet SwUpDn SwingLfRig Add0.5 TemUn
 TemRec Lig Air Blo Health SvSt SwhSw HeatCoolType StHt LTemDry
 Wet SwhSlp SlpMod HasTmr TmrLpTms TmrOff TmrOn CurTmHor CurTmMin TmrOnHorLf
@@ -77,13 +78,29 @@ vender bc mid model series brand catalog country hid mac
 ver NoD NoD NoD NoD NoD NoD NoD NoD NoD
 NoD NoD NoD NoD NoD NoD NoD NoD NoD NoD
 NoD NoD NoD NoD NoD
-""".split())
+""".split()
+)
 _FIRST = {}
 for _slot, _name in enumerate(NAMES):
     _FIRST.setdefault(_name, _slot)
 RAW_SLOTS = {name: slot for name, slot in _FIRST.items() if slot < 445}
-METADATA = ("apssid", "appsw", "host", "name", "time", "vender", "bc", "mid",
-            "model", "series", "brand", "catalog", "hid", "mac", "ver")
+METADATA = (
+    "apssid",
+    "appsw",
+    "host",
+    "name",
+    "time",
+    "vender",
+    "bc",
+    "mid",
+    "model",
+    "series",
+    "brand",
+    "catalog",
+    "hid",
+    "mac",
+    "ver",
+)
 _SETTABLE = {"apssid": 31, "appsw": 31, "host": 19, "name": 79, "time": 19}
 _LOCAL = ("scan", "bind", "status", "cmd", "setT", "updateT", "deleteT", "queryT", "upgrade")
 
@@ -127,11 +144,16 @@ def _clock(value):
 def _runtime(device, state):
     if "_legacy_direct" not in state:
         metadata = dict.fromkeys(METADATA, "")
-        metadata.update(name=_text(device.name, 79), mid="0", mac=device.mac,
-                        vender="1", ver="V1.0", hid=HID, time="2016-12-22 00:00:00")
+        metadata.update(
+            name=_text(device.name, 79), mid="0", mac=device.mac, vender="1", ver="V1.0", hid=HID, time="2016-12-22 00:00:00"
+        )
         state["_legacy_direct"] = {
-            "metadata": metadata, "index": 0, "peer": "", "incoming_uid": 0,
-            "_clock": _clock(metadata["time"]), "_clock_at": device.last_step,
+            "metadata": metadata,
+            "index": 0,
+            "peer": "",
+            "incoming_uid": 0,
+            "_clock": _clock(metadata["time"]),
+            "_clock_at": device.last_step,
             "reports": {"energy": bytes(157), "water": bytes(24)},
         }
     return state["_legacy_direct"]
@@ -173,16 +195,18 @@ def _response(device, state, runtime, names, array, command=False):
 
 
 def _reply(device, runtime, inner):
-    length = len(json.dumps(inner, ensure_ascii=False, separators=(",", ":"),
-                            allow_nan=False).encode("utf-8"))
+    length = len(json.dumps(inner, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8"))
     padded = (length // 16 + 1) * 16
     # Both native scratch banks are 1024 bytes; base64 also needs its NUL.
     if padded > 1024 or 4 * ((padded + 2) // 3) >= 1024:
         raise InvalidPacket("W06M response exceeds original scratch banks")
     index = runtime["index"]
-    reply = Reply({"t": "pack", "i": index, "uid": 0, "cid": device.mac,
-                   "tcid": runtime["peer"]}, inner,
-                  DEVICE_KEY if index & 255 == 0 else GENERIC_KEY, CODEC)
+    reply = Reply(
+        {"t": "pack", "i": index, "uid": 0, "cid": device.mac, "tcid": runtime["peer"]},
+        inner,
+        DEVICE_KEY if index & 255 == 0 else GENERIC_KEY,
+        CODEC,
+    )
     encode_reply(reply)
     return reply
 
@@ -196,17 +220,28 @@ def _binary_reply(device, runtime, kind):
     # Source 45f490 peer identity remains a separate synthetic zero bank.
     header[26:30] = (1).to_bytes(4, "big")
     now = runtime["_clock"]
-    header[30:39] = bytes((1, 0, (now.year + 0x30) & 255, now.month, now.day,
-                           now.hour, now.minute, now.second, 2))
+    header[30:39] = bytes((1, 0, (now.year + 0x30) & 255, now.month, now.day, now.hour, now.minute, now.second, 2))
     return Reply({}, raw_payload=bytes(header) + encrypted)
 
 
 def _advertisement(device, state, runtime):
     # Discovery uses literals; similarly named getters serialize different RAM.
-    return {"t": "dev", "cid": device.mac, "bc": "gree", "brand": "gree",
-            "catalog": "gree", "mac": device.mac, "mid": "0", "model": "gree",
-            "name": runtime["metadata"]["name"], "series": "gree", "vender": "1",
-            "ver": "V1.0", "lock": state["lock"], "endpoint_id": ""}
+    return {
+        "t": "dev",
+        "cid": device.mac,
+        "bc": "gree",
+        "brand": "gree",
+        "catalog": "gree",
+        "mac": device.mac,
+        "mid": "0",
+        "model": "gree",
+        "name": runtime["metadata"]["name"],
+        "series": "gree",
+        "vender": "1",
+        "ver": "V1.0",
+        "lock": state["lock"],
+        "endpoint_id": "",
+    }
 
 
 class LegacyDirect:
@@ -244,8 +279,7 @@ class LegacyDirect:
         packed = outer.get("t") == "pack"
         if packed:
             _text(outer.get("pack"), 1023)
-            inner = decode_pack(outer, DEVICE_KEY if runtime["index"] & 255 == 0
-                                else GENERIC_KEY, CODEC)
+            inner = decode_pack(outer, DEVICE_KEY if runtime["index"] & 255 == 0 else GENERIC_KEY, CODEC)
         else:
             inner = outer
         _members(inner)
@@ -263,8 +297,7 @@ class LegacyDirect:
             if inner.get("mac") != device.mac:
                 raise InvalidPacket("wrong W06M bind target")
             if candidate["lock"] == 0:
-                response = {"t": "bindok", "mac": device.mac,
-                            "key": DEVICE_KEY.decode("ascii"), "r": 200}
+                response = {"t": "bindok", "mac": device.mac, "key": DEVICE_KEY.decode("ascii"), "r": 200}
         elif runtime["index"] != 0:
             # The full signed word gates operations; decryption used only low8.
             pass
@@ -284,8 +317,7 @@ class LegacyDirect:
         elif operation == "cmd":
             if inner.get("sub", inner.get("mac")) != device.mac:
                 raise InvalidPacket("wrong W06M command target")
-            if not packed and (isinstance(inner.get("opt"), list)
-                               or isinstance(inner.get("p"), list)):
+            if not packed and (isinstance(inner.get("opt"), list) or isinstance(inner.get("p"), list)):
                 names = []
             else:
                 array, names = _names(inner.get("opt"))
@@ -326,8 +358,13 @@ class LegacyDirect:
             runtime["upgrade_url"] = url
             # Native kind5 acknowledges local staging, not external download completion.
             response = {"t": "ret", "r": 200, "mac": device.mac}
-        replies = ([_binary_reply(device, runtime, binary)] if binary is not None
-                   else [] if response is None else [_reply(device, runtime, response)])
+        replies = (
+            [_binary_reply(device, runtime, binary)]
+            if binary is not None
+            else []
+            if response is None
+            else [_reply(device, runtime, response)]
+        )
         device.state = candidate
         device.key = DEVICE_KEY
         return replies
@@ -345,6 +382,5 @@ class LegacyDirect:
 
 
 PROFILES = (
-    Profile("sim-w06m-v1.03", ("0",), HID, SOURCE_SHA256,
-            dict.fromkeys(RAW_SLOTS, 0), LegacyDirect(), max_request_bytes=1024),
+    Profile("sim-w06m-v1.03", ("0",), HID, SOURCE_SHA256, dict.fromkeys(RAW_SLOTS, 0), LegacyDirect(), max_request_bytes=1024),
 )

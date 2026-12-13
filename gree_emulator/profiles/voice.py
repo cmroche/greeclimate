@@ -18,36 +18,94 @@ from . import Profile
 
 GENERIC_KEY = b"a3K8Bx%2r8Y7#xDh"
 CODEC = "aes-ecb-pkcs7"
-CONTROLS = frozenset((
-    "Pow", "Mod", "SwhSlp", "SwhSw", "WdSpd", "SetTem", "Blo", "Health",
-    "Lig", "TemUn", "TemRec", "Air", "SwUpDn", "SwingLfRig", "SvSt", "StHt",
-    "Intellblo1", "AirOpen", "SlpMod", "Tur", "Quiet", "VoltErr", "CurrErr",
-    "PowerErr", "RelayErr",
-))
+CONTROLS = frozenset(
+    (
+        "Pow",
+        "Mod",
+        "SwhSlp",
+        "SwhSw",
+        "WdSpd",
+        "SetTem",
+        "Blo",
+        "Health",
+        "Lig",
+        "TemUn",
+        "TemRec",
+        "Air",
+        "SwUpDn",
+        "SwingLfRig",
+        "SvSt",
+        "StHt",
+        "Intellblo1",
+        "AirOpen",
+        "SlpMod",
+        "Tur",
+        "Quiet",
+        "VoltErr",
+        "CurrErr",
+        "PowerErr",
+        "RelayErr",
+    )
+)
 SELECTORS = (
-    "Pow", "Mod", "SwhSlp", "SwhSw", "WdSpd", "SetTem", "Blo", "Health",
-    "Lig", "TemUn", "TemRec", "Air", "SwUpDn", "SwingLfRig", "SvSt", "StHt",
-    "Intellblo1", "AirOpen", "SlpMod", "Tur", "Quiet", "VoltErr", "CurrErr",
-    "PowerErr", "RelayErr", "ACCntlrShape", "AppTimer", "RealTimePower", "Savpow",
-    "ProTimePow", "ProTimeLen", "ProTimeReminder", "SendButton", "AddButton",
-    "DelButton", "Studied", "ConBtnNum", "ConBtnName", "RefBtnList", "Electnumzero",
-    "hid", "time", "MidType", "VoiceVolume", "VoiceGate",
+    "Pow",
+    "Mod",
+    "SwhSlp",
+    "SwhSw",
+    "WdSpd",
+    "SetTem",
+    "Blo",
+    "Health",
+    "Lig",
+    "TemUn",
+    "TemRec",
+    "Air",
+    "SwUpDn",
+    "SwingLfRig",
+    "SvSt",
+    "StHt",
+    "Intellblo1",
+    "AirOpen",
+    "SlpMod",
+    "Tur",
+    "Quiet",
+    "VoltErr",
+    "CurrErr",
+    "PowerErr",
+    "RelayErr",
+    "ACCntlrShape",
+    "AppTimer",
+    "RealTimePower",
+    "Savpow",
+    "ProTimePow",
+    "ProTimeLen",
+    "ProTimeReminder",
+    "SendButton",
+    "AddButton",
+    "DelButton",
+    "Studied",
+    "ConBtnNum",
+    "ConBtnName",
+    "RefBtnList",
+    "Electnumzero",
+    "hid",
+    "time",
+    "MidType",
+    "VoiceVolume",
+    "VoiceGate",
 )
 CACHE_FIELDS = frozenset(SELECTORS) - {"hid", "time", "RealTimePower", "RefBtnList"}
 GUARDS = frozenset(("ProTimePow", "ProTimeLen", "ProTimeReminder"))
 AUDIO = frozenset(("VoiceVolume", "VoiceGate"))
-INITIAL_STATE = {**dict.fromkeys(sorted(CACHE_FIELDS), 0),
-                 "Mod": 1, "WdSpd": 1, "SetTem": 26, "Lig": 1, "_uid": 0}
+INITIAL_STATE = {**dict.fromkeys(sorted(CACHE_FIELDS), 0), "Mod": 1, "WdSpd": 1, "SetTem": 26, "Lig": 1, "_uid": 0}
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 def _clock_value(value):
-    if not isinstance(value, str) or not re.fullmatch(
-            r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", value):
         raise InvalidPacket("voice time requires YYYY-MM-DD HH:MM:SS")
     try:
-        return (datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(
-            tzinfo=timezone.utc) - EPOCH).total_seconds()
+        return (datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc) - EPOCH).total_seconds()
     except ValueError as exc:
         raise InvalidPacket("invalid voice calendar time") from exc
 
@@ -78,11 +136,11 @@ def _advance(state, now):
         return
     previous = state.get("_guard_ticks", 0)
     target = state["ProTimeLen"] * 3600
-    distance = ((target - previous) & 0xffffffff) or (1 << 32)
+    distance = ((target - previous) & 0xFFFFFFFF) or (1 << 32)
     if distance <= ticks:
         state.update(ProTimeReminder=1, _guard_ticks=0)
     else:
-        state["_guard_ticks"] = (previous + ticks) & 0xffffffff
+        state["_guard_ticks"] = (previous + ticks) & 0xFFFFFFFF
 
 
 def _read(device, state, name):
@@ -93,7 +151,7 @@ def _read(device, state, name):
         return [f"{clock.year}-{clock:%m-%d %H:%M:%S}"]
     if name == "RealTimePower":
         power = struct.unpack("<f", struct.pack("<f", state.get("_power", 0)))[0]
-        return [max(0, min(0xffffffff, int(power)))]
+        return [max(0, min(0xFFFFFFFF, int(power)))]
     if name == "RefBtnList":
         # No synthetic IR receiver: learning requests never invent received codes.
         return [[], []]
@@ -107,8 +165,7 @@ def _validate_value(name, value):
         if "\0" in value or len(value.encode("utf-8")) > 19:
             raise InvalidPacket("voice string exceeds safe shared name buffer")
     elif name == "DelButton" and isinstance(value, list):
-        if len(value) > 128 or any(type(item) is not int or not -(1 << 31) <= item < (1 << 31)
-                                   for item in value):
+        if len(value) > 128 or any(type(item) is not int or not -(1 << 31) <= item < (1 << 31) for item in value):
             raise InvalidPacket("voice deletion requires bounded int32 indices")
     elif type(value) is not int or not -(1 << 31) <= value < (1 << 31):
         raise InvalidPacket("voice command requires signed int32 values")
@@ -146,8 +203,7 @@ def _command(device, state, names, values, now):
                 state["_audio_count"] = state.get("_audio_count", 0) + 1
                 applied.append(value)
                 if state["_audio_count"] == 2:
-                    state.update(_audio_count=0, _saved_gate=state["VoiceGate"],
-                                 _saved_volume=state["VoiceVolume"])
+                    state.update(_audio_count=0, _saved_gate=state["VoiceGate"], _saved_volume=state["VoiceVolume"])
         elif name in ("hid", "time"):
             skip_ir = True
             if name == "hid":
@@ -155,8 +211,7 @@ def _command(device, state, names, values, now):
             else:
                 state.update(_clock=_clock_value(value), _tick_at=now)
                 applied.append(value)
-        elif name in ("SendButton", "AddButton", "DelButton", "Studied",
-                      "ConBtnNum", "ConBtnName", "RefBtnList"):
+        elif name in ("SendButton", "AddButton", "DelButton", "Studied", "ConBtnNum", "ConBtnName", "RefBtnList"):
             if len(names) >= 45:
                 continue
             skip_ir = True
@@ -185,8 +240,11 @@ def _command(device, state, names, values, now):
         else:
             skip_ir = name == "Electnumzero"
     if not skip_ir:
-        state.update(SwhSw=int(bool(state["SwUpDn"] or state["SwingLfRig"])),
-                     Tur=int(state["WdSpd"] == 6), Quiet=int(state["WdSpd"] == 7))
+        state.update(
+            SwhSw=int(bool(state["SwUpDn"] or state["SwingLfRig"])),
+            Tur=int(state["WdSpd"] == 6),
+            Quiet=int(state["WdSpd"] == 7),
+        )
     return selected, applied
 
 
@@ -195,9 +253,13 @@ def _reply(device, inner, index, uid):
     encrypted_size = (size // 16 + 1) * 16
     if size >= 1024 or 4 * ((encrypted_size + 2) // 3) >= 1024:
         raise InvalidPacket("voice reply exceeds native plaintext/base64 scratch")
-    reply = Reply({"t": "pack", "i": index, "uid": uid,
-                   "cid": device.mac, "tcid": ""}, inner,
-                  GENERIC_KEY if index else device.key, CODEC, trailing_newline=True)
+    reply = Reply(
+        {"t": "pack", "i": index, "uid": uid, "cid": device.mac, "tcid": ""},
+        inner,
+        GENERIC_KEY if index else device.key,
+        CODEC,
+        trailing_newline=True,
+    )
     # Model safety bound, not the independently evidenced native receive limit.
     if len(encode_reply(reply)) > 1024:
         raise InvalidPacket("voice reply exceeds model datagram limit including LF")
@@ -206,8 +268,11 @@ def _reply(device, inner, index, uid):
 
 def _fields(value):
     # Native loops have no count guard; finite arrays are an explicit safe policy.
-    if (not isinstance(value, list) or len(value) > 128
-            or any(not isinstance(name, str) or not name or "\0" in name for name in value)):
+    if (
+        not isinstance(value, list)
+        or len(value) > 128
+        or any(not isinstance(name, str) or not name or "\0" in name for name in value)
+    ):
         raise InvalidPacket("voice requires at most128 nonempty property names")
     return value
 
@@ -217,8 +282,12 @@ class VoiceController:
         for name, value in state.items():
             if name == "_uid" and type(value) is int and -(1 << 31) <= value < (1 << 31):
                 continue
-            if (name == "_power" and type(value) in (int, float)
-                    and math.isfinite(value) and abs(value) <= 3.4028234663852886e38):
+            if (
+                name == "_power"
+                and type(value) in (int, float)
+                and math.isfinite(value)
+                and abs(value) <= 3.4028234663852886e38
+            ):
                 continue
             if name not in CACHE_FIELDS or type(value) is not int or not 0 <= value <= 65535:
                 raise ValueError("voice state requires uint16 cache or finite synthetic power")
@@ -230,19 +299,34 @@ class VoiceController:
         """This roomless IR controller has no ambient LAN field."""
 
     def advertise(self, device, outer):
-        inner = {"t": "dev", "cid": "", "bc": "gree", "catalog": "gree",
-                 "mid": device.mid, "lock": 0, "model": "gree", "name": device.name,
-                 "series": "gree", "vender": "2", "ver": "V1.2.1",
-                 "brand": "gree", "mac": device.mac}
+        inner = {
+            "t": "dev",
+            "cid": "",
+            "bc": "gree",
+            "catalog": "gree",
+            "mid": device.mid,
+            "lock": 0,
+            "model": "gree",
+            "name": device.name,
+            "series": "gree",
+            "vender": "2",
+            "ver": "V1.2.1",
+            "brand": "gree",
+            "mac": device.mac,
+        }
         return [_reply(device, inner, 1, device.state["_uid"])]
 
     def handle(self, device, outer):
         if outer.get("t") != "pack" or outer.get("tcid") != device.mac:
             raise InvalidPacket("wrong voice controller target")
         index, uid = outer.get("i"), outer.get("uid")
-        if (type(index) is not int or index not in (0, 1) or type(uid) is not int
-                or not -(1 << 31) <= uid < (1 << 31)
-                or not isinstance(outer.get("cid", ""), str)):
+        if (
+            type(index) is not int
+            or index not in (0, 1)
+            or type(uid) is not int
+            or not -(1 << 31) <= uid < (1 << 31)
+            or not isinstance(outer.get("cid", ""), str)
+        ):
             raise InvalidPacket("invalid voice key selector or route")
         inner = decode_pack(outer, GENERIC_KEY if index else device.key, CODEC)
         # Native cmd ignores inner identity; strict root-only policy rejects conflicts.
@@ -253,8 +337,7 @@ class VoiceController:
         if kind == "bind":
             if index != 1 or inner.get("mac") != device.mac:
                 raise InvalidPacket("voice bind requires default key and matching mac")
-            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200,
-                                    "key": device.key.decode("ascii")}, 1, uid)
+            reply = _reply(device, {"t": "bindok", "mac": device.mac, "r": 200, "key": device.key.decode("ascii")}, 1, uid)
         elif kind == "status":
             if index != 0 or inner.get("mac") != device.mac:
                 raise InvalidPacket("voice status requires device key and matching mac")
@@ -262,10 +345,18 @@ class VoiceController:
             pending = dict(device.state)
             _advance(pending, time.monotonic())
             selected = [name for name in columns if name in SELECTORS]
-            reply = _reply(device, {"t": "dat", "mac": device.mac, "r": 200,
-                                    "cols": selected,
-                                    "dat": [value for name in selected
-                                            for value in _read(device, pending, name)]}, 0, uid)
+            reply = _reply(
+                device,
+                {
+                    "t": "dat",
+                    "mac": device.mac,
+                    "r": 200,
+                    "cols": selected,
+                    "dat": [value for name in selected for value in _read(device, pending, name)],
+                },
+                0,
+                uid,
+            )
             device.state.update(pending)
         elif kind == "cmd":
             if index != 0:
@@ -279,8 +370,7 @@ class VoiceController:
             now = time.monotonic()
             _advance(pending, now)
             selected, applied = _command(device, pending, names, values, now)
-            reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200,
-                                    "opt": selected, "p": applied}, 0, uid)
+            reply = _reply(device, {"t": "res", "mac": device.mac, "r": 200, "opt": selected, "p": applied}, 0, uid)
             device.state.update(pending)
         else:
             device.state["_uid"] = uid
@@ -289,14 +379,23 @@ class VoiceController:
         return [reply]
 
 
-PROFILES = (Profile(
-    id="sim-is-t3bbw03-v3.62", mids=("80222",),
-    hid="362001062573+IS-T3BBW03V3.62.img",
-    source_sha256="c5d79f0aa5767afcea98d1b6e333eefcb74f7adfa8a37e8870bb0f92fd7d913c",
-    initial_state=INITIAL_STATE, handler=VoiceController(), max_request_bytes=1024,
-), Profile(
-    id="sim-is-t3bbw03-v3.68", mids=("80222",),
-    hid="362001062573+IS-T3BBW03V3.68.img",
-    source_sha256="633ddc7cf1f64c7d02faba8e7dd614dc20b0d1c4549bb7d0b4c86eabff8130b7",
-    initial_state=INITIAL_STATE, handler=VoiceController(), max_request_bytes=1024,
-))
+PROFILES = (
+    Profile(
+        id="sim-is-t3bbw03-v3.62",
+        mids=("80222",),
+        hid="362001062573+IS-T3BBW03V3.62.img",
+        source_sha256="c5d79f0aa5767afcea98d1b6e333eefcb74f7adfa8a37e8870bb0f92fd7d913c",
+        initial_state=INITIAL_STATE,
+        handler=VoiceController(),
+        max_request_bytes=1024,
+    ),
+    Profile(
+        id="sim-is-t3bbw03-v3.68",
+        mids=("80222",),
+        hid="362001062573+IS-T3BBW03V3.68.img",
+        source_sha256="633ddc7cf1f64c7d02faba8e7dd614dc20b0d1c4549bb7d0b4c86eabff8130b7",
+        initial_state=INITIAL_STATE,
+        handler=VoiceController(),
+        max_request_bytes=1024,
+    ),
+)

@@ -18,8 +18,7 @@ PROFILE = "sim-wb05dra-v2.05-coordinator"
 
 
 def config(state=None):
-    return {"devices": [{"id": "dra", "profile": PROFILE, "mid": "10001",
-                         "state": state or {}}]}
+    return {"devices": [{"id": "dra", "profile": PROFILE, "mid": "10001", "state": state or {}}]}
 
 
 @pytest.mark.parametrize("kind", ["scan", "plaintext-control", "encrypted-control"])
@@ -33,10 +32,8 @@ async def test_dra_rejects_wrong_sender_port_before_any_mutation(kind):
     elif kind == "plaintext-control":
         packet = inner
     else:
-        ciphertext = AES.new(device.key, AES.MODE_ECB).encrypt(
-            pad(json.dumps(inner).encode(), 16))
-        packet = {"t": "pack", "i": 0, "tcid": device.mac,
-                  "pack": base64.b64encode(ciphertext).decode()}
+        ciphertext = AES.new(device.key, AES.MODE_ECB).encrypt(pad(json.dumps(inner).encode(), 16))
+        packet = {"t": "pack", "i": 0, "tcid": device.mac, "pack": base64.b64encode(ciphertext).decode()}
     transport, server = await start_server([device], "127.0.0.1", 0)
     try:
         async with udp_peer() as (peer, received):

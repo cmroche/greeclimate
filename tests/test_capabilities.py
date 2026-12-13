@@ -1,4 +1,5 @@
 """Capability evidence is separate from cached state and command acceptance."""
+
 import asyncio
 from unittest.mock import AsyncMock
 
@@ -21,33 +22,77 @@ pytestmark = pytest.mark.asyncio
 
 AC_HID = "362001064973+U-W04NV17.bin"
 ATW_HID = "362001066763+U-W06A(P3)V6.04.bin"
-AC_NAMES = frozenset({
-    "power", "mode", "target_temperature", "temperature_units", "current_temperature",
-    "fan_speed", "fresh_air", "xfan", "anion", "sleep", "light", "horizontal_swing",
-    "vertical_swing", "quiet", "turbo", "steady_heat", "power_save", "buzzer_control",
-})
-DEHUMIDIFIER_NAMES = frozenset({
-    "power", "target_humidity", "dehumidifier_mode", "current_humidity", "clean_filter",
-    "water_full", "current_temperature", "temperature_units", "fan_speed", "light",
-    "vertical_swing", "anion", "quiet",
-})
-ATW_NAMES = frozenset({
-    "power", "mode", "temperature_units", "inlet_water_temperature_c",
-    "outlet_water_temperature_c", "room_temperature_c", "tank_temperature_c",
-    "heating_room_target_temperature_c", "cooling_room_target_temperature_c",
-    "heating_water_target_temperature_c", "cooling_water_target_temperature_c",
-    "tank_target_temperature_c",
-})
+AC_NAMES = frozenset(
+    {
+        "power",
+        "mode",
+        "target_temperature",
+        "temperature_units",
+        "current_temperature",
+        "fan_speed",
+        "fresh_air",
+        "xfan",
+        "anion",
+        "sleep",
+        "light",
+        "horizontal_swing",
+        "vertical_swing",
+        "quiet",
+        "turbo",
+        "steady_heat",
+        "power_save",
+        "buzzer_control",
+    }
+)
+DEHUMIDIFIER_NAMES = frozenset(
+    {
+        "power",
+        "target_humidity",
+        "dehumidifier_mode",
+        "current_humidity",
+        "clean_filter",
+        "water_full",
+        "current_temperature",
+        "temperature_units",
+        "fan_speed",
+        "light",
+        "vertical_swing",
+        "anion",
+        "quiet",
+    }
+)
+ATW_NAMES = frozenset(
+    {
+        "power",
+        "mode",
+        "temperature_units",
+        "inlet_water_temperature_c",
+        "outlet_water_temperature_c",
+        "room_temperature_c",
+        "tank_temperature_c",
+        "heating_room_target_temperature_c",
+        "cooling_room_target_temperature_c",
+        "heating_water_target_temperature_c",
+        "cooling_water_target_temperature_c",
+        "tank_target_temperature_c",
+    }
+)
 CAPABILITY_NAMES = AC_NAMES | DEHUMIDIFIER_NAMES | ATW_NAMES
 ATW_SENSORS = {
-    "inlet_water_temperature_c", "outlet_water_temperature_c",
-    "room_temperature_c", "tank_temperature_c",
+    "inlet_water_temperature_c",
+    "outlet_water_temperature_c",
+    "room_temperature_c",
+    "tank_temperature_c",
 }
-ATW_TARGETS = frozenset({
-    "heating_room_target_temperature_c", "cooling_room_target_temperature_c",
-    "heating_water_target_temperature_c", "cooling_water_target_temperature_c",
-    "tank_target_temperature_c",
-})
+ATW_TARGETS = frozenset(
+    {
+        "heating_room_target_temperature_c",
+        "cooling_room_target_temperature_c",
+        "heating_water_target_temperature_c",
+        "cooling_water_target_temperature_c",
+        "tank_target_temperature_c",
+    }
+)
 TARGETS = [
     ("heating_water_target_temperature_c", "HeWatOutTemSet", 40),
     ("cooling_water_target_temperature_c", "CoWatOutTemSet", 20),
@@ -60,12 +105,15 @@ def info():
     return DeviceInfo("127.0.0.1", 7000, "001122334455", "Capability test")
 
 
-@pytest.mark.parametrize("kind,names", [
-    (Device, CAPABILITY_NAMES),
-    (AirConditionerDevice, AC_NAMES),
-    (DehumidifierDevice, DEHUMIDIFIER_NAMES),
-    (AirToWaterDevice, ATW_NAMES),
-])
+@pytest.mark.parametrize(
+    "kind,names",
+    [
+        (Device, CAPABILITY_NAMES),
+        (AirConditionerDevice, AC_NAMES),
+        (DehumidifierDevice, DEHUMIDIFIER_NAMES),
+        (AirToWaterDevice, ATW_NAMES),
+    ],
+)
 async def test_fixed_schema_distinguishes_unknown_from_outside_family(info, kind, names):
     unit = kind(info)
     snapshot = unit.capabilities
@@ -80,12 +128,15 @@ async def test_fixed_schema_distinguishes_unknown_from_outside_family(info, kind
     assert "cooling_mode_value" not in snapshot
 
 
-@pytest.mark.parametrize("mid,hid", [
-    (None, AC_HID),
-    ("10001", AC_HID),
-    ("13805", "362001060499"),
-    ("9300", ATW_HID),
-])
+@pytest.mark.parametrize(
+    "mid,hid",
+    [
+        (None, AC_HID),
+        ("10001", AC_HID),
+        ("13805", "362001060499"),
+        ("9300", ATW_HID),
+    ],
+)
 async def test_neutral_device_stays_unknown_after_known_hid_and_raw_state(info, mid, hid):
     info.mid = mid
     unit = Device(info)
@@ -99,13 +150,18 @@ async def test_neutral_device_stays_unknown_after_known_hid_and_raw_state(info, 
     assert unit.get_property("TemSen") == 65
 
 
-@pytest.mark.parametrize("kind,mid", [
-    (AirConditionerDevice, None), (AirConditionerDevice, "10001"),
-    (DehumidifierDevice, None), (DehumidifierDevice, "13805"),
-    (AirToWaterDevice, None), (AirToWaterDevice, "9300"),
-])
-async def test_cached_reports_local_values_and_connection_state_do_not_probe_or_add_evidence(
-        info, kind, mid):
+@pytest.mark.parametrize(
+    "kind,mid",
+    [
+        (AirConditionerDevice, None),
+        (AirConditionerDevice, "10001"),
+        (DehumidifierDevice, None),
+        (DehumidifierDevice, "13805"),
+        (AirToWaterDevice, None),
+        (AirToWaterDevice, "9300"),
+    ],
+)
+async def test_cached_reports_local_values_and_connection_state_do_not_probe_or_add_evidence(info, kind, mid):
     info.mid = mid
     unit = kind(info)
     unit.bind = AsyncMock()
@@ -147,33 +203,44 @@ async def test_known_dehumidifier_mid_does_not_invent_omitted_sensors(info):
     info.mid = "13805"
     unit = create_device(info)
     before = unit.capabilities
-    for name in ("power", "target_humidity", "dehumidifier_mode", "current_humidity",
-                 "clean_filter", "water_full", "fan_speed", "light", "vertical_swing",
-                 "anion", "quiet"):
+    for name in (
+        "power",
+        "target_humidity",
+        "dehumidifier_mode",
+        "current_humidity",
+        "clean_filter",
+        "water_full",
+        "fan_speed",
+        "light",
+        "vertical_swing",
+        "anion",
+        "quiet",
+    ):
         assert before[name] is True
     assert before["current_temperature"] is None
     assert before["temperature_units"] is None
     assert before["mode"] is False
-    unit.handle_state_update(hid=AC_HID, Pow=1, Dmod=0, Dwet=6, DwatSen=45,
-                             Dfltr=0, DwatFul=0, WdSpd=1, Lig=1, Quiet=0)
+    unit.handle_state_update(hid=AC_HID, Pow=1, Dmod=0, Dwet=6, DwatSen=45, Dfltr=0, DwatFul=0, WdSpd=1, Lig=1, Quiet=0)
     assert unit.capabilities == before
     assert unit.target_humidity == 45
     assert unit.clean_filter is False
     assert unit.capabilities["buzzer_control"] is False
 
 
-@pytest.mark.parametrize("code,excluded", [
-    ("362001000835", ("steady_heat",)),
-    ("362001063384", ("current_temperature", "anion", "light", "steady_heat")),
-    ("362001067592", ("current_temperature", "anion", "light", "steady_heat")),
-    ("362001065634", ("current_temperature",)),
-    ("362001062617", ("current_temperature",)),
-    ("362001067012", ("current_temperature",)),
-    ("362001061649", tuple(sorted(AC_NAMES - {"power", "buzzer_control"}))),
-])
+@pytest.mark.parametrize(
+    "code,excluded",
+    [
+        ("362001000835", ("steady_heat",)),
+        ("362001063384", ("current_temperature", "anion", "light", "steady_heat")),
+        ("362001067592", ("current_temperature", "anion", "light", "steady_heat")),
+        ("362001065634", ("current_temperature",)),
+        ("362001062617", ("current_temperature",)),
+        ("362001067012", ("current_temperature",)),
+        ("362001061649", tuple(sorted(AC_NAMES - {"power", "buzzer_control"}))),
+    ],
+)
 @pytest.mark.parametrize("suffix", ["", "+different-module-V999.bin"])
-async def test_firmware_exclusions_override_mid_without_erasing_other_features(
-        info, code, excluded, suffix):
+async def test_firmware_exclusions_override_mid_without_erasing_other_features(info, code, excluded, suffix):
     info.mid = "10001"
     unit = AirConditionerDevice(info)
     baseline = unit.capabilities
@@ -186,19 +253,27 @@ async def test_firmware_exclusions_override_mid_without_erasing_other_features(
     assert snapshot[excluded[0]] is False
 
 
-@pytest.mark.parametrize("kind,names", [
-    (AirConditionerDevice, AC_NAMES), (DehumidifierDevice, DEHUMIDIFIER_NAMES),
-])
+@pytest.mark.parametrize(
+    "kind,names",
+    [
+        (AirConditionerDevice, AC_NAMES),
+        (DehumidifierDevice, DEHUMIDIFIER_NAMES),
+    ],
+)
 @pytest.mark.parametrize("mid", ["80241", "80242"])
 async def test_sensor_host_does_not_borrow_forwarded_climate_capabilities(info, kind, names, mid):
     info.mid = mid
     unit = kind(info)
-    unit.handle_state_update(hid="362001061649+U-W06KV4.4.bin",
-                             Pow=1, TemSor=65535, HumSor=255, CO2=65535)
+    unit.handle_state_update(hid="362001061649+U-W06KV4.4.bin", Pow=1, TemSor=65535, HumSor=255, CO2=65535)
     assert unit.capabilities["power"] is None
-    assert all(unit.capabilities[name] is False for name in names - {
-        "power", "buzzer_control",
-    })
+    assert all(
+        unit.capabilities[name] is False
+        for name in names
+        - {
+            "power",
+            "buzzer_control",
+        }
+    )
     if kind is AirConditionerDevice:
         assert unit.capabilities["buzzer_control"] is None
     assert unit.current_temperature is None
@@ -222,15 +297,22 @@ async def test_humidity_exclusion_does_not_alias_another_sensor_or_gate_raw_acce
 
 async def test_firmware_entries_require_matching_family_and_public_typed_key(info, monkeypatch):
     info.mid = "10001"
-    monkeypatch.setattr(device_profile, "KNOWN_PROFILES", (
-        DeviceProfile("test-family", capabilities=(
-            ("dehumidifier", "quiet", False),
-            ("air_conditioner", "power", False),
-            ("air_conditioner", "mode", None),
-            ("air_conditioner", "invented", True),
-            ("air_conditioner", "target_humidity", True),
-        )),
-    ))
+    monkeypatch.setattr(
+        device_profile,
+        "KNOWN_PROFILES",
+        (
+            DeviceProfile(
+                "test-family",
+                capabilities=(
+                    ("dehumidifier", "quiet", False),
+                    ("air_conditioner", "power", False),
+                    ("air_conditioner", "mode", None),
+                    ("air_conditioner", "invented", True),
+                    ("air_conditioner", "target_humidity", True),
+                ),
+            ),
+        ),
+    )
     unit = AirConditionerDevice(info)
     unit.handle_state_update(hid="test-family+build")
     assert unit.capabilities["power"] is False
@@ -243,23 +325,23 @@ async def test_firmware_entries_require_matching_family_and_public_typed_key(inf
     assert all(value is None for value in neutral.capabilities.values())
 
 
-@pytest.mark.parametrize("properties,override,expected", [
-    ((), None, None),
-    (("Buzzer_ON_OFF",), None, True),
-    (("BuzzerCtrl",), None, True),
-    (("BuzzerExtra",), None, None),
-    (("Buzzer_ON_OFF",), False, False),
-])
-async def test_buzzer_opt_in_uses_profile_namespaces_not_mid_fields(
-        info, monkeypatch, properties, override, expected):
-    capabilities = (
-        (("air_conditioner", "buzzer_control", override),)
-        if override is not None else ()
+@pytest.mark.parametrize(
+    "properties,override,expected",
+    [
+        ((), None, None),
+        (("Buzzer_ON_OFF",), None, True),
+        (("BuzzerCtrl",), None, True),
+        (("BuzzerExtra",), None, None),
+        (("Buzzer_ON_OFF",), False, False),
+    ],
+)
+async def test_buzzer_opt_in_uses_profile_namespaces_not_mid_fields(info, monkeypatch, properties, override, expected):
+    capabilities = (("air_conditioner", "buzzer_control", override),) if override is not None else ()
+    monkeypatch.setattr(
+        device_profile,
+        "KNOWN_PROFILES",
+        (DeviceProfile("buzzer-test", buzzer_properties=properties, capabilities=capabilities),),
     )
-    monkeypatch.setattr(device_profile, "KNOWN_PROFILES", (
-        DeviceProfile("buzzer-test", buzzer_properties=properties,
-                      capabilities=capabilities),
-    ))
     unit = AirConditionerDevice(info)
     assert unit.capabilities["buzzer_control"] is None
     unit.handle_state_update(hid="buzzer-test+build")
@@ -269,10 +351,14 @@ async def test_buzzer_opt_in_uses_profile_namespaces_not_mid_fields(
 
 
 async def test_instances_and_hid_profile_changes_do_not_merge_evidence(info, monkeypatch):
-    monkeypatch.setattr(device_profile, "KNOWN_PROFILES", (
-        DeviceProfile("first", capabilities=(("air_conditioner", "quiet", True),)),
-        DeviceProfile("second", capabilities=(("air_conditioner", "mode", False),)),
-    ))
+    monkeypatch.setattr(
+        device_profile,
+        "KNOWN_PROFILES",
+        (
+            DeviceProfile("first", capabilities=(("air_conditioner", "quiet", True),)),
+            DeviceProfile("second", capabilities=(("air_conditioner", "mode", False),)),
+        ),
+    )
     first = AirConditionerDevice(info)
     second = AirConditionerDevice(info)
     first.handle_state_update(hid="first+build")
@@ -295,11 +381,14 @@ async def test_instances_and_hid_profile_changes_do_not_merge_evidence(info, mon
     assert second.capabilities == second_snapshot
 
 
-@pytest.mark.parametrize("kind,mid,names", [
-    (AirConditionerDevice, "13805", AC_NAMES),
-    (DehumidifierDevice, "10001", DEHUMIDIFIER_NAMES),
-    (AirToWaterDevice, "10001", ATW_NAMES),
-])
+@pytest.mark.parametrize(
+    "kind,mid,names",
+    [
+        (AirConditionerDevice, "13805", AC_NAMES),
+        (DehumidifierDevice, "10001", DEHUMIDIFIER_NAMES),
+        (AirToWaterDevice, "10001", ATW_NAMES),
+    ],
+)
 async def test_direct_family_mismatch_does_not_import_mid_evidence(info, kind, mid, names):
     info.mid = mid
     unit = kind(info)
@@ -350,41 +439,70 @@ async def test_capabilities_do_not_add_setter_rejection_gates(info):
 
 @pytest.mark.asyncio
 async def test_encrypted_udp_callbacks_observe_bool_overrides_after_state_update(info, monkeypatch):
-    monkeypatch.setattr(device_profile, "KNOWN_PROFILES", (
-        DeviceProfile("callback-first", capabilities=(
-            ("air_conditioner", "quiet", True),
-        )),
-        DeviceProfile("callback-second", capabilities=(
-            ("air_conditioner", "mode", False),
-        )),
-    ))
-    async with recovery_session(device_type=AirConditionerDevice) as (
-            unit, peer, queue, addr):
+    monkeypatch.setattr(
+        device_profile,
+        "KNOWN_PROFILES",
+        (
+            DeviceProfile("callback-first", capabilities=(("air_conditioner", "quiet", True),)),
+            DeviceProfile("callback-second", capabilities=(("air_conditioner", "mode", False),)),
+        ),
+    )
+    async with recovery_session(device_type=AirConditionerDevice) as (unit, peer, queue, addr):
         await recovery_receive(queue, unit.device_cipher)
         data_events, result_events = asyncio.Queue(), asyncio.Queue()
-        unit.add_handler(Response.DATA, lambda data: data_events.put_nowait(
-            (data, unit.capabilities),
-        ))
-        unit.add_handler(Response.RESULT, lambda data: result_events.put_nowait(
-            (data, unit.capabilities),
-        ))
+        unit.add_handler(
+            Response.DATA,
+            lambda data: data_events.put_nowait(
+                (data, unit.capabilities),
+            ),
+        )
+        unit.add_handler(
+            Response.RESULT,
+            lambda data: result_events.put_nowait(
+                (data, unit.capabilities),
+            ),
+        )
         old = unit.capabilities
-        peer.sendto(recovery_packet({
-            "t": "dat", "cols": ["hid"], "dat": ["callback-first+build"],
-        }, unit.device_cipher), addr)
+        peer.sendto(
+            recovery_packet(
+                {
+                    "t": "dat",
+                    "cols": ["hid"],
+                    "dat": ["callback-first+build"],
+                },
+                unit.device_cipher,
+            ),
+            addr,
+        )
         data, after_data = await asyncio.wait_for(data_events.get(), 2)
         assert data == {"hid": "callback-first+build"}
         assert after_data["quiet"] is True
         assert old["quiet"] is None
 
-        peer.sendto(recovery_packet({
-            "t": "dat", "cols": ["Pow"], "dat": [0],
-        }, unit.device_cipher), addr)
+        peer.sendto(
+            recovery_packet(
+                {
+                    "t": "dat",
+                    "cols": ["Pow"],
+                    "dat": [0],
+                },
+                unit.device_cipher,
+            ),
+            addr,
+        )
         _, without_hid = await asyncio.wait_for(data_events.get(), 2)
         assert without_hid == after_data
-        peer.sendto(recovery_packet({
-            "t": "res", "opt": ["hid"], "val": ["callback-second+build"],
-        }, unit.device_cipher), addr)
+        peer.sendto(
+            recovery_packet(
+                {
+                    "t": "res",
+                    "opt": ["hid"],
+                    "val": ["callback-second+build"],
+                },
+                unit.device_cipher,
+            ),
+            addr,
+        )
         result, after_result = await asyncio.wait_for(result_events.get(), 2)
         assert result == {"hid": "callback-second+build"}
         assert after_result["mode"] is False
@@ -403,7 +521,6 @@ async def atw(info):
     unit.close()
 
 
-
 def sent_properties(unit):
     pack = unit.send.await_args.args[0]["pack"]
     assert pack["t"] == "cmd"
@@ -411,17 +528,19 @@ def sent_properties(unit):
     return dict(zip(pack["opt"], pack["p"]))
 
 
-
-@pytest.mark.parametrize("hid", [
-    ATW_HID,
-    "362001066763",
-    "362001066763+",
-    "362001066763+U-W06A(P3)V6.05.bin",
-    "362001066763+U-W06A(P3)V6.04.0.bin",
-    "362001066763+W06A(P3)V6.04.bin",
-    "362001066763+U-W06A(P2)V6.04.bin",
-    "362001066763+U-OTHER(P3)V6.04.bin",
-])
+@pytest.mark.parametrize(
+    "hid",
+    [
+        ATW_HID,
+        "362001066763",
+        "362001066763+",
+        "362001066763+U-W06A(P3)V6.05.bin",
+        "362001066763+U-W06A(P3)V6.04.0.bin",
+        "362001066763+W06A(P3)V6.04.bin",
+        "362001066763+U-W06A(P2)V6.04.bin",
+        "362001066763+U-OTHER(P3)V6.04.bin",
+    ],
+)
 async def test_atw_firmware_code_evidence_does_not_require_available_readings(info, hid):
     unit = AirToWaterDevice(info)
     unit.handle_state_update(hid=hid)
@@ -433,21 +552,26 @@ async def test_atw_firmware_code_evidence_does_not_require_available_readings(in
     assert unit.inlet_water_temperature_c is None
 
 
-
-@pytest.mark.parametrize("hid", [
-    None, "malformed", AC_HID,
-    "362001066764+U-W06A(P3)V6.04.bin",
-    "0362001066763+U-W06A(P3)V6.04.bin",
-    "3620010667630+U-W06A(P3)V6.04.bin",
-    123, [], {},
-])
+@pytest.mark.parametrize(
+    "hid",
+    [
+        None,
+        "malformed",
+        AC_HID,
+        "362001066764+U-W06A(P3)V6.04.bin",
+        "0362001066763+U-W06A(P3)V6.04.bin",
+        "3620010667630+U-W06A(P3)V6.04.bin",
+        123,
+        [],
+        {},
+    ],
+)
 async def test_atw_sensor_evidence_requires_matching_firmware_code(info, hid):
     unit = AirToWaterDevice(info)
     unit.handle_state_update(hid=ATW_HID)
     unit.handle_state_update(hid=hid)
     assert all(unit.capabilities[name] is None for name in ATW_NAMES)
     assert unit.capabilities["buzzer_control"] is False
-
 
 
 @pytest.mark.parametrize("name,key,value", TARGETS)
@@ -465,7 +589,6 @@ async def test_evidenced_atw_target_still_requires_received_celsius(atw, name, k
     atw.send.assert_not_awaited()
 
 
-
 @pytest.mark.parametrize("name,key,value", TARGETS)
 @pytest.mark.parametrize("power", [None, 1])
 async def test_evidenced_atw_target_can_write_with_power_unknown_or_on(atw, name, key, value, power):
@@ -476,7 +599,6 @@ async def test_evidenced_atw_target_can_write_with_power_unknown_or_on(atw, name
     setattr(atw, name, value)
     await atw.push_state_update()
     assert sent_properties(atw) == {key: value}
-
 
 
 @pytest.mark.parametrize("hid", [None, ATW_HID])
@@ -490,7 +612,6 @@ async def test_atw_power_can_write_before_any_power_or_unit_report(atw, hid):
     atw.power = True
     await atw.push_state_update()
     assert sent_properties(atw) == {"Pow": 1}
-
 
 
 @pytest.mark.parametrize("power", [None, 1])
@@ -510,7 +631,6 @@ async def test_evidenced_atw_mode_still_requires_received_off(atw, power):
     atw.send.assert_not_awaited()
 
 
-
 async def test_evidenced_atw_mode_plus_power_on_batch_is_still_rejected(atw):
     atw.handle_state_update(hid=ATW_HID, Pow=0, Mod=1)
     atw.mode = AirToWaterMode.HotWater
@@ -520,7 +640,6 @@ async def test_evidenced_atw_mode_plus_power_on_batch_is_still_rejected(atw):
     with pytest.raises(ValueError, match="Push the ATW mode change before turning power on"):
         await atw.push_state_update()
     atw.send.assert_not_awaited()
-
 
 
 @pytest.mark.parametrize("control", ["target", "mode"])
@@ -534,22 +653,21 @@ async def test_evidence_does_not_bypass_send_time_atw_state_revalidation(atw, co
         atw.mode = AirToWaterMode.HotWater
         atw.handle_state_update(Pow=1)
         message = "off power state must be received"
-    assert all(atw.capabilities[name] is True
-               for name in {"power", "mode", "temperature_units"} | ATW_TARGETS)
+    assert all(atw.capabilities[name] is True for name in {"power", "mode", "temperature_units"} | ATW_TARGETS)
     with pytest.raises(ValueError, match=message):
         await atw.push_state_update()
     atw.send.assert_not_awaited()
 
 
-
-@pytest.mark.parametrize("kind,name,value,key,wire,reported", [
-    (AirConditionerDevice, "quiet", True, "Quiet", 2, {}),
-    (DehumidifierDevice, "target_humidity", 45, "Dwet", 6, {}),
-    (AirToWaterDevice, "heating_water_target_temperature_c", 40, "HeWatOutTemSet", 40,
-     {"TemUn": 0}),
-])
-async def test_unknown_capability_does_not_add_a_setter_rejection_gate(
-        info, kind, name, value, key, wire, reported):
+@pytest.mark.parametrize(
+    "kind,name,value,key,wire,reported",
+    [
+        (AirConditionerDevice, "quiet", True, "Quiet", 2, {}),
+        (DehumidifierDevice, "target_humidity", 45, "Dwet", 6, {}),
+        (AirToWaterDevice, "heating_water_target_temperature_c", 40, "HeWatOutTemSet", 40, {"TemUn": 0}),
+    ],
+)
+async def test_unknown_capability_does_not_add_a_setter_rejection_gate(info, kind, name, value, key, wire, reported):
     unit = kind(info)
     await unit.bind(key="0123456789abcdef", cipher=CipherV1())
     unit.send = AsyncMock()
@@ -564,11 +682,18 @@ async def test_unknown_capability_does_not_add_a_setter_rejection_gate(
         unit.close()
 
 
-
-@pytest.mark.parametrize("hid", [
-    None, AC_HID, ATW_HID, "malformed", "362001066763",
-    "362001066763+", "362001066763+different-module-V999.bin",
-])
+@pytest.mark.parametrize(
+    "hid",
+    [
+        None,
+        AC_HID,
+        ATW_HID,
+        "malformed",
+        "362001066763",
+        "362001066763+",
+        "362001066763+different-module-V999.bin",
+    ],
+)
 async def test_atw_mid_core_capabilities_do_not_depend_on_hid(info, hid):
     info.mid = "9300"
     unit = AirToWaterDevice(info)
@@ -582,49 +707,46 @@ async def test_atw_mid_core_capabilities_do_not_depend_on_hid(info, hid):
     assert all(before[name] is None for name in ATW_SENSORS)
 
 
-
-@pytest.mark.parametrize("kind,family,name,columns", [
-    (AirConditionerDevice, "air_conditioner", "target_temperature", ("SetTem", "TemRec", "TemUn")),
-    (AirConditionerDevice, "air_conditioner", "sleep", ("SwhSlp", "SlpMod")),
-    (AirToWaterDevice, "air_to_water", "inlet_water_temperature_c",
-     ("AllInWatTemHi", "AllInWatTemLo", "TemUn")),
-    (AirToWaterDevice, "air_to_water", "outlet_water_temperature_c",
-     ("AllOutWatTemHi", "AllOutWatTemLo", "TemUn")),
-    (AirToWaterDevice, "air_to_water", "room_temperature_c",
-     ("RmoHomTemHi", "RmoHomTemLo", "TemUn")),
-    (AirToWaterDevice, "air_to_water", "tank_temperature_c",
-     ("WatBoxTemHi", "WatBoxTemLo", "TemUn")),
-])
-async def test_composite_capabilities_require_every_exact_status_column(
-        info, monkeypatch, kind, family, name, columns):
+@pytest.mark.parametrize(
+    "kind,family,name,columns",
+    [
+        (AirConditionerDevice, "air_conditioner", "target_temperature", ("SetTem", "TemRec", "TemUn")),
+        (AirConditionerDevice, "air_conditioner", "sleep", ("SwhSlp", "SlpMod")),
+        (AirToWaterDevice, "air_to_water", "inlet_water_temperature_c", ("AllInWatTemHi", "AllInWatTemLo", "TemUn")),
+        (AirToWaterDevice, "air_to_water", "outlet_water_temperature_c", ("AllOutWatTemHi", "AllOutWatTemLo", "TemUn")),
+        (AirToWaterDevice, "air_to_water", "room_temperature_c", ("RmoHomTemHi", "RmoHomTemLo", "TemUn")),
+        (AirToWaterDevice, "air_to_water", "tank_temperature_c", ("WatBoxTemHi", "WatBoxTemLo", "TemUn")),
+    ],
+)
+async def test_composite_capabilities_require_every_exact_status_column(info, monkeypatch, kind, family, name, columns):
     info.mid = "composite"
     for omitted in columns:
         incomplete = tuple(column for column in columns if column != omitted)
-        monkeypatch.setattr(mid_profile, "KNOWN_MID_PROFILES", (
-            MidProfile("composite", incomplete, family=family),
-        ))
+        monkeypatch.setattr(mid_profile, "KNOWN_MID_PROFILES", (MidProfile("composite", incomplete, family=family),))
         unit = kind(info)
         assert unit.capabilities[name] is None
-    monkeypatch.setattr(mid_profile, "KNOWN_MID_PROFILES", (
-        MidProfile("composite", tuple(column.lower() for column in columns), family=family),
-    ))
+    monkeypatch.setattr(
+        mid_profile,
+        "KNOWN_MID_PROFILES",
+        (MidProfile("composite", tuple(column.lower() for column in columns), family=family),),
+    )
     unit = kind(info)
     assert unit.capabilities[name] is None
-    monkeypatch.setattr(mid_profile, "KNOWN_MID_PROFILES", (
-        MidProfile("composite", columns, family=family),
-    ))
+    monkeypatch.setattr(mid_profile, "KNOWN_MID_PROFILES", (MidProfile("composite", columns, family=family),))
     unit = kind(info)
     assert unit.capabilities[name] is True
 
 
-
-@pytest.mark.parametrize("hid", [
-    "362001061433+U-W06AV7.bin",
-    "362001061437+U-W06BV9.bin",
-    "362001067012+U-W06AV16.bin",
-    "362001067012+U-W06AV20.bin",
-    "362001067012+U-W06AV30.bin",
-])
+@pytest.mark.parametrize(
+    "hid",
+    [
+        "362001061433+U-W06AV7.bin",
+        "362001061437+U-W06BV9.bin",
+        "362001067012+U-W06AV16.bin",
+        "362001067012+U-W06AV20.bin",
+        "362001067012+U-W06AV30.bin",
+    ],
+)
 async def test_gateway_hid_excludes_typed_sensor_without_calibrating_raw_body(info, hid):
     info.mid = "10001"
     unit = create_device(info)
@@ -642,14 +764,17 @@ async def test_gateway_hid_excludes_typed_sensor_without_calibrating_raw_body(in
     assert excluded["current_temperature"] is False
 
 
-@pytest.mark.parametrize("hid", [
-    "362001066380+U-WB05BRV1.13.bin",
-    "362001066326+U-WB05BRV1.16.bin",
-    "362001066326+U-WB05BRV1.18.bin",
-    "362001066380+U-WB05BRV1.22.bin",
-    "362001066380+U-WB05BRV1.31.bin",
-    "362001066380+U-WB05BRV1.38.bin",
-])
+@pytest.mark.parametrize(
+    "hid",
+    [
+        "362001066380+U-WB05BRV1.13.bin",
+        "362001066326+U-WB05BRV1.16.bin",
+        "362001066326+U-WB05BRV1.18.bin",
+        "362001066380+U-WB05BRV1.22.bin",
+        "362001066380+U-WB05BRV1.31.bin",
+        "362001066380+U-WB05BRV1.38.bin",
+    ],
+)
 async def test_wb_gateway_identity_keeps_other_traits_unknown_without_buzzer_opt_in(info, hid):
     unit = AirConditionerDevice(info)
     unit.handle_state_update(hid="362001061433+U-W06AV7.bin")
@@ -665,14 +790,17 @@ async def test_wb_gateway_identity_keeps_other_traits_unknown_without_buzzer_opt
     assert unit.capabilities["current_temperature"] is None
 
 
-@pytest.mark.parametrize("hid,buzzer", [
-    ("362001061433+U-W06AV7.bin", None),
-    ("362001067012+U-W06AV16.bin", None),
-    ("362001066326+U-WB05BRV1.18.bin", None),
-    ("362001066380+U-WB05BRV1.38.bin", None),
-    ("362001065279+U-WB05RT13V1.54.bin", {"BuzzerCtrl": 0}),
-    ("362001065279+U-WB05RT13V1.64.bin", {"BuzzerCtrl": 0}),
-])
+@pytest.mark.parametrize(
+    "hid,buzzer",
+    [
+        ("362001061433+U-W06AV7.bin", None),
+        ("362001067012+U-W06AV16.bin", None),
+        ("362001066326+U-WB05BRV1.18.bin", None),
+        ("362001066380+U-WB05BRV1.38.bin", None),
+        ("362001065279+U-WB05RT13V1.54.bin", {"BuzzerCtrl": 0}),
+        ("362001065279+U-WB05RT13V1.64.bin", {"BuzzerCtrl": 0}),
+    ],
+)
 async def test_firmware_namespace_only_adds_evidenced_buzzer_command(info, hid, buzzer):
     info.mid = "10001"
     unit = create_device(info)

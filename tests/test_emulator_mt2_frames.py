@@ -1,4 +1,5 @@
 """JBL binary framing vectors captured from original constructor/CBC instructions."""
+
 import json
 from pathlib import Path
 
@@ -16,10 +17,13 @@ def test_native_constructor_literals_and_binary_decode(row):
     payload = None if row["payload_hex"] is None else bytes.fromhex(row["payload_hex"])
     key, iv = bytes.fromhex(row["key_hex"]), bytes.fromhex(row["iv_hex"])
     expected = bytes.fromhex(row["expected_frame_hex"])
-    assert encode_mt2_frame(row["opcode"], options, payload=payload,
-                            sequence=row["sequence"], key=key, iv=iv) == expected
+    assert encode_mt2_frame(row["opcode"], options, payload=payload, sequence=row["sequence"], key=key, iv=iv) == expected
     assert decode_mt2_frame(expected, key=key, iv=iv) == (
-        row["opcode"], options, None if payload is None else row["sequence"], payload)
+        row["opcode"],
+        options,
+        None if payload is None else row["sequence"],
+        payload,
+    )
     assert expected[:2] == b"\xaa\xbb" and not expected.startswith(b"{")
 
 
@@ -29,9 +33,10 @@ def test_mt2_options_checksum_covers_all_option_bytes_without_payload():
         decode_mt2_frame(bytes.fromhex("aabb08020200000203"))
 
 
-@pytest.mark.parametrize("bad", [b"", b"{}", b"aabb", b"\xaa\xbb", b"\xaa\xbb\x01\x00",
-                                  bytes.fromhex("aabb1100000010"),
-                                  bytes.fromhex("aabb1101000000")])
+@pytest.mark.parametrize(
+    "bad",
+    [b"", b"{}", b"aabb", b"\xaa\xbb", b"\xaa\xbb\x01\x00", bytes.fromhex("aabb1100000010"), bytes.fromhex("aabb1101000000")],
+)
 def test_mt2_malformed_lengths_and_ordinary_json_are_not_admitted(bad):
     with pytest.raises(InvalidPacket):
         decode_mt2_frame(bad)

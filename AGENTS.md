@@ -12,7 +12,7 @@ Use the repository-root `venv/` as the official and only virtual environment. Re
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-pip install flake8 pytest pytest-asyncio pytest-cov
+pip install ruff==0.17.7 pytest pytest-asyncio pytest-cov
 ```
 
 Run the test suite:
@@ -21,12 +21,14 @@ Run the test suite:
 pytest --cov-report=xml --cov=greeclimate tests/
 ```
 
-Run the CI lint checks locally:
+Run the CI lint and formatting checks locally:
 
 ```bash
-flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+ruff check .
+ruff format --check .
 ```
+
+Run `ruff format .` to apply formatting.
 
 For release tooling, install Node dependencies with `npm ci`; releases are driven by `npx semantic-release`.
 

@@ -13,7 +13,7 @@
 ## Verification
 
 - [ ] All tests pass locally.
-- [ ] I checked the Python changes with flake8.
+- [ ] `ruff check .` and `ruff format --check .` pass.
 - [ ] I reviewed the changes and can explain them.
 
 ## AI use disclosure

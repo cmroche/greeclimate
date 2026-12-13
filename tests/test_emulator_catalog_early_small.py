@@ -1,4 +1,5 @@
 """Independent literal Small source tables and safe bounded wire contracts."""
+
 import base64
 from copy import deepcopy
 import json
@@ -13,7 +14,9 @@ from gree_emulator.profiles.catalog_early_small import PROFILES
 from gree_emulator.wire import InvalidPacket, encode_reply
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures/emulator/catalog-early-small_research.json").read_text())
-DESCRIPTOR_FIXTURE = json.loads((Path(__file__).parent / "fixtures/emulator/catalog-early-small-descriptors_research.json").read_text())
+DESCRIPTOR_FIXTURE = json.loads(
+    (Path(__file__).parent / "fixtures/emulator/catalog-early-small-descriptors_research.json").read_text()
+)
 KEY = b"a3K8Bx%2r8Y7#xDh"
 
 
@@ -24,19 +27,32 @@ def fixed_clock(monkeypatch):
 
 def device(profile_id="sim-w05n-v103"):
     profile = next(profile for profile in PROFILES if profile.id == profile_id)
-    return EmulatedDevice("small", FIXTURE["mac"], FIXTURE["name"], profile.mids[0],
-                          FIXTURE["session_key"].encode(), profile,
-                          deepcopy(dict(profile.initial_state)), room_c=None,
-                          ambient_c=None, last_step=1000)
+    return EmulatedDevice(
+        "small",
+        FIXTURE["mac"],
+        FIXTURE["name"],
+        profile.mids[0],
+        FIXTURE["session_key"].encode(),
+        profile,
+        deepcopy(dict(profile.initial_state)),
+        room_c=None,
+        ambient_c=None,
+        last_step=1000,
+    )
 
 
 def packet(unit, inner, *, index=0, uid=42, key=None, cid="app", tcid=None):
     if key is None:
         key = KEY if index else unit.key
     encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(json.dumps(inner, separators=(",", ":")).encode(), 16))
-    return {"t": "pack", "i": index, "uid": uid, "cid": cid,
-            "tcid": unit.mac if tcid is None else tcid,
-            "pack": base64.b64encode(encrypted).decode()}
+    return {
+        "t": "pack",
+        "i": index,
+        "uid": uid,
+        "cid": cid,
+        "tcid": unit.mac if tcid is None else tcid,
+        "pack": base64.b64encode(encrypted).decode(),
+    }
 
 
 def decode(reply):
@@ -52,7 +68,7 @@ def exchange(unit, inner, **kwargs):
     if not replies:
         assert inner["t"] == "cmd"
         return None, None, None
-    reply, = replies
+    (reply,) = replies
     return decode(reply)
 
 
@@ -92,11 +108,22 @@ def test_every_source_qualified_scalar_and_exact_identity(row):
 @pytest.mark.parametrize("row", FIXTURE["sources"], ids=lambda row: row["profile"])
 def test_complete_metadata_names_keep_native_missing_value_distinction(row):
     unit = device(row["profile"])
-    expected = {"host": "", "name": "small", "time": "1970-01-01 00:00:00",
-                "lat": "", "lon": "", "vender": "0", "bc": "0" * 32,
-                "mid": "910001" if row["mid"] == "9100" else row["mid"],
-                "hid": row["hid"], "mac": "020000000061", "ver": "",
-                "InHid": "", "OEEPHid": "", "rssi": 0}
+    expected = {
+        "host": "",
+        "name": "small",
+        "time": "1970-01-01 00:00:00",
+        "lat": "",
+        "lon": "",
+        "vender": "0",
+        "bc": "0" * 32,
+        "mid": "910001" if row["mid"] == "9100" else row["mid"],
+        "hid": row["hid"],
+        "mac": "020000000061",
+        "ver": "",
+        "InHid": "",
+        "OEEPHid": "",
+        "rssi": 0,
+    }
     for name in row["metadata_names"]:
         _, _, status = exchange(unit, {"t": "status", "cols": [name]})
         assert status["cols"] == [name]
@@ -134,11 +161,20 @@ def test_command_validation_and_reply_preflight_are_atomic(bad):
 def test_n_enumeration_and_deliberately_shared_alias_cache():
     unit = device()
     _, _, listing = exchange(unit, {"t": "subDev", "mac": unit.mac, "i": 0})
-    assert listing == {"t": "subList", "c": 1, "i": 0, "r": 200, "list": [
-        {"mac": "02000000006101", "mid": "910001", "name": "GreeHot", "model": "gree", "lock": 0}]}
+    assert listing == {
+        "t": "subList",
+        "c": 1,
+        "i": 0,
+        "r": 200,
+        "list": [{"mac": "02000000006101", "mid": "910001", "name": "GreeHot", "model": "gree", "lock": 0}],
+    }
     _, _, listing = exchange(unit, {"t": "subDev", "mac": unit.mac, "i": 1})
     assert listing == {"t": "subList", "c": 1, "i": 1, "r": 200, "list": []}
-    assert exchange(unit, {"t": "cmd", "mac": unit.mac, "sub": unit.mac + "01", "opt": ["Pow"], "p": [7]}) == (None, None, None)
+    assert exchange(unit, {"t": "cmd", "mac": unit.mac, "sub": unit.mac + "01", "opt": ["Pow"], "p": [7]}) == (
+        None,
+        None,
+        None,
+    )
     _, _, status = exchange(unit, {"t": "status", "mac": "02000000006201", "cols": ["Pow"]})
     assert status["mac"] == "02000000006201" and status["dat"] == [7]
     _, _, root = exchange(unit, {"t": "status", "mac": unit.mac, "cols": ["Pow"]})
@@ -152,9 +188,11 @@ def test_rebind_key_width_wrong_target_isolation_and_restart():
     assert outer["i"] == 1 and outer["uid"] == -(1 << 31) and bound["key"] == FIXTURE["session_key"]
     _, _, status = exchange(unit, {"t": "status", "cols": ["Pow"]})
     assert status["dat"] == [7]
-    for inner in ({"t": "bind", "mac": "020000000062"},
-                  {"t": "status", "mac": "020000000062", "cols": ["Pow"]},
-                  {"t": "cmd", "sub": unit.mac, "opt": ["Pow"], "p": [1]}):
+    for inner in (
+        {"t": "bind", "mac": "020000000062"},
+        {"t": "status", "mac": "020000000062", "cols": ["Pow"]},
+        {"t": "cmd", "sub": unit.mac, "opt": ["Pow"], "p": [1]},
+    ):
         before = deepcopy(unit.state)
         with pytest.raises(InvalidPacket):
             exchange(unit, inner)
@@ -181,15 +219,27 @@ def test_metadata_command_type_distinction_and_pending_name():
 def test_timer_create_query_update_execute_delete_and_upgrade_boundary(monkeypatch):
     unit = device()
     exchange(unit, {"t": "cmd", "opt": ["time"], "p": ["2026-01-01 07:59:59"]})
-    timer = {"t": "setT", "id": 257, "name": "morning", "enable": 0, "hr": 8,
-             "min": 0, "sec": 0, "tz": 0, "week": [],
-             "cmd": [{"mac": [unit.mac], "opt": ["Pow"], "p": [1]}]}
+    timer = {
+        "t": "setT",
+        "id": 257,
+        "name": "morning",
+        "enable": 0,
+        "hr": 8,
+        "min": 0,
+        "sec": 0,
+        "tz": 0,
+        "week": [],
+        "cmd": [{"mac": [unit.mac], "opt": ["Pow"], "p": [1]}],
+    }
     raw, _, ack = exchange(unit, timer)
     assert ack == {"t": "resT", "r": 200} and not raw.endswith(b"\n")
     _, _, listing = exchange(unit, {"t": "queryT", "index": 0, "count": 0})
-    assert listing == {"t": "listT", "total": 0, "index": 0, "list": [
-        {"id": 1, "name": "morning", "enable": 0, "hr": 8, "min": 0, "sec": 0,
-         "week": [0] * 7, "cmd": timer["cmd"]}]}
+    assert listing == {
+        "t": "listT",
+        "total": 0,
+        "index": 0,
+        "list": [{"id": 1, "name": "morning", "enable": 0, "hr": 8, "min": 0, "sec": 0, "week": [0] * 7, "cmd": timer["cmd"]}],
+    }
     monkeypatch.setattr("gree_emulator.profiles.catalog_early_small.monotonic", lambda: 1002)
     _, _, fresh = exchange(unit, {"t": "status", "cols": ["Pow"]})
     assert fresh["dat"] == [1]
@@ -204,9 +254,8 @@ def test_timer_create_query_update_execute_delete_and_upgrade_boundary(monkeypat
 @pytest.mark.parametrize("profile_id", ["sim-w05w-v12", "sim-w05xf-v11"])
 def test_plain_upgrade_and_survey_reply_selectors(profile_id):
     unit = device(profile_id)
-    for inner in ({"t": "surver", "mac": unit.mac},
-                  {"t": "upgrade", "url": "https://example.invalid/image.bin"}):
-        reply, = unit.profile.handler.handle(unit, packet(unit, inner))
+    for inner in ({"t": "surver", "mac": unit.mac}, {"t": "upgrade", "url": "https://example.invalid/image.bin"}):
+        (reply,) = unit.profile.handler.handle(unit, packet(unit, inner))
         assert reply.inner is None
         assert encode_reply(reply) == b'{"t":"ret","r":200,"mac":"020000000061"}\n'
 
@@ -215,8 +264,21 @@ def test_plain_upgrade_and_survey_reply_selectors(profile_id):
 def test_scalar_timer_records_store_only_first_source_option(profile_id):
     unit = device(profile_id)
     command = {"mac": [unit.mac], "opt": ["Pow", "Mod"], "p": [1, 2]}
-    exchange(unit, {"t": "setT", "id": 1, "name": "bounded", "enable": 1,
-                    "hr": 8, "min": 0, "sec": 0, "tz": 0, "week": [], "cmd": [command]})
+    exchange(
+        unit,
+        {
+            "t": "setT",
+            "id": 1,
+            "name": "bounded",
+            "enable": 1,
+            "hr": 8,
+            "min": 0,
+            "sec": 0,
+            "tz": 0,
+            "week": [],
+            "cmd": [command],
+        },
+    )
     _, _, listing = exchange(unit, {"t": "queryT", "index": 0, "count": 0})
     assert listing["list"][0]["cmd"] == [{"mac": [unit.mac], "opt": ["Pow"], "p": [1]}]
 
@@ -285,26 +347,33 @@ def test_w04r_native_bind_key_selection_and_reply_framing(selector, matches, mon
         (0, False): "8oPXDTShsS03Y7IUBsRuNPbNHZYiEN+sCqZO70nwai9CDUP5OTDlpJZnhvpl+5TH",
         (1, True): "QE+CJe8w+EltqPLQkzBBSL4FzdZVS/29DUZPaXK+a054mn18T48Td+CoajBLaWiD",
     }
-    request = {"t": "pack", "i": selector, "tcid": "0123456789ab", "uid": 4660,
-               "cid": "TEST_CID", "pack": packs[selector, matches]}
+    request = {
+        "t": "pack",
+        "i": selector,
+        "tcid": "0123456789ab",
+        "uid": 4660,
+        "cid": "TEST_CID",
+        "pack": packs[selector, matches],
+    }
     if not matches:
         with pytest.raises(InvalidPacket):
             unit.profile.handler.handle(unit, request)
         return
     reply = unit.profile.handler.handle(unit, request)[0]
     outer = json.loads(encode_reply(reply))
-    inner = json.loads(unpad(
-        AES.new(generic_key, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])), 16,
-    ))
+    inner = json.loads(
+        unpad(
+            AES.new(generic_key, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])),
+            16,
+        )
+    )
     assert outer["t"] == "pack" and outer["i"] == 1 and outer["uid"] == 4660
     assert outer["cid"] == unit.mac and outer["cid"] != "TEST_CID"
     assert outer["tcid"] == ""
     assert outer["pack"] == (
-        "x9IsfTZFVBzOBw9YSpkLX83pBZNs2KAC7o7e+XYHKBCO2ZgS0C7pwr+0337q8n"
-        "Os2RxZvXaz4GFC77ZPCYMfFAJopyUYKnWYbkF7GvOw61s="
+        "x9IsfTZFVBzOBw9YSpkLX83pBZNs2KAC7o7e+XYHKBCO2ZgS0C7pwr+0337q8nOs2RxZvXaz4GFC77ZPCYMfFAJopyUYKnWYbkF7GvOw61s="
     )
-    assert inner == {"t": "bindok", "mac": unit.mac, "r": 200,
-                     "key": unit.key.decode("ascii")}
+    assert inner == {"t": "bindok", "mac": unit.mac, "r": 200, "key": unit.key.decode("ascii")}
 
 
 def test_descriptor_tx_getters_are_not_frozen_rx_readouts():

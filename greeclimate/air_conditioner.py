@@ -24,11 +24,28 @@ class AirConditionerDevice(Device):
     """Air-conditioner controls; raw properties remain available for explicit use."""
 
     _capability_family = "air_conditioner"
-    _capability_names = frozenset({
-        "power", "mode", "target_temperature", "temperature_units", "current_temperature",
-        "fan_speed", "fresh_air", "xfan", "anion", "sleep", "light", "horizontal_swing",
-        "vertical_swing", "quiet", "turbo", "steady_heat", "power_save", "buzzer_control",
-    })
+    _capability_names = frozenset(
+        {
+            "power",
+            "mode",
+            "target_temperature",
+            "temperature_units",
+            "current_temperature",
+            "fan_speed",
+            "fresh_air",
+            "xfan",
+            "anion",
+            "sleep",
+            "light",
+            "horizontal_swing",
+            "vertical_swing",
+            "quiet",
+            "turbo",
+            "steady_heat",
+            "power_save",
+            "buzzer_control",
+        }
+    )
 
     def __init__(self, device_info: DeviceInfo, timeout: int = 120, bind_timeout: int = 10, loop: AbstractEventLoop = None):
         super().__init__(device_info, timeout, bind_timeout, loop)
@@ -44,12 +61,8 @@ class AirConditionerDevice(Device):
     def _command_properties(self) -> Dict[str, Any]:
         props = super()._command_properties()
         if Props.TEMP_SET.value in props:
-            props[Props.TEMP_BIT.value] = self._dirty.get(
-                Props.TEMP_BIT.value, self._properties.get(Props.TEMP_BIT.value)
-            )
-            props[Props.TEMP_UNIT.value] = self._dirty.get(
-                Props.TEMP_UNIT.value, self._properties.get(Props.TEMP_UNIT.value)
-            )
+            props[Props.TEMP_BIT.value] = self._dirty.get(Props.TEMP_BIT.value, self._properties.get(Props.TEMP_BIT.value))
+            props[Props.TEMP_UNIT.value] = self._dirty.get(Props.TEMP_UNIT.value, self._properties.get(Props.TEMP_UNIT.value))
         profile = self._device_profile
         buzzer_properties = profile.buzzer_properties if profile is not None else ()
         if not self._buzzer and "Buzzer_ON_OFF" in buzzer_properties:

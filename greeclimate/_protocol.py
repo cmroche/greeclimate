@@ -32,10 +32,7 @@ def parse_properties(pack, kind: str) -> dict:
         not isinstance(columns, list)
         or not isinstance(values, list)
         or len(columns) != len(values)
-        or any(
-            not isinstance(name, str) or not name or name == "self"
-            for name in columns
-        )
+        or any(not isinstance(name, str) or not name or name == "self" for name in columns)
     ):
         raise InvalidPacket("Invalid response property arrays")
     return dict(zip(columns, values))
@@ -83,9 +80,7 @@ def validate_inventory_page_bounds(page) -> None:
         raise InvalidPacket("Invalid gateway inventory count or page size")
 
 
-def build_envelope(
-    command, device_info: DeviceInfo, data, bind_or_scan: bool
-) -> dict:
+def build_envelope(command, device_info: DeviceInfo, data, bind_or_scan: bool) -> dict:
     """Build the common outer packet and optional inner request pack."""
     mac = _canonical_mac(device_info.mac)
     payload = {
@@ -105,15 +100,11 @@ def build_bind_request(payload_builder, command, device_info: DeviceInfo) -> dic
     return payload_builder(command, device_info, {"uid": 0})
 
 
-def build_status_request(
-    payload_builder, command, device_info: DeviceInfo, columns
-) -> dict:
+def build_status_request(payload_builder, command, device_info: DeviceInfo, columns) -> dict:
     return payload_builder(command, device_info, {"cols": list(columns)})
 
 
-def build_command_request(
-    payload_builder, command, device_info: DeviceInfo, properties
-) -> dict:
+def build_command_request(payload_builder, command, device_info: DeviceInfo, properties) -> dict:
     return payload_builder(
         command,
         device_info,
@@ -121,9 +112,7 @@ def build_command_request(
     )
 
 
-def build_inventory_request(
-    payload_builder, command, device_info: DeviceInfo, offset: int, uid: int
-) -> dict:
+def build_inventory_request(payload_builder, command, device_info: DeviceInfo, offset: int, uid: int) -> dict:
     payload = payload_builder(command, device_info, {"i": offset})
     payload["uid"] = uid
     return payload

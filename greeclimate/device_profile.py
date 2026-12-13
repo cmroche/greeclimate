@@ -24,7 +24,8 @@ KNOWN_PROFILES: Tuple[DeviceProfile, ...] = (
     DeviceProfile("362001000748", 40),
     DeviceProfile("362001000762", 40),
     DeviceProfile(
-        "362001000835", 0,
+        "362001000835",
+        0,
         capabilities=(
             ("air_conditioner", "steady_heat", False),
             ("dehumidifier", "current_humidity", False),
@@ -33,28 +34,33 @@ KNOWN_PROFILES: Tuple[DeviceProfile, ...] = (
     DeviceProfile("362001000968", 0),
     DeviceProfile("362001003795", 40),
     DeviceProfile(
-        "362001060200", 0,
+        "362001060200",
+        0,
         capabilities=(
             ("air_conditioner", "steady_heat", False),
             ("dehumidifier", "current_humidity", False),
         ),
     ),
     DeviceProfile(
-        "362001060297", 0,
+        "362001060297",
+        0,
         capabilities=(
             ("air_conditioner", "steady_heat", False),
             ("dehumidifier", "current_humidity", False),
         ),
     ),
     DeviceProfile(
-        "362001060498", 0,
+        "362001060498",
+        0,
         capabilities=(
             ("air_conditioner", "steady_heat", False),
             ("dehumidifier", "current_humidity", False),
         ),
     ),
     DeviceProfile(
-        "362001060499", 0, buzzer_properties=("Buzzer_ON_OFF",),
+        "362001060499",
+        0,
+        buzzer_properties=("Buzzer_ON_OFF",),
         capabilities=(("dehumidifier", "current_humidity", False),),
     ),
     DeviceProfile("362001060990", 40),
@@ -91,7 +97,9 @@ KNOWN_PROFILES: Tuple[DeviceProfile, ...] = (
     DeviceProfile("362001065279", 40, buzzer_properties=("BuzzerCtrl",), min_version="1.45"),
     DeviceProfile("362001065279", 40, buzzer_properties=("Buzzer_ON_OFF",)),
     DeviceProfile(
-        "362001065280", 40, buzzer_properties=("Buzzer_ON_OFF",),
+        "362001065280",
+        40,
+        buzzer_properties=("Buzzer_ON_OFF",),
         max_version="1.22",
     ),
     DeviceProfile("362001065280", 40, buzzer_properties=("BuzzerCtrl",)),
@@ -108,7 +116,8 @@ KNOWN_PROFILES: Tuple[DeviceProfile, ...] = (
     DeviceProfile("362001066380", gateway_dialect="wb"),
     DeviceProfile("362001066511", 40),
     DeviceProfile(
-        "362001066763", cooling_mode_value=5,
+        "362001066763",
+        cooling_mode_value=5,
         capabilities=(
             ("air_to_water", "inlet_water_temperature_c", True),
             ("air_to_water", "outlet_water_temperature_c", True),
@@ -161,7 +170,8 @@ KNOWN_PROFILES: Tuple[DeviceProfile, ...] = (
         gateway_dialect="w06",
     ),
     DeviceProfile(
-        "362001065634", buzzer_properties=("Buzzer_ON_OFF",),
+        "362001065634",
+        buzzer_properties=("Buzzer_ON_OFF",),
         capabilities=(("air_conditioner", "current_temperature", False),),
         gateway_dialect="commercial",
     ),

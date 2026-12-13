@@ -20,7 +20,9 @@ from .common import (
     DISCOVERY_REQUEST,
     DISCOVERY_RESPONSE,
     Responder,
-    get_mock_device_info, encrypt_payload, encrypt_payload_v2,
+    get_mock_device_info,
+    encrypt_payload,
+    encrypt_payload_v2,
 )
 from .common import udp_peer
 from .test_emulator import peer_packet, peer_reply
@@ -29,11 +31,15 @@ from .test_emulator import peer_packet, peer_reply
 @pytest.mark.asyncio
 async def test_get_broadcast_addresses_lan(ifaddr_adapters):
     ifaddr_adapters.return_value = [
-        ifaddr.Adapter("lan0", "lan0", [
-            ifaddr.IP("192.0.2.10", 24, "lan0"),
-            ifaddr.IP("198.51.100.3", 23, "lan0"),
-            ifaddr.IP(("2001:db8::1", 0, 1), 64, "lan0"),
-        ]),
+        ifaddr.Adapter(
+            "lan0",
+            "lan0",
+            [
+                ifaddr.IP("192.0.2.10", 24, "lan0"),
+                ifaddr.IP("198.51.100.3", 23, "lan0"),
+                ifaddr.IP(("2001:db8::1", 0, 1), 64, "lan0"),
+            ],
+        ),
         ifaddr.Adapter("lan1", "lan1", [ifaddr.IP("203.0.113.5", 30, "lan1")]),
     ]
 
@@ -48,10 +54,14 @@ async def test_get_broadcast_addresses_lan(ifaddr_adapters):
 @pytest.mark.parametrize("allow_loopback", [False, True])
 async def test_get_broadcast_addresses_loopback(ifaddr_adapters, allow_loopback):
     ifaddr_adapters.return_value = [
-        ifaddr.Adapter("lo", "lo", [
-            ifaddr.IP("127.0.0.1", 8, "lo"),
-            ifaddr.IP("127.0.0.2", 32, "lo"),
-        ]),
+        ifaddr.Adapter(
+            "lo",
+            "lo",
+            [
+                ifaddr.IP("127.0.0.1", 8, "lo"),
+                ifaddr.IP("127.0.0.2", 32, "lo"),
+            ],
+        ),
     ]
 
     expected = [IPv4Address("127.0.0.1"), IPv4Address("127.0.0.2")] if allow_loopback else []
@@ -61,21 +71,29 @@ async def test_get_broadcast_addresses_loopback(ifaddr_adapters, allow_loopback)
 @pytest.mark.asyncio
 async def test_get_broadcast_addresses_non_broadcast_subnets(ifaddr_adapters):
     ifaddr_adapters.return_value = [
-        ifaddr.Adapter("lan", "lan", [
-            ifaddr.IP("192.0.2.10", 31, "lan"),
-            ifaddr.IP("198.51.100.7", 32, "lan"),
-        ]),
+        ifaddr.Adapter(
+            "lan",
+            "lan",
+            [
+                ifaddr.IP("192.0.2.10", 31, "lan"),
+                ifaddr.IP("198.51.100.7", 32, "lan"),
+            ],
+        ),
     ]
 
     assert Discovery(allow_loopback=True)._get_broadcast_addresses() == []
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("adapters", [
-    [],
-    [ifaddr.Adapter("empty", "empty", [])],
-    [ifaddr.Adapter("ipv6", "ipv6", [ifaddr.IP(("2001:db8::1", 0, 1), 64, "ipv6")])],
-], ids=["no-adapters", "no-addresses", "ipv6-only"])
+@pytest.mark.parametrize(
+    "adapters",
+    [
+        [],
+        [ifaddr.Adapter("empty", "empty", [])],
+        [ifaddr.Adapter("ipv6", "ipv6", [ifaddr.IP(("2001:db8::1", 0, 1), 64, "ipv6")])],
+    ],
+    ids=["no-adapters", "no-addresses", "ipv6-only"],
+)
 async def test_get_broadcast_addresses_no_ipv4(ifaddr_adapters, adapters):
     ifaddr_adapters.return_value = adapters
 
@@ -83,22 +101,24 @@ async def test_get_broadcast_addresses_no_ipv4(ifaddr_adapters, adapters):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("addr,family", [(("127.0.0.1", 7000), socket.AF_INET)])
 @pytest.mark.parametrize(
-    "addr,family", [(("127.0.0.1", 7000), socket.AF_INET)]
+    "scan_args,scan_kwargs",
+    [
+        ((), {}),
+        ((), {"target_addresses": [IPv4Address("127.0.0.1")]}),
+        ((), {"bcast_ifaces": [IPv4Address("127.0.0.1")]}),
+        (([IPv4Address("127.0.0.1")],), {}),
+        ((), {"target_addresses": None}),
+        ((), {"target_addresses": []}),
+        ((), {"bcast_ifaces": []}),
+    ],
+    ids=["automatic", "target_addresses", "bcast_ifaces", "positional", "none", "empty", "legacy-empty"],
 )
-@pytest.mark.parametrize("scan_args,scan_kwargs", [
-    ((), {}),
-    ((), {"target_addresses": [IPv4Address("127.0.0.1")]}),
-    ((), {"bcast_ifaces": [IPv4Address("127.0.0.1")]}),
-    (([IPv4Address("127.0.0.1")],), {}),
-    ((), {"target_addresses": None}),
-    ((), {"target_addresses": []}),
-    ((), {"bcast_ifaces": []}),
-], ids=["automatic", "target_addresses", "bcast_ifaces", "positional", "none", "empty", "legacy-empty"])
 async def test_discover_devices(ifaddr_adapters, addr, family, scan_args, scan_kwargs):
-    ifaddr_adapters.return_value = [] if scan_args or any(scan_kwargs.values()) else [
-        ifaddr.Adapter("lo", "lo", [ifaddr.IP(addr[0], 8, "lo")])
-    ]
+    ifaddr_adapters.return_value = (
+        [] if scan_args or any(scan_kwargs.values()) else [ifaddr.Adapter("lo", "lo", [ifaddr.IP(addr[0], 8, "lo")])]
+    )
 
     devices = [
         {"cid": "aabbcc001122", "mac": "aabbcc001122", "name": "MockDevice1"},
@@ -126,7 +146,9 @@ async def test_discover_devices(ifaddr_adapters, addr, family, scan_args, scan_k
         try:
             devices = await discovery.scan(DEFAULT_TIMEOUT, *scan_args, **scan_kwargs)
             assert {device.mac for device in devices} == {
-                "aabbcc001122", "aabbcc001123", "aabbcc001124",
+                "aabbcc001122",
+                "aabbcc001123",
+                "aabbcc001124",
             }
             assert all(device.mid == "10001" for device in devices)
         finally:
@@ -137,20 +159,23 @@ async def test_discover_devices(ifaddr_adapters, addr, family, scan_args, scan_k
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("args,kwargs", [
-    ((), {"target_addresses": [IPv4Address("127.0.0.1")]}),
-    ((), {"broadcastAddrs": [IPv4Address("127.0.0.1")]}),
-    (([IPv4Address("127.0.0.1")],), {}),
-    ((), {}),
-    ((), {"target_addresses": None}),
-    ((), {"target_addresses": []}),
-    ((), {"broadcastAddrs": None}),
-    ((), {"broadcastAddrs": []}),
-])
+@pytest.mark.parametrize(
+    "args,kwargs",
+    [
+        ((), {"target_addresses": [IPv4Address("127.0.0.1")]}),
+        ((), {"broadcastAddrs": [IPv4Address("127.0.0.1")]}),
+        (([IPv4Address("127.0.0.1")],), {}),
+        ((), {}),
+        ((), {"target_addresses": None}),
+        ((), {"target_addresses": []}),
+        ((), {"broadcastAddrs": None}),
+        ((), {"broadcastAddrs": []}),
+    ],
+)
 async def test_search_devices_sends_discovery_packet(ifaddr_adapters, args, kwargs):
-    ifaddr_adapters.return_value = [] if args or any(kwargs.values()) else [
-        ifaddr.Adapter("lo", "lo", [ifaddr.IP("127.0.0.1", 8, "lo")])
-    ]
+    ifaddr_adapters.return_value = (
+        [] if args or any(kwargs.values()) else [ifaddr.Adapter("lo", "lo", [ifaddr.IP("127.0.0.1", 8, "lo")])]
+    )
     discovery = Discovery(allow_loopback=True)
     async with udp_peer(port=7000) as (_, received):
         try:
@@ -164,9 +189,13 @@ async def test_search_devices_sends_discovery_packet(ifaddr_adapters, args, kwar
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("legacy_addresses", [[], [IPv4Address("127.0.0.1")]])
-@pytest.mark.parametrize("method,legacy_parameter", [
-    ("scan", "bcast_ifaces"), ("search_devices", "broadcastAddrs"),
-])
+@pytest.mark.parametrize(
+    "method,legacy_parameter",
+    [
+        ("scan", "bcast_ifaces"),
+        ("search_devices", "broadcastAddrs"),
+    ],
+)
 async def test_discovery_rejects_conflicting_address_parameters(legacy_addresses, method, legacy_parameter):
     discovery = Discovery()
     with pytest.raises(ValueError, match="Use either target_addresses or " + legacy_parameter):
@@ -185,12 +214,8 @@ async def test_discover_no_devices(ifaddr_adapters):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "addr,family", [(("127.0.0.1", 7000), socket.AF_INET)]
-)
-async def test_discover_deduplicate_multiple_discoveries(
-    ifaddr_adapters, addr, family
-):
+@pytest.mark.parametrize("addr,family", [(("127.0.0.1", 7000), socket.AF_INET)])
+async def test_discover_deduplicate_multiple_discoveries(ifaddr_adapters, addr, family):
     ifaddr_adapters.return_value = [ifaddr.Adapter("lo", "lo", [ifaddr.IP(addr[0], 8, "lo")])]
 
     devices = [
@@ -225,9 +250,7 @@ async def test_discover_deduplicate_multiple_discoveries(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "addr,family", [(("127.0.0.1", 7000), socket.AF_INET)]
-)
+@pytest.mark.parametrize("addr,family", [(("127.0.0.1", 7000), socket.AF_INET)])
 async def test_discovery_events(ifaddr_adapters, addr, family):
     ifaddr_adapters.return_value = [ifaddr.Adapter("lo", "lo", [ifaddr.IP(addr[0], 8, "lo")])]
 
@@ -265,7 +288,7 @@ async def test_discovery_preserves_reported_mid(mid):
     discovery.packet_received({"pack": pack}, ("127.0.0.1", 7000))
     await asyncio.gather(*discovery.tasks)
 
-    device_info, = discovery.devices
+    (device_info,) = discovery.devices
     assert device_info.mid == mid
     assert device_info.model == "10001"
 
@@ -315,9 +338,7 @@ async def test_discovery_device_update_events():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "addr,family", [(("127.0.0.1", 7000), socket.AF_INET)]
-)
+@pytest.mark.parametrize("addr,family", [(("127.0.0.1", 7000), socket.AF_INET)])
 async def test_discover_devices_bad_data(ifaddr_adapters, addr, family):
     """Create a socket broadcast responder, an async broadcast listener,
     test discovery responses.
@@ -348,9 +369,7 @@ async def test_discover_devices_bad_data(ifaddr_adapters, addr, family):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "addr,family", [(("127.0.0.1", 7000), socket.AF_INET)]
-)
+@pytest.mark.parametrize("addr,family", [(("127.0.0.1", 7000), socket.AF_INET)])
 async def test_discover_devices_cipherv2_fallback(ifaddr_adapters, addr, family):
     """Devices that only encrypt their scan reply with CipherV2 (AES-GCM)
     must still be discovered: Discovery should fall back to CipherV2 when
@@ -384,12 +403,8 @@ async def test_discover_devices_cipherv2_fallback(ifaddr_adapters, addr, family)
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "addr,family", [(("127.0.0.1", 7000), socket.AF_INET)]
-)
-async def test_discover_devices_undecryptable_reply_ignored(
-    ifaddr_adapters, addr, family
-):
+@pytest.mark.parametrize("addr,family", [(("127.0.0.1", 7000), socket.AF_INET)])
+async def test_discover_devices_undecryptable_reply_ignored(ifaddr_adapters, addr, family):
     """A reply that fails to decrypt under both CipherV1 and CipherV2
     should be discarded without raising, and should not prevent other
     devices from being discovered.
@@ -505,9 +520,7 @@ class _RecoveryListener(Listener):
 @asynccontextmanager
 async def _recovery_discovery():
     discovery = _RecoveryDiscovery()
-    await asyncio.get_running_loop().create_datagram_endpoint(
-        lambda: discovery, local_addr=("127.0.0.1", 0)
-    )
+    await asyncio.get_running_loop().create_datagram_endpoint(lambda: discovery, local_addr=("127.0.0.1", 0))
     try:
         yield discovery
     finally:
@@ -539,13 +552,15 @@ async def test_recovery_discovery_canonical_identity_latest_snapshot_and_port():
         initial = {"mac": "02:AA:BB:00:00:01", "name": "original"}
         old_info = await _recovery_observe(discovery, old_peer, initial)
         assert listener.events.get_nowait() == ("found", old_info)
-        other = await _recovery_observe(
-            discovery, old_peer, {"mac": "020000000002", "name": "other"}
-        )
+        other = await _recovery_observe(discovery, old_peer, {"mac": "020000000002", "name": "other"})
         assert listener.events.get_nowait() == ("found", other)
         metadata = {
-            "mac": "02-AA-BB-00-00-01", "name": "latest", "brand": "new-brand",
-            "model": "new-model", "ver": "new-version", "mid": "new-mid",
+            "mac": "02-AA-BB-00-00-01",
+            "name": "latest",
+            "brand": "new-brand",
+            "model": "new-model",
+            "ver": "new-version",
+            "mid": "new-mid",
         }
         latest = await _recovery_observe(discovery, old_peer, metadata)
         assert discovery.devices is cache
@@ -553,22 +568,22 @@ async def test_recovery_discovery_canonical_identity_latest_snapshot_and_port():
         assert cache[0] is latest
         assert cache[1] is other
         assert (latest.name, latest.brand, latest.model, latest.version, latest.mid) == (
-            "latest", "new-brand", "new-model", "new-version", "new-mid"
+            "latest",
+            "new-brand",
+            "new-model",
+            "new-version",
+            "new-mid",
         )
         assert listener.events.empty()
 
         for spelling in ("02AA.BB00.0001", "02aabb000001"):
-            latest = await _recovery_observe(
-                discovery, old_peer, {**metadata, "mac": spelling}
-            )
+            latest = await _recovery_observe(discovery, old_peer, {**metadata, "mac": spelling})
             assert cache[0] is latest
             assert latest.mac == "02:AA:BB:00:00:01"
             assert listener.events.empty()
 
         replay = _RecoveryListener()
-        await asyncio.wait_for(
-            asyncio.gather(*discovery.add_listener(replay)), DEFAULT_TIMEOUT
-        )
+        await asyncio.wait_for(asyncio.gather(*discovery.add_listener(replay)), DEFAULT_TIMEOUT)
         assert replay.events.get_nowait() == ("found", latest)
         assert replay.events.get_nowait() == ("found", other)
         moved = await _recovery_observe(discovery, new_peer, metadata)
@@ -578,7 +593,9 @@ async def test_recovery_discovery_canonical_identity_latest_snapshot_and_port():
         assert cache == [moved, other]
         assert cache[0] is moved
         assert (old_info.ip, old_info.port, old_info.name) == (
-            "127.0.0.1", old_peer[0].get_extra_info("sockname")[1], "original"
+            "127.0.0.1",
+            old_peer[0].get_extra_info("sockname")[1],
+            "original",
         )
         assert moved.port == new_peer[0].get_extra_info("sockname")[1]
         await _recovery_observe(discovery, new_peer, metadata)
@@ -635,14 +652,27 @@ async def test_recovery_discovery_ip_only_udp_move():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("pack", [
-    None, [], ["not-a-dictionary"], "not-a-dictionary", 7,
-    {}, {"name": "missing"}, {"mac": None}, {"mac": ""},
-    {"mac": ":-."}, {"cid": None}, {"cid": ""}, {"cid": 123},
-    {"mac": 123, "cid": "020000000001"},
-    {"mac": [], "cid": "020000000001"},
-    {"mac": "", "cid": ["020000000001"]},
-])
+@pytest.mark.parametrize(
+    "pack",
+    [
+        None,
+        [],
+        ["not-a-dictionary"],
+        "not-a-dictionary",
+        7,
+        {},
+        {"name": "missing"},
+        {"mac": None},
+        {"mac": ""},
+        {"mac": ":-."},
+        {"cid": None},
+        {"cid": ""},
+        {"cid": 123},
+        {"mac": 123, "cid": "020000000001"},
+        {"mac": [], "cid": "020000000001"},
+        {"mac": "", "cid": ["020000000001"]},
+    ],
+)
 async def test_recovery_discovery_rejects_invalid_packet_identity(pack):
     discovery = Discovery()
     try:
@@ -651,20 +681,21 @@ async def test_recovery_discovery_rejects_invalid_packet_identity(pack):
         assert discovery.devices == []
     finally:
         if discovery.tasks:
-            await asyncio.wait_for(
-                asyncio.gather(*discovery.tasks, return_exceptions=True), DEFAULT_TIMEOUT
-            )
+            await asyncio.wait_for(asyncio.gather(*discovery.tasks, return_exceptions=True), DEFAULT_TIMEOUT)
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("identity,expected", [
-    ({"mac": "02:AA:BB:00:00:01", "cid": 123}, "02:AA:BB:00:00:01"),
-    ({"mac": "02:AA:BB:00:00:01", "cid": "different"}, "02:AA:BB:00:00:01"),
-    ({"cid": "02-AA-BB-00-00-01"}, "02-AA-BB-00-00-01"),
-    ({"mac": None, "cid": "02AA.BB00.0001"}, "02AA.BB00.0001"),
-    ({"mac": "", "cid": "02AA.BB00.0001"}, "02AA.BB00.0001"),
-    ({"mac": "02:00:00:00:00:00:01"}, "02:00:00:00:00:00:01"),
-])
+@pytest.mark.parametrize(
+    "identity,expected",
+    [
+        ({"mac": "02:AA:BB:00:00:01", "cid": 123}, "02:AA:BB:00:00:01"),
+        ({"mac": "02:AA:BB:00:00:01", "cid": "different"}, "02:AA:BB:00:00:01"),
+        ({"cid": "02-AA-BB-00-00-01"}, "02-AA-BB-00-00-01"),
+        ({"mac": None, "cid": "02AA.BB00.0001"}, "02AA.BB00.0001"),
+        ({"mac": "", "cid": "02AA.BB00.0001"}, "02AA.BB00.0001"),
+        ({"mac": "02:00:00:00:00:00:01"}, "02:00:00:00:00:00:01"),
+    ],
+)
 async def test_recovery_discovery_accepts_valid_identity_precedence(identity, expected):
     async with udp_peer() as peer, _recovery_discovery() as discovery:
         info = await _recovery_observe(discovery, peer, {**identity, "name": "identity"})
@@ -712,9 +743,7 @@ async def test_recovery_discovery_duplicate_while_listener_waits_and_exceptions(
         await asyncio.wait_for(discovery.observations.get(), DEFAULT_TIMEOUT)
         assert events.get_nowait()[0] == "found"
         assert events.empty()
-        moved = await _recovery_observe(
-            discovery, moved_peer, {"mac": "020000000001", "name": "slow"}
-        )
+        moved = await _recovery_observe(discovery, moved_peer, {"mac": "020000000001", "name": "slow"})
         assert events.get_nowait() == ("update", moved)
         assert events.empty()
 
@@ -734,14 +763,11 @@ async def test_recovery_discovery_simultaneous_searches_share_endpoint():
     async with udp_peer(port=7000) as peer:
         try:
             with patch.object(loop, "create_datagram_endpoint", side_effect=record_endpoint):
-                await asyncio.wait_for(asyncio.gather(*(
-                    discovery.search_on_interface(IPv4Address("127.0.0.1"))
-                    for _ in range(3)
-                )), DEFAULT_TIMEOUT)
-            requests = [
-                await asyncio.wait_for(peer[1].get(), DEFAULT_TIMEOUT)
-                for _ in range(3)
-            ]
+                await asyncio.wait_for(
+                    asyncio.gather(*(discovery.search_on_interface(IPv4Address("127.0.0.1")) for _ in range(3))),
+                    DEFAULT_TIMEOUT,
+                )
+            requests = [await asyncio.wait_for(peer[1].get(), DEFAULT_TIMEOUT) for _ in range(3)]
             assert all(json.loads(data) == DISCOVERY_REQUEST for data, _ in requests)
             assert len({source for _, source in requests}) == 1
             assert len(transports) == 1
@@ -769,9 +795,7 @@ async def test_recovery_discovery_close_cancels_scheduled_searches():
     async with udp_peer(port=7000) as peer:
         try:
             with patch.object(loop, "create_datagram_endpoint", wraps=loop.create_datagram_endpoint) as create_endpoint:
-                search = asyncio.create_task(discovery.search_devices(
-                    target_addresses=[IPv4Address("127.0.0.1")] * 2
-                ))
+                search = asyncio.create_task(discovery.search_devices(target_addresses=[IPv4Address("127.0.0.1")] * 2))
                 await asyncio.sleep(0)
                 pending = tuple(discovery.tasks)
                 discovery.close()
@@ -832,9 +856,7 @@ async def test_recovery_discovery_close_during_endpoint_creation(phase, method):
         try:
             with patch.object(loop, "create_datagram_endpoint", side_effect=gated_endpoint):
                 if method == "search_devices":
-                    search = asyncio.create_task(discovery.search_devices(
-                        target_addresses=[IPv4Address("127.0.0.1")] * 2
-                    ))
+                    search = asyncio.create_task(discovery.search_devices(target_addresses=[IPv4Address("127.0.0.1")] * 2))
                 else:
                     search = asyncio.create_task(discovery.search_on_interface(IPv4Address("127.0.0.1")))
                 await asyncio.wait_for(entered.wait(), DEFAULT_TIMEOUT)
@@ -891,9 +913,7 @@ async def test_recovery_discovery_close_invalidates_direct_search_waiting_for_en
     async with udp_peer(port=7000) as peer:
         try:
             with patch.object(loop, "create_datagram_endpoint", side_effect=gated_endpoint):
-                searches.append(asyncio.create_task(
-                    discovery.search_on_interface(IPv4Address("127.0.0.1"))
-                ))
+                searches.append(asyncio.create_task(discovery.search_on_interface(IPv4Address("127.0.0.1"))))
                 await asyncio.wait_for(entered.wait(), DEFAULT_TIMEOUT)
                 searches.append(asyncio.create_task(queued_search()))
                 await asyncio.wait_for(queued.wait(), DEFAULT_TIMEOUT)
@@ -952,9 +972,7 @@ async def test_recovery_discovery_close_invalidates_direct_search_waiting_for_tr
 
     async with udp_peer(port=7000) as peer:
         try:
-            await loop.create_datagram_endpoint(
-                lambda: discovery, local_addr=("127.0.0.1", 0)
-            )
+            await loop.create_datagram_endpoint(lambda: discovery, local_addr=("127.0.0.1", 0))
             old_transport = discovery._transport
             with patch.object(discovery, "connection_lost", side_effect=defer_connection_lost):
                 discovery.close()
@@ -1029,9 +1047,7 @@ async def test_recovery_discovery_close_cancels_listener_and_reopens():
             discovery.close()
             discovery.close()
             await asyncio.wait_for(cancelled.wait(), DEFAULT_TIMEOUT)
-            await asyncio.wait_for(
-                asyncio.gather(*pending, return_exceptions=True), DEFAULT_TIMEOUT
-            )
+            await asyncio.wait_for(asyncio.gather(*pending, return_exceptions=True), DEFAULT_TIMEOUT)
             await asyncio.wait_for(discovery.closed_transports.get(), DEFAULT_TIMEOUT)
             assert old_transport.is_closing()
             assert discovery.remove_listener(listener) is False
@@ -1047,9 +1063,7 @@ async def test_recovery_discovery_close_cancels_listener_and_reopens():
             assert json.loads(data) == DISCOVERY_REQUEST
             assert discovery._transport is not old_transport
             fresh_listener = _RecoveryListener()
-            await asyncio.wait_for(
-                asyncio.gather(*discovery.add_listener(fresh_listener)), DEFAULT_TIMEOUT
-            )
+            await asyncio.wait_for(asyncio.gather(*discovery.add_listener(fresh_listener)), DEFAULT_TIMEOUT)
             assert fresh_listener.events.get_nowait()[0] == "found"
             peer[0].sendto(
                 peer_packet({"t": "pack"}, {"mac": "020000000001", "name": "after"}),
@@ -1065,9 +1079,7 @@ async def test_recovery_discovery_close_cancels_listener_and_reopens():
                 discovery.close()
                 await asyncio.wait_for(discovery.closed_transports.get(), DEFAULT_TIMEOUT)
             if discovery.tasks:
-                await asyncio.wait_for(
-                    asyncio.gather(*discovery.tasks, return_exceptions=True), DEFAULT_TIMEOUT
-                )
+                await asyncio.wait_for(asyncio.gather(*discovery.tasks, return_exceptions=True), DEFAULT_TIMEOUT)
 
 
 @pytest.mark.asyncio
@@ -1075,14 +1087,17 @@ async def test_recovery_discovery_enrollment_requires_explicit_selection():
     async with udp_peer() as peer, _recovery_discovery() as discovery:
         listener = _RecoveryListener()
         discovery.add_listener(listener)
-        with patch.object(GatewayDevice, "bind", new_callable=AsyncMock) as automatic_bind, \
-                patch.object(GatewayDevice, "get_sub_devices", new_callable=AsyncMock) as automatic_inventory:
+        with (
+            patch.object(GatewayDevice, "bind", new_callable=AsyncMock) as automatic_bind,
+            patch.object(GatewayDevice, "get_sub_devices", new_callable=AsyncMock) as automatic_inventory,
+        ):
             for mac, hints in (
                 ("020000000001", {"subCnt": 0}),
                 ("020000000002", {}),
             ):
                 info = await _recovery_observe(
-                    discovery, peer,
+                    discovery,
+                    peer,
                     {"mac": mac, "name": "not-yet-approved", "mid": "60", **hints},
                 )
                 assert listener.events.get_nowait() == ("found", info)
@@ -1123,24 +1138,28 @@ async def test_recovery_discovery_enrollment_requires_explicit_selection():
             assert status["inner"]["t"] == "status"
             assert status["inner"]["mac"] == selected.mac
             assert status["outer"]["tcid"] == selected.mac
-            peer[0].sendto(peer_packet(
-                outer,
-                {"t": "dat", "mac": selected.mac, "cols": ["hid"],
-                 "dat": ["362001067012+U-W06AV30.bin"]},
-                key,
-            ), source)
+            peer[0].sendto(
+                peer_packet(
+                    outer,
+                    {"t": "dat", "mac": selected.mac, "cols": ["hid"], "dat": ["362001067012+U-W06AV30.bin"]},
+                    key,
+                ),
+                source,
+            )
             inventory = asyncio.create_task(device.get_sub_devices())
             data, inventory_source = await asyncio.wait_for(peer[1].get(), DEFAULT_TIMEOUT)
             request = peer_reply(data, key)
             assert inventory_source == source
             assert request["inner"] == {"t": "subDev", "mac": selected.mac, "i": 0}
             child_mac = "aabbccddeeff00"
-            peer[0].sendto(peer_packet(
-                {**outer, "uid": request["outer"]["uid"]},
-                {"t": "sublist", "r": 200, "c": 1, "i": 0,
-                 "list": [{"mac": child_mac, "mid": "604a"}]},
-                key,
-            ), source)
+            peer[0].sendto(
+                peer_packet(
+                    {**outer, "uid": request["outer"]["uid"]},
+                    {"t": "sublist", "r": 200, "c": 1, "i": 0, "list": [{"mac": child_mac, "mid": "604a"}]},
+                    key,
+                ),
+                source,
+            )
             children = await asyncio.wait_for(inventory, DEFAULT_TIMEOUT)
             assert len(children) == 1 and children[0].gateway is device
             child = children[0]
@@ -1158,9 +1177,14 @@ async def test_recovery_discovery_enrollment_requires_explicit_selection():
             assert child_source == source
             assert request["outer"]["tcid"] == selected.mac
             assert request["inner"] == {"t": "status", "mac": child_mac, "cols": ["Pow"]}
-            peer[0].sendto(peer_packet(
-                outer, {"t": "dat", "mac": child_mac, "cols": ["Pow"], "dat": [1]}, key,
-            ), source)
+            peer[0].sendto(
+                peer_packet(
+                    outer,
+                    {"t": "dat", "mac": child_mac, "cols": ["Pow"], "dat": [1]},
+                    key,
+                ),
+                source,
+            )
             assert await asyncio.wait_for(updates.get(), DEFAULT_TIMEOUT) == {"Pow": 1}
             assert device.ready.is_set() and child.ready.is_set()
             assert child.has_valid_state and child.get_property("Pow") == 1
@@ -1263,31 +1287,23 @@ async def test_recovery_discovery_preserves_first_observed_mac_spelling():
     async with udp_peer() as peer, udp_peer() as new_peer, _recovery_discovery() as discovery:
         listener = _RecoveryListener()
         discovery.add_listener(listener)
-        info = await _recovery_observe(
-            discovery, peer, {"mac": "AA:BB:CC:11:22:33", "name": "spelling"}
-        )
+        info = await _recovery_observe(discovery, peer, {"mac": "AA:BB:CC:11:22:33", "name": "spelling"})
         assert info.mac == "AA:BB:CC:11:22:33"
         assert listener.events.get_nowait() == ("found", info)
 
-        moved = await _recovery_observe(
-            discovery, new_peer, {"mac": "aa-bb-cc-11-22-33", "name": "spelling"}
-        )
+        moved = await _recovery_observe(discovery, new_peer, {"mac": "aa-bb-cc-11-22-33", "name": "spelling"})
         assert len(discovery.devices) == 1
         assert moved.mac == "AA:BB:CC:11:22:33"
         assert listener.events.get_nowait() == ("update", moved)
         assert discovery.devices[0] is moved
 
-        refreshed = await _recovery_observe(
-            discovery, new_peer, {"mac": "AA.BB.CC.11.22.33", "name": "renamed"}
-        )
+        refreshed = await _recovery_observe(discovery, new_peer, {"mac": "AA.BB.CC.11.22.33", "name": "renamed"})
         assert refreshed.mac == "AA:BB:CC:11:22:33"
         assert refreshed.name == "renamed"
         assert listener.events.empty()
 
         replay = _RecoveryListener()
-        await asyncio.wait_for(
-            asyncio.gather(*discovery.add_listener(replay)), DEFAULT_TIMEOUT
-        )
+        await asyncio.wait_for(asyncio.gather(*discovery.add_listener(replay)), DEFAULT_TIMEOUT)
         assert replay.events.get_nowait() == ("found", refreshed)
         assert replay.events.empty()
 
@@ -1300,14 +1316,18 @@ async def test_recovery_discovery_preserves_first_observed_mac_spelling():
 async def deliver_atw_discovery(discovery, ip, mid=None):
     """Deliver fresh metadata without touching the shared discovery template."""
     pack = {
-        "t": "dev", "mac": "001122334455", "cid": "001122334455",
-        "name": "Synthetic ATW", "brand": "gree", "model": "gree", "ver": "V5.0.0.0",
+        "t": "dev",
+        "mac": "001122334455",
+        "cid": "001122334455",
+        "name": "Synthetic ATW",
+        "brand": "gree",
+        "model": "gree",
+        "ver": "V5.0.0.0",
     }
     if mid is not None:
         pack["mid"] = mid
     discovery.packet_received({"t": "pack", "pack": pack}, (ip, 7000))
     await asyncio.gather(*discovery.tasks)
-
 
 
 @pytest.mark.asyncio
@@ -1329,7 +1349,6 @@ async def test_discovery_delivers_optional_atw_mid(mid):
     assert info.mac == "001122334455"
     listener.device_found.assert_awaited_once_with(info)
     listener.device_update.assert_not_awaited()
-
 
 
 @pytest.mark.asyncio
@@ -1379,7 +1398,6 @@ async def test_discovery_late_mid_and_omitted_mid_refresh_snapshots_without_even
     assert listener.device_update.await_count == 1
 
 
-
 @pytest.mark.asyncio
 async def test_discovery_receives_late_mid_and_clears_omitted_mid_on_ip_change():
     discovery = Discovery()
@@ -1410,7 +1428,6 @@ async def test_discovery_receives_late_mid_and_clears_omitted_mid_on_ip_change()
     assert listener.device_update.await_args.args[0] is discovery.devices[0]
 
 
-
 @pytest.mark.asyncio
 async def test_discovery_mid_family_changes_refresh_one_canonical_identity():
     discovery = Discovery()
@@ -1420,7 +1437,7 @@ async def test_discovery_mid_family_changes_refresh_one_canonical_identity():
     await deliver_atw_discovery(discovery, "192.0.2.10", "9300")
     atw_info = discovery.devices[0]
     await deliver_atw_discovery(discovery, "192.0.2.10", "10001")
-    ac_info, = discovery.devices
+    (ac_info,) = discovery.devices
     assert ac_info is not atw_info
     assert ac_info.mid == "10001"
     assert atw_info.mid == "9300"
@@ -1428,9 +1445,8 @@ async def test_discovery_mid_family_changes_refresh_one_canonical_identity():
     listener.device_update.assert_not_awaited()
 
     await deliver_atw_discovery(discovery, "192.0.2.11", "9300")
-    moved_info, = discovery.devices
+    (moved_info,) = discovery.devices
     assert (moved_info.ip, moved_info.mid) == ("192.0.2.11", "9300")
     assert (ac_info.ip, ac_info.mid) == ("192.0.2.10", "10001")
     listener.device_found.assert_awaited_once_with(atw_info)
     listener.device_update.assert_awaited_once_with(moved_info)
-

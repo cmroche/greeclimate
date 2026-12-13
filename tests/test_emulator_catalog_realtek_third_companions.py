@@ -1,4 +1,5 @@
 """Literal finite namespace checks and separately labeled atomic model policies."""
+
 import base64
 from copy import deepcopy
 import json
@@ -23,22 +24,30 @@ def clock(monkeypatch):
 
 def device(build):
     profile = next(profile for profile in PROFILES if profile.handler.build == build)
-    return EmulatedDevice("companion", FIXTURE["mac"], "", profile.mids[0],
-                          FIXTURE["key"].encode(), profile, deepcopy(dict(profile.initial_state)),
-                          room_c=None, ambient_c=None, last_step=1000)
+    return EmulatedDevice(
+        "companion",
+        FIXTURE["mac"],
+        "",
+        profile.mids[0],
+        FIXTURE["key"].encode(),
+        profile,
+        deepcopy(dict(profile.initial_state)),
+        room_c=None,
+        ambient_c=None,
+        last_step=1000,
+    )
 
 
 def send(unit, inner, index=0, **override):
     key = b"a3K8Bx%2r8Y7#xDh" if index else unit.key
     ciphertext = AES.new(key, AES.MODE_ECB).encrypt(pad(json.dumps(inner).encode(), 16))
-    outer = {"t": "pack", "tcid": unit.mac, "i": index, "uid": -2147483648,
-             "pack": base64.b64encode(ciphertext).decode()}
+    outer = {"t": "pack", "tcid": unit.mac, "i": index, "uid": -2147483648, "pack": base64.b64encode(ciphertext).decode()}
     outer.update(override)
     return unit.profile.handler.handle(unit, outer)
 
 
 def status(unit, columns):
-    reply, = send(unit, {"t": "status", "cols": columns})
+    (reply,) = send(unit, {"t": "status", "cols": columns})
     assert reply.outer["uid"] == -2147483648
     assert reply.inner["r"] == 200
     assert encode_reply(reply).endswith(b"\n")
@@ -113,7 +122,7 @@ def test_an_cross_field_coercion_and_synthetic_button_lifecycle():
 
 def test_mesh_string_writes_and_numeric_hidden_slots_are_separate():
     unit = device("g")
-    reply, = send(unit, {"t": "cmd", "opt": ["Ble", "host", "lat"], "p": ["ABCDEF012345", "example.test", "12.5"]})
+    (reply,) = send(unit, {"t": "cmd", "opt": ["Ble", "host", "lat"], "p": ["ABCDEF012345", "example.test", "12.5"]})
     assert reply.inner["p"] == ["abcdef012345", "example.test", "12.5"]
     send(unit, {"t": "cmd", "opt": ["BleStatus"], "p": [65537]})
     assert status(unit, ["Ble", "BleStatus", "host", "lat"])["dat"] == ["abcdef012345", 0, "example.test", "12.5"]
@@ -133,10 +142,10 @@ def test_atomic_safety_policy(build, bad):
 @pytest.mark.parametrize("build", ["an", "g"])
 def test_transport_identity_key_width_lf_and_unknown_requests(build):
     unit = device(build)
-    scan, = unit.profile.handler.advertise(unit, {"t": "scan"})
+    (scan,) = unit.profile.handler.advertise(unit, {"t": "scan"})
     assert scan.inner["mid"] == unit.mid and scan.inner["mac"] == unit.mac
     assert scan.inner["vender"] == ("2" if build == "an" else "1")
-    bind, = send(unit, {"t": "bind", "mac": unit.mac}, index=2)
+    (bind,) = send(unit, {"t": "bind", "mac": unit.mac}, index=2)
     assert bind.inner == {"t": "bindok", "mac": unit.mac, "r": 200, "key": FIXTURE["key"]}
     assert bind.outer["i"] == 1
     assert send(unit, {"t": "unqualified"}) == []
@@ -144,16 +153,16 @@ def test_transport_identity_key_width_lf_and_unknown_requests(build):
         send(unit, {"t": "status", "cols": ["Pow"]}, tcid="020000000099")
     with pytest.raises(InvalidPacket):
         send(unit, {"t": "status", "cols": ["Pow"], "sub": "020000000099"})
-    upgrade, = send(unit, {"t": "upgrade", "url": "https://example.test/image"})
+    (upgrade,) = send(unit, {"t": "upgrade", "url": "https://example.test/image"})
     assert upgrade.outer == {"t": "ret", "r": 200, "mac": unit.mac}
     assert unit.state["_tables"]["upgrade_url"] == "https://example.test/image"
 
 
 def test_mesh_empty_topology_and_no_invented_companion_ack():
     unit = device("g")
-    reply, = send(unit, {"t": "subDev", "i": 0})
+    (reply,) = send(unit, {"t": "subDev", "i": 0})
     assert reply.inner == FIXTURE["sources"][1]["sublist"]
-    raw, = send(unit, {"t": "meshstatus", "meshmac": [unit.mac], "len": [1]})
+    (raw,) = send(unit, {"t": "meshstatus", "meshmac": [unit.mac], "len": [1]})
     assert raw.inner == {"t": "substatus", "mac": unit.mac, "meshmac": [], "status": []}
     for kind in ("bin", "dump", "setT"):
         assert send(unit, {"t": kind}) == []
@@ -165,22 +174,22 @@ def test_mesh_empty_topology_and_no_invented_companion_ack():
 def test_late_ref_button_loop_and_shape_limits_are_safely_bounded():
     unit = device("an")
     with pytest.raises(InvalidPacket):
-        status(unit, ["Pow"]*26 + ["RefBtnList"])
-    assert status(unit, ["Pow"]*35)["dat"] == [0]*35
+        status(unit, ["Pow"] * 26 + ["RefBtnList"])
+    assert status(unit, ["Pow"] * 35)["dat"] == [0] * 35
     with pytest.raises(InvalidPacket):
-        status(unit, ["Pow"]*342)
+        status(unit, ["Pow"] * 342)
     with pytest.raises(InvalidPacket):
         send(unit, {"t": "cmd", "opt": ["Pow", "Mod"], "p": [1]})
 
 
 def test_metadata_clock_and_wlan_coordinate_storage_are_source_specific():
     unit = device("g")
-    reply, = send(unit, {"t": "cmd", "opt": ["time", "name"],
-                        "p": ["2026-01-01 00:00:00", "ignored"]})
+    (reply,) = send(unit, {"t": "cmd", "opt": ["time", "name"], "p": ["2026-01-01 00:00:00", "ignored"]})
     assert reply.inner["p"] == ["2026-01-01 00:00:00", ""]
     assert status(unit, ["time", "name"])["dat"] == ["2026-01-01 00:00:00", ""]
-    result = unit.profile.handler.handle(unit, {"t": "wlan", "ssid": "synthetic",
-        "psw": "", "host": "example.test", "lat": "12.5", "lon": "-6.25"})
+    result = unit.profile.handler.handle(
+        unit, {"t": "wlan", "ssid": "synthetic", "psw": "", "host": "example.test", "lat": "12.5", "lon": "-6.25"}
+    )
     assert result[0].outer == {"t": "ret", "r": 200, "mac": unit.mac}
     assert status(unit, ["host", "lat", "lon"])["dat"] == ["example.test", "12.5", "-6.25"]
     an = device("an")
@@ -189,7 +198,6 @@ def test_metadata_clock_and_wlan_coordinate_storage_are_source_specific():
 
 
 def test_state_configuration_preserves_raw_widths_and_empty_mesh_topology():
-    for build, state in (("an", {"Pow": -1}), ("an", {"hid": 1}),
-                         ("g", {"Subcount": 1}), ("g", {"Ble": "not-hex"})):
+    for build, state in (("an", {"Pow": -1}), ("an", {"hid": 1}), ("g", {"Subcount": 1}), ("g", {"Ble": "not-hex"})):
         with pytest.raises(ValueError):
             device(build).profile.handler.validate_state(state)

@@ -1,4 +1,5 @@
 """Independent literal W05J source replay vectors; no research/runtime coupling."""
+
 import base64
 from copy import deepcopy
 import json
@@ -25,29 +26,38 @@ def fixed_clock(monkeypatch):
 def device(selector=1, mid=None):
     row = FIXTURE["schemas"][selector]
     profile = PROFILES[selector]
-    return EmulatedDevice("raw-controller", FIXTURE["mac"], "", mid or row["synthetic_mid"],
-                          FIXTURE["session_key"].encode(), profile,
-                          deepcopy(dict(profile.initial_state)), room_c=None, ambient_c=None,
-                          last_step=1000)
+    return EmulatedDevice(
+        "raw-controller",
+        FIXTURE["mac"],
+        "",
+        mid or row["synthetic_mid"],
+        FIXTURE["session_key"].encode(),
+        profile,
+        deepcopy(dict(profile.initial_state)),
+        room_c=None,
+        ambient_c=None,
+        last_step=1000,
+    )
 
 
 def packet(unit, inner, index=0, uid=-(1 << 31), key=None):
     key = key if key is not None else (KEY if index else unit.key)
     encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(json.dumps(inner, separators=(",", ":")).encode(), 16))
-    return {"t": "pack", "i": index, "uid": uid, "tcid": unit.mac,
-            "pack": base64.b64encode(encrypted).decode()}
+    return {"t": "pack", "i": index, "uid": uid, "tcid": unit.mac, "pack": base64.b64encode(encrypted).decode()}
 
 
 def decode(reply):
     raw = encode_reply(reply)
     outer = json.loads(raw)
-    plain = unpad(AES.new(KEY if outer["i"] else FIXTURE["session_key"].encode(), AES.MODE_ECB)
-                  .decrypt(base64.b64decode(outer["pack"])), 16)
+    plain = unpad(
+        AES.new(KEY if outer["i"] else FIXTURE["session_key"].encode(), AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])),
+        16,
+    )
     return raw, outer, json.loads(plain), plain
 
 
 def exchange(unit, inner, **kwargs):
-    reply, = unit.profile.handler.handle(unit, packet(unit, inner, **kwargs))
+    (reply,) = unit.profile.handler.handle(unit, packet(unit, inner, **kwargs))
     return decode(reply)
 
 
@@ -79,15 +89,16 @@ def test_every_selected_numeric_getter_and_cache_command(row):
         unit = device(row["selector"])
         _, _, initial, _ = exchange(unit, {"t": "status", "mac": unit.mac, "cols": [field["name"]]})
         assert [initial["cols"], initial["dat"]] == field["initial_status"]
-        _, _, result, _ = exchange(unit, {"t": "cmd", "mac": unit.mac,
-                                        "opt": [field["name"]], "p": [field["command"]]})
+        _, _, result, _ = exchange(unit, {"t": "cmd", "mac": unit.mac, "opt": [field["name"]], "p": [field["command"]]})
         assert [result["opt"], result["p"]] == field["fresh_status"]
         assert result["r"] == 200 and "val" not in result
         _, _, fresh, _ = exchange(unit, {"t": "status", "mac": unit.mac, "cols": [field["name"]]})
         assert [fresh["cols"], fresh["dat"]] == field["fresh_status"]
 
 
-@pytest.mark.parametrize("vector", FIXTURE["writer_boundaries"], ids=lambda row: f"{row['selector']}-{row['name']}-{row['requested']}")
+@pytest.mark.parametrize(
+    "vector", FIXTURE["writer_boundaries"], ids=lambda row: f"{row['selector']}-{row['name']}-{row['requested']}"
+)
 def test_native_custom_writer_signed_cache_boundaries(vector):
     unit = device(vector["selector"])
     exchange(unit, {"t": "cmd", "mac": unit.mac, "opt": [vector["name"]], "p": [vector["requested"]]})
@@ -160,7 +171,7 @@ def test_read_only_metadata_unknowns_no_union_and_rebind_isolation():
     assert other.state["Pow"] == 0
     wrong = packet(unit, {"t": "status", "mac": unit.mac, "cols": ["Pow"]})
     wrong["tcid"] = "020000000002"
-    reply, = unit.profile.handler.handle(unit, wrong)
+    (reply,) = unit.profile.handler.handle(unit, wrong)
     _, _, status, _ = decode(reply)
     assert status == {"t": "dat", "mac": unit.mac, "r": 200, "cols": ["Pow"], "dat": [-1]}
 
@@ -173,12 +184,14 @@ def test_native_command_and_status_channels_gate_separate_identities():
     assert unit.profile.handler.handle(unit, wrong_target) == []
     assert unit.state == before
 
-    _, outer, result, _ = exchange(
-        unit, {"t": "cmd", "mac": "020000000002", "opt": ["Pow"], "p": [1]}
-    )
+    _, outer, result, _ = exchange(unit, {"t": "cmd", "mac": "020000000002", "opt": ["Pow"], "p": [1]})
     assert result == {"t": "res", "mac": unit.mac, "r": 200, "opt": ["Pow"], "p": [1]}
     assert {key: value for key, value in outer.items() if key != "pack"} == {
-        "t": "pack", "i": 0, "uid": -(1 << 31), "cid": unit.mac, "tcid": ""
+        "t": "pack",
+        "i": 0,
+        "uid": -(1 << 31),
+        "cid": unit.mac,
+        "tcid": "",
     }
 
     before = deepcopy(unit.state)
@@ -190,9 +203,21 @@ def test_native_command_and_status_channels_gate_separate_identities():
 def test_synthetic_timer_executes_source_callback_not_physics():
     unit = device(2)
     exchange(unit, {"t": "cmd", "opt": ["time"], "p": ["2026-01-01 00:00:00"]})
-    exchange(unit, {"t": "setT", "id": 1, "name": "synthetic", "enable": 0,
-                    "hr": 0, "min": 1, "sec": 0, "tz": 0, "week": [],
-                    "cmd": [{"mac": [unit.mac], "opt": ["StTmr"], "p": [1441]}]})
+    exchange(
+        unit,
+        {
+            "t": "setT",
+            "id": 1,
+            "name": "synthetic",
+            "enable": 0,
+            "hr": 0,
+            "min": 1,
+            "sec": 0,
+            "tz": 0,
+            "week": [],
+            "cmd": [{"mac": [unit.mac], "opt": ["StTmr"], "p": [1441]}],
+        },
+    )
     exchange(unit, {"t": "cmd", "opt": ["time"], "p": ["2026-01-01 00:01:01"]})
     assert unit.state["StTmr"] == 1440
     assert unit.state["_tables"]["timers"][1]["enable"] == 1
@@ -202,7 +227,7 @@ def test_synthetic_timer_executes_source_callback_not_physics():
 def test_plaintext_wlan_native_ret200_and_safe_restart_boundary():
     unit = device()
     vector = FIXTURE["wlan"]
-    reply, = unit.profile.handler.handle(unit, vector["request"])
+    (reply,) = unit.profile.handler.handle(unit, vector["request"])
     raw = encode_reply(reply)
     assert json.loads(raw) == vector["response"]
     assert raw.endswith(b"\n") == vector["outer_lf"]

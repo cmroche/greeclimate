@@ -13,6 +13,7 @@ out-of-bounds write are deliberate safe parser policy, not native validation.
 Python retains the request DOM: original parsing deletes both root and its child
 iterator. This safe ownership policy is not a successful native ingress replay.
 """
+
 from ..wire import InvalidPacket
 
 
@@ -46,9 +47,9 @@ def _single(value, name):
 def _slots(runtime):
     if "timers" not in runtime:
         runtime["timers"] = [
-            {"id": identifier, "_valid": 0, "name": "", "enable": 0,
-             "hr": 0, "min": 0, "sec": 0, "week": [0] * 7, "p": 0}
-            for identifier in range(10)]
+            {"id": identifier, "_valid": 0, "name": "", "enable": 0, "hr": 0, "min": 0, "sec": 0, "week": [0] * 7, "p": 0}
+            for identifier in range(10)
+        ]
     return runtime["timers"]
 
 
@@ -65,15 +66,14 @@ def schedule(inner, runtime, root_mac, full_index):
             raise InvalidPacket("W06M timer query exceeds fixed array")
         slots = _slots(runtime)
         entries = []
-        for record in slots[index:index + count]:
+        for record in slots[index : index + count]:
             if not record["_valid"]:
                 continue
             entry = {name: record[name] for name in ("id", "name", "enable", "hr", "min", "sec")}
             entry["week"] = record["week"].copy()
             entry["cmd"] = [{"mac": [root_mac], "opt": ["Pow"], "p": [record["p"]]}]
             entries.append(entry)
-        return {"t": "listT", "total": sum(record["_valid"] == 1 for record in slots),
-                "index": index, "list": entries}
+        return {"t": "listT", "total": sum(record["_valid"] == 1 for record in slots), "index": index, "list": entries}
     identifier = _integer(inner.get("id"), "id", 0, 9)
     if operation == "deleteT":
         record = _slots(runtime)[identifier]
@@ -122,16 +122,15 @@ def due(runtime, hour, minute, second, weekday):
     not interpret timer programming as confirmed physical mainboard action.
     """
     slots = _slots(runtime)
-    program = runtime.setdefault("_timer_program", {
-        "flags": 0, "on": [0, 0, 0], "off": [0, 0, 0],
-        "event": 0, "notify": 0, "trigger": False})
+    program = runtime.setdefault(
+        "_timer_program", {"flags": 0, "on": [0, 0, 0], "off": [0, 0, 0], "event": 0, "notify": 0, "trigger": False}
+    )
     active = [record for record in slots if record["_valid"] == 1 and record["enable"] == 0]
     if not active:
         program["event"] |= 0x80
         return program
     day = weekday if 0 <= weekday < 7 else 0
-    candidates = [record for record in active
-                  if record["week"][day] == 1 or 1 not in record["week"]]
+    candidates = [record for record in active if record["week"][day] == 1 or 1 not in record["week"]]
     now = hour * 3600 + minute * 60 + second
     if not candidates:
         for power, name, bit in ((0, "off", 0x40), (1, "on", 0x80)):
@@ -141,11 +140,11 @@ def due(runtime, hour, minute, second, weekday):
     else:
         # Native insertion sort is stable and orders absolute seconds ascending.
         candidates.sort(key=lambda record: record["hr"] * 3600 + record["min"] * 60 + record["sec"])
-        upcoming = next((record for record in candidates
-                         if record["hr"] * 3600 + record["min"] * 60 + record["sec"] >= now), None)
+        upcoming = next(
+            (record for record in candidates if record["hr"] * 3600 + record["min"] * 60 + record["sec"] >= now), None
+        )
         chosen = upcoming if upcoming is not None else candidates[0]
-        delta = (chosen["hr"] * 3600 + chosen["min"] * 60 + chosen["sec"] - now
-                 if upcoming is not None else 86399)
+        delta = chosen["hr"] * 3600 + chosen["min"] * 60 + chosen["sec"] - now if upcoming is not None else 86399
         selected_on = chosen["p"] != 0
         for is_on, name, bit in ((False, "off", 0x40), (True, "on", 0x80)):
             if is_on == selected_on:
@@ -158,7 +157,7 @@ def due(runtime, hour, minute, second, weekday):
         if delta in (0, 15) or delta % 60 == 0:
             program["notify"] |= 0x80
         if delta == 0:
-            program["event"] = 0x5e
+            program["event"] = 0x5E
             program["trigger"] = True
     # This source checks every slot, even invalid ones, once any active slot exists.
     for record in slots:

@@ -20,23 +20,32 @@ PEER = "middle-wb-native-peer"
 UART_PRESET_MID = FIXTURE["initial_mid"]
 MAX_REQUEST = 1536
 EXPECTED_OPERATIONS = {
-    24: {"scan": 1, "UBindok": 0, "ret": 0, "binCmd": 0, "reset": 0,
-         "hbok": 1, "Utm": 0, "loginInfoRes": 0, "statusCheck": 0},
-    35: {"scan": 1, "UBindok": 0, "ret": 0, "binCmd": 0, "reset": 0,
-         "hbok": 1, "Utm": 0},
+    24: {"scan": 1, "UBindok": 0, "ret": 0, "binCmd": 0, "reset": 0, "hbok": 1, "Utm": 0, "loginInfoRes": 0, "statusCheck": 0},
+    35: {"scan": 1, "UBindok": 0, "ret": 0, "binCmd": 0, "reset": 0, "hbok": 1, "Utm": 0},
 }
 
 
-def _wire(inner, key, selector, *, uid=42, raw=None, i_token=None, uid_token=None,
-          cid=PEER, tcid="not-the-module"):
-    plain = (raw if raw is not None else json.dumps(
-        inner, separators=(",", ":"), ensure_ascii=False,
-    ).encode())
+def _wire(inner, key, selector, *, uid=42, raw=None, i_token=None, uid_token=None, cid=PEER, tcid="not-the-module"):
+    plain = (
+        raw
+        if raw is not None
+        else json.dumps(
+            inner,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode()
+    )
     if not plain.endswith(b"\n"):
         plain += b"\n"
     encrypted = AES.new(key, AES.MODE_ECB).encrypt(pad(plain, 16))
-    outer = {"t": "pack", "i": selector, "uid": uid, "cid": cid,
-             "tcid": tcid, "pack": base64.b64encode(encrypted).decode("ascii")}
+    outer = {
+        "t": "pack",
+        "i": selector,
+        "uid": uid,
+        "cid": cid,
+        "tcid": tcid,
+        "pack": base64.b64encode(encrypted).decode("ascii"),
+    }
     packet = json.dumps(outer, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     if i_token is not None:
         packet = packet.replace(f'"i":{selector}'.encode(), f'"i":{i_token}'.encode(), 1)
@@ -79,8 +88,7 @@ def _reply_header(outer):
 
 
 def _record(source):
-    return {"id": "legacy-root", "profile": source["profile_id"],
-            "mid": UART_PRESET_MID, "mac": MAC}
+    return {"id": "legacy-root", "profile": source["profile_id"], "mid": UART_PRESET_MID, "mac": MAC}
 
 
 def _sockets():
@@ -95,9 +103,17 @@ def _sockets():
 def _scan(transmit, receive, address, source, *, first=False):
     factory_key = bytes.fromhex(source["factory_key_hex"])
     if first:
-        _send(transmit, address, {"t": "scan"}, factory_key, 1,
-              i_token="257", uid_token="true", cid=["ignored"],
-              tcid={"ignored": True})
+        _send(
+            transmit,
+            address,
+            {"t": "scan"},
+            factory_key,
+            1,
+            i_token="257",
+            uid_token="true",
+            cid=["ignored"],
+            tcid={"ignored": True},
+        )
         expected_uid = 1
     else:
         _send(transmit, address, {"t": "scan"}, factory_key, 1)
@@ -105,20 +121,29 @@ def _scan(transmit, receive, address, source, *, first=False):
     outer, inner = _receive(receive, address, factory_key)
     device_key = inner["devkey"].encode("ascii")
     assert len(device_key) == 16 and device_key.decode("ascii").isalnum()
-    expected = {"t": "UBind", "mid": UART_PRESET_MID, "ver": source["sdk_ver"],
-                "devkey": device_key.decode("ascii"), "hid": source["hid"], "lock": 0}
+    expected = {
+        "t": "UBind",
+        "mid": UART_PRESET_MID,
+        "ver": source["sdk_ver"],
+        "devkey": device_key.decode("ascii"),
+        "hid": source["hid"],
+        "lock": 0,
+    }
     if source["scan_scene_output"]:
         expected["scene"] = 1
     assert inner == expected
     assert _reply_header(outer) == {
-        "t": "pack", "i": 1, "uid": expected_uid, "cid": MAC,
-        "msgId": 1, "tcid": "",
+        "t": "pack",
+        "i": 1,
+        "uid": expected_uid,
+        "cid": MAC,
+        "msgId": 1,
+        "tcid": "",
     }
     return device_key
 
 
-@pytest.mark.parametrize("source", SOURCES,
-                         ids=lambda source: source["profile_id"])
+@pytest.mark.parametrize("source", SOURCES, ids=lambda source: source["profile_id"])
 def test_legacy_middle_actual_cli_native_callbacks_recovery_and_fresh_process(source):
     index = source["assessment_index"]
     assert UART_PRESET_MID == "10001"
@@ -155,14 +180,25 @@ def test_legacy_middle_actual_cli_native_callbacks_recovery_and_fresh_process(so
                 if restart == 0:
                     _send(transmit, address, {"t": "binCmd"}, b"wrong-sessionkey", 0)
                     _quiet(receive)
-                    _send(transmit, address, {"t": "binCmd"}, device_key, 0,
-                          raw=b'{"T":"BINCMD","t":"status","HEX92":null,"hex92":"ignored-second"}',
-                          i_token="0.9", uid_token="-3.9")
+                    _send(
+                        transmit,
+                        address,
+                        {"t": "binCmd"},
+                        device_key,
+                        0,
+                        raw=b'{"T":"BINCMD","t":"status","HEX92":null,"hex92":"ignored-second"}',
+                        i_token="0.9",
+                        uid_token="-3.9",
+                    )
                     outer, inner = _receive(receive, address, device_key)
                     assert inner == FIXTURE["ordinary_ack"]
                     assert _reply_header(outer) == {
-                        "t": "pack", "i": 0, "uid": -3, "cid": MAC,
-                        "msgId": 2, "tcid": "",
+                        "t": "pack",
+                        "i": 0,
+                        "uid": -3,
+                        "cid": MAC,
+                        "msgId": 2,
+                        "tcid": "",
                     }
 
                     _send(transmit, address, {"t": "reset", "mac": "000000000000"}, device_key, 0)
@@ -171,23 +207,25 @@ def test_legacy_middle_actual_cli_native_callbacks_recovery_and_fresh_process(so
                     outer, inner = _receive(receive, address, device_key)
                     assert inner == FIXTURE["ordinary_ack"]
                     assert _reply_header(outer) == {
-                        "t": "pack", "i": 0, "uid": 42, "cid": MAC,
-                        "msgId": 2, "tcid": "",
+                        "t": "pack",
+                        "i": 0,
+                        "uid": 42,
+                        "cid": MAC,
+                        "msgId": 2,
+                        "tcid": "",
                     }
 
-                    _send(transmit, address,
-                          {"t": "UBindok", "mac": HOST_MAC, "roomId": 258},
-                          device_key, 0)
-                    immediate = [_receive(receive, address, device_key)
-                                 for _ in source["ubind_immediate_packets"]]
+                    _send(transmit, address, {"t": "UBindok", "mac": HOST_MAC, "roomId": 258}, device_key, 0)
+                    immediate = [_receive(receive, address, device_key) for _ in source["ubind_immediate_packets"]]
                     assert [inner["t"] for _, inner in immediate] == source["ubind_immediate_packets"]
-                    assert [outer["msgId"] for outer, _ in immediate] == (
-                        [2, 3] if index == 24 else [2]
-                    )
+                    assert [outer["msgId"] for outer, _ in immediate] == ([2, 3] if index == 24 else [2])
                     for outer, _ in immediate:
                         assert _reply_header(outer) == {
-                            "t": "pack", "i": 0, "msgId": outer["msgId"],
-                            "cid": MAC, "tcid": HOST_MAC,
+                            "t": "pack",
+                            "i": 0,
+                            "msgId": outer["msgId"],
+                            "cid": MAC,
+                            "tcid": HOST_MAC,
                         }
 
                     # A completed coordinator bind gates subsequent scan unless allRange is set.
@@ -205,14 +243,13 @@ def test_legacy_middle_actual_cli_native_callbacks_recovery_and_fresh_process(so
                         ({"t": "hbok"}, factory_key, 1),
                         ({"t": "Utm", "time": "2024-02-03 04:05:06"}, device_key, 0),
                     ]
-                    quiet_calls.extend([
-                        ({"t": "loginInfoRes", "r": 404}, device_key, 0),
-                        ({"t": "statusCheck"}, device_key, 0),
-                    ])
                     quiet_calls.extend(
-                        ({"t": kind}, device_key, 0)
-                        for kind in ("bind", "status", "cmd", "wlan", "tm")
+                        [
+                            ({"t": "loginInfoRes", "r": 404}, device_key, 0),
+                            ({"t": "statusCheck"}, device_key, 0),
+                        ]
                     )
+                    quiet_calls.extend(({"t": kind}, device_key, 0) for kind in ("bind", "status", "cmd", "wlan", "tm"))
                     for inner_request, key, selector in quiet_calls:
                         _send(transmit, address, inner_request, key, selector)
                         _quiet(receive)
@@ -222,15 +259,32 @@ def test_legacy_middle_actual_cli_native_callbacks_recovery_and_fresh_process(so
                     _quiet(receive)
                     transmit.sendto(b"{invalid JSON", address)
                     _quiet(receive)
-                    transmit.sendto(json.dumps({
-                        "t": "pack", "i": 1, "uid": 42, "cid": PEER,
-                        "tcid": MAC, "pack": "!!!!",
-                    }, separators=(",", ":")).encode(), address)
+                    transmit.sendto(
+                        json.dumps(
+                            {
+                                "t": "pack",
+                                "i": 1,
+                                "uid": 42,
+                                "cid": PEER,
+                                "tcid": MAC,
+                                "pack": "!!!!",
+                            },
+                            separators=(",", ":"),
+                        ).encode(),
+                        address,
+                    )
                     _quiet(receive)
-                    oversized = json.dumps({
-                        "t": "pack", "i": 1, "uid": 42, "cid": PEER,
-                        "tcid": MAC, "pack": "x" * MAX_REQUEST,
-                    }, separators=(",", ":")).encode()
+                    oversized = json.dumps(
+                        {
+                            "t": "pack",
+                            "i": 1,
+                            "uid": 42,
+                            "cid": PEER,
+                            "tcid": MAC,
+                            "pack": "x" * MAX_REQUEST,
+                        },
+                        separators=(",", ":"),
+                    ).encode()
                     assert len(oversized) > MAX_REQUEST
                     transmit.sendto(oversized, address)
                     _quiet(receive)

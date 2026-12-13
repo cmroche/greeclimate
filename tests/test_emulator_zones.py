@@ -1,4 +1,5 @@
 """Independent literal W05SA cache, projection and metadata regressions."""
+
 import base64
 import asyncio
 import json
@@ -18,15 +19,16 @@ from greeclimate.network import Response
 
 
 def topology(prefix="020000000001"):
-    return load_config({"devices": [
-        {"id": "root", "profile": "sim-w05sa-v1.28", "mid": "50", "mac": prefix},
-        {"id": "master", "profile": "sim-w05sa-v1.28-master", "mid": "5000",
-         "parent": "root", "mac": prefix + "00"},
-        {"id": "one", "profile": "sim-w05sa-v1.28-zone", "mid": "5001",
-         "parent": "root", "mac": prefix + "01"},
-        {"id": "eight", "profile": "sim-w05sa-v1.28-zone", "mid": "5001",
-         "parent": "root", "mac": prefix + "08"},
-    ]})[2]
+    return load_config(
+        {
+            "devices": [
+                {"id": "root", "profile": "sim-w05sa-v1.28", "mid": "50", "mac": prefix},
+                {"id": "master", "profile": "sim-w05sa-v1.28-master", "mid": "5000", "parent": "root", "mac": prefix + "00"},
+                {"id": "one", "profile": "sim-w05sa-v1.28-zone", "mid": "5001", "parent": "root", "mac": prefix + "01"},
+                {"id": "eight", "profile": "sim-w05sa-v1.28-zone", "mid": "5001", "parent": "root", "mac": prefix + "08"},
+            ]
+        }
+    )[2]
 
 
 def request(root, operation, target=None, **fields):
@@ -36,8 +38,7 @@ def request(root, operation, target=None, **fields):
     elif operation == "cmd":
         inner["sub"] = target or root.mac
     encrypted = AES.new(root.key, AES.MODE_ECB).encrypt(pad(json.dumps(inner).encode(), 16))
-    outer = {"t": "pack", "tcid": root.mac, "cid": "app", "uid": 7,
-             "i": 0, "pack": base64.b64encode(encrypted).decode()}
+    outer = {"t": "pack", "tcid": root.mac, "cid": "app", "uid": 7, "i": 0, "pack": base64.b64encode(encrypted).decode()}
     return root.profile.handler.handle(root, outer)[0].inner
 
 
@@ -47,7 +48,7 @@ def test_entire_numeric_namespace_roundtrips_without_ac_union():
     names = fixture["numeric_names"]
     assert len(names) == 88
     for start in range(0, len(names), 12):
-        columns = names[start:start + 12]
+        columns = names[start : start + 12]
         assert request(root, "cmd", opt=columns, p=[511] * len(columns))["p"] == [511] * len(columns)
         assert request(root, "status", cols=columns)["dat"] == [511] * len(columns)
     for device in (master, one, eight):
@@ -69,8 +70,7 @@ def test_local_alias_projection_shared_state_and_root_isolation():
 
 def test_ack_precedes_energy_clamp_and_preserves_duplicate_sequence():
     root, _, one, eight = topology()
-    reply = request(root, "cmd", opt=["Mod", "EnSvSt", "CoolSvStTemMin", "StTem1", "StTem1"],
-                    p=[1, 1, 5, 24, 4])
+    reply = request(root, "cmd", opt=["Mod", "EnSvSt", "CoolSvStTemMin", "StTem1", "StTem1"], p=[1, 1, 5, 24, 4])
     assert reply["p"] == [1, 1, 5, 24, 4]
     assert request(root, "status", cols=["StTem1", "StTem8", "StTem2"])["dat"] == [5, 8, 8]
     request(root, "cmd", opt=["Mod", "HeatSvStTemMax", "StTem8"], p=[2, 10, 65535])
@@ -79,12 +79,16 @@ def test_ack_precedes_energy_clamp_and_preserves_duplicate_sequence():
 
 def test_metadata_precedence_and_native_ragged_footer_arrays():
     root, _, one, _ = topology()
-    request(root, "cmd", one.mac, opt=["name", "host", "lat", "time", "apssid", "appsw"],
-            p=["Shared", "example.test", "-42.1", "2026-10-24 12:34:56", "network", "secret"])
+    request(
+        root,
+        "cmd",
+        one.mac,
+        opt=["name", "host", "lat", "time", "apssid", "appsw"],
+        p=["Shared", "example.test", "-42.1", "2026-10-24 12:34:56", "network", "secret"],
+    )
     reply = request(root, "status", cols=["name", "host", "lat", "time", "hid", "mid", "model", "apssid", "appsw"])
     assert reply["cols"] == ["name", "host", "lat", "time", "hid", "mid", "model", "apssid", "appsw"]
-    assert reply["dat"] == ["Shared", "example.test", "-42.1", "2026-10-24 12:34:56",
-                            "362001062617+U-W05SAV1.28.bin", "50"]
+    assert reply["dat"] == ["Shared", "example.test", "-42.1", "2026-10-24 12:34:56", "362001062617+U-W05SAV1.28.bin", "50"]
     assert request(root, "status", one.mac, cols=["name", "mid", "mac"])["dat"] == ["Shared", "50", root.mac]
     assert "secret" not in json.dumps(reply)
 
@@ -152,12 +156,15 @@ def test_cloud_control_ack_then_effective_master_power_uses_source_branch():
 
 def test_root_numbered_cache_configuration_projects_into_zone_without_global_copies():
     records = [
-        {"id": "root", "profile": "sim-w05sa-v1.28", "mid": "50", "mac": "020000000001",
-         "state": {"StTem1": 0, "EnWdVlv1": 1, "Demand": 37}},
-        {"id": "master", "profile": "sim-w05sa-v1.28-master", "mid": "5000",
-         "parent": "root", "mac": "02000000000100"},
-        {"id": "one", "profile": "sim-w05sa-v1.28-zone", "mid": "5001",
-         "parent": "root", "mac": "02000000000101"},
+        {
+            "id": "root",
+            "profile": "sim-w05sa-v1.28",
+            "mid": "50",
+            "mac": "020000000001",
+            "state": {"StTem1": 0, "EnWdVlv1": 1, "Demand": 37},
+        },
+        {"id": "master", "profile": "sim-w05sa-v1.28-master", "mid": "5000", "parent": "root", "mac": "02000000000100"},
+        {"id": "one", "profile": "sim-w05sa-v1.28-zone", "mid": "5001", "parent": "root", "mac": "02000000000101"},
     ]
     root, _, one = load_config({"devices": records})[2]
     assert request(root, "status", one.mac, cols=["StTem", "Pow", "Demand"])["dat"] == [0, 1, 37]

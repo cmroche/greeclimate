@@ -27,26 +27,31 @@ SCENE_FRAME_BYTES = 55
 SCENE_FRAME_OFFSETS = {"hex91": 0, "hex93": 55, "hex92": 110}
 SCENE_ID_OFFSET = 168
 _TEMP_FRAME_FIELDS = ("hex6B", "hex6C", "hex6D", "hex6E")
-_UDP_FLAGS = {"scan": 1, "UBindok": 0, "ret": 0, "binCmd": 0,
-              "reset": 0, "hbok": 1, "Utm": 0, "loginInfoRes": 0,
-              "statusCheck": 0}
-_TIMER_SLOTS = {"timer_0x06": 3, "timer_0x08": 4, "report_timer": 9,
-                "ubind_timer": 11, "timer_0x18": 12, "timer_0x1c": 14}
+_UDP_FLAGS = {
+    "scan": 1,
+    "UBindok": 0,
+    "ret": 0,
+    "binCmd": 0,
+    "reset": 0,
+    "hbok": 1,
+    "Utm": 0,
+    "loginInfoRes": 0,
+    "statusCheck": 0,
+}
+_TIMER_SLOTS = {"timer_0x06": 3, "timer_0x08": 4, "report_timer": 9, "ubind_timer": 11, "timer_0x18": 12, "timer_0x1c": 14}
 
 
 _RAW_STATUS_ROWS = (
     (0x002, 0x10016974, None),
-    (0x004, 0x10016ab9, None),
-    (0x008, 0x10016d03, None),
-    (0x040, 0x100169b5, "raw_hex92"),
-    (0x080, 0x10016bff, "raw_hex93"),
-    (0x100, 0x100169f6, None),
-    (0x200, 0x10016bbe, None),
-    (0x800, 0x10016a78, "raw_hex6A"),
+    (0x004, 0x10016AB9, None),
+    (0x008, 0x10016D03, None),
+    (0x040, 0x100169B5, "raw_hex92"),
+    (0x080, 0x10016BFF, "raw_hex93"),
+    (0x100, 0x100169F6, None),
+    (0x200, 0x10016BBE, None),
+    (0x800, 0x10016A78, "raw_hex6A"),
 )
-_RAW_STATUS_EMPTY_ADDRESSES = tuple(
-    address for _mask, address, field in _RAW_STATUS_ROWS if field is None
-)
+_RAW_STATUS_EMPTY_ADDRESSES = tuple(address for _mask, address, field in _RAW_STATUS_ROWS if field is None)
 
 
 def _integer(value, low=-(1 << 31), high=(1 << 31) - 1):
@@ -56,10 +61,10 @@ def _integer(value, low=-(1 << 31), high=(1 << 31) - 1):
 
 
 def _string(value, maximum, *, empty=True):
-    if (not isinstance(value, str) or (not empty and not value) or "\0" in value
-            or len(value.encode("utf-8")) > maximum):
+    if not isinstance(value, str) or (not empty and not value) or "\0" in value or len(value.encode("utf-8")) > maximum:
         raise InvalidPacket("WB05C(RT) string exceeds its source field")
     return value
+
 
 def _set_clock(runtime, value, now=None):
     value = _string(value, 31)
@@ -68,8 +73,7 @@ def _set_clock(runtime, value, now=None):
     except ValueError as exc:
         raise InvalidPacket("WB05C(RT) clock must match its source date-time format") from exc
     runtime["time"] = runtime["virtual_clock_base"] = value
-    runtime["raw_clock"] = bytes((clock.second, clock.minute, clock.hour,
-                                  (clock.weekday() + 1) % 7, clock.day, clock.month))
+    runtime["raw_clock"] = bytes((clock.second, clock.minute, clock.hour, (clock.weekday() + 1) % 7, clock.day, clock.month))
     runtime["virtual_clock_started_at"] = now
     runtime["virtual_clock_elapsed_seconds"] = 0
     runtime["time_updates"] += 1
@@ -88,10 +92,8 @@ def _advance_virtual_clock(runtime, now):
     clock = datetime.strptime(runtime["virtual_clock_base"], "%Y-%m-%d %H:%M:%S")
     clock += timedelta(seconds=elapsed)
     runtime["time"] = clock.strftime("%Y-%m-%d %H:%M:%S")
-    runtime["raw_clock"] = bytes((clock.second, clock.minute, clock.hour,
-                                  (clock.weekday() + 1) % 7, clock.day, clock.month))
+    runtime["raw_clock"] = bytes((clock.second, clock.minute, clock.hour, (clock.weekday() + 1) % 7, clock.day, clock.month))
     runtime["virtual_clock_elapsed_seconds"] = elapsed
-
 
 
 def _base64(value, maximum, name):
@@ -121,22 +123,30 @@ def _mid_number(device):
         value = int(device.mid, 16)
     except (TypeError, ValueError) as exc:
         raise InvalidPacket("WB05C(RT) metadata requires the configured hexadecimal MID") from exc
-    if not 0 <= value <= 0xffffffff:
+    if not 0 <= value <= 0xFFFFFFFF:
         raise InvalidPacket("WB05C(RT) MID exceeds its source uint32 field")
     return value
 
 
 def build_raw_status_metadata(device, payload_length, *, clock=None):
     """Return the source's 39-byte status metadata prefix."""
-    payload_length = _integer(payload_length, 0, 0x7fffffff)
+    payload_length = _integer(payload_length, 0, 0x7FFFFFFF)
     if clock is None:
         clock = device.state["_runtime"]["raw_clock"]
     if type(clock) is not bytes or len(clock) != 6:
         raise InvalidPacket("WB05C(RT) status clock must be six opaque bytes")
     mac = _mac_bytes(device)
-    return (b"fg\0" + bytes((payload_length & 255,)) + mac + bytes(6) + mac
-            + _mid_number(device).to_bytes(4, "big") + b"\0\0\0\0\x06\0"
-            + clock + b"\x02")
+    return (
+        b"fg\0"
+        + bytes((payload_length & 255,))
+        + mac
+        + bytes(6)
+        + mac
+        + _mid_number(device).to_bytes(4, "big")
+        + b"\0\0\0\0\x06\0"
+        + clock
+        + b"\x02"
+    )
 
 
 def build_raw_status(device, payload):
@@ -145,52 +155,83 @@ def build_raw_status(device, payload):
         raise InvalidPacket("WB05C(RT) status payload must be opaque bytes")
     encoded_payload = base64.b64encode(payload)
     metadata = build_raw_status_metadata(device, len(encoded_payload))
-    return {"t": "binStatus", "mac": device.mac,
-            "binStatus": encoded_payload.decode("ascii"),
-            "header": base64.b64encode(metadata).decode("ascii")}
-
-
+    return {
+        "t": "binStatus",
+        "mac": device.mac,
+        "binStatus": encoded_payload.decode("ascii"),
+        "header": base64.b64encode(metadata).decode("ascii"),
+    }
 
 
 def _runtime():
     return {
-        "time": _VIRTUAL_CLOCK_START, "virtual_clock_base": _VIRTUAL_CLOCK_START,
-        "virtual_clock_started_at": None, "virtual_clock_elapsed_seconds": 0,
-        "raw_clock": bytes((0, 0, 8, 4, 1, 1)), "room_id": 0,
-        "host_managed": 0, "host_mac": "", "host_addr": None,
-        "msg_id": 0, "lock": 0,
-        "gnet_key": b"", "dirty": 0, "pending": 0,
-        "status_save_pending": False, "network_restart_pending": False,
-        "cloud_platform": 0, "reset_requested": False,
-        "ret_count": 0, "heartbeat_acks": 0,
-        "heartbeat_timer_active": False, "heartbeat_timer_ms": 0,
-        "heartbeat_watchdog_due": None, "heartbeat_period_due": None,
-        "heartbeat_period_ms": 0, "heartbeat_miss_count": 0,
+        "time": _VIRTUAL_CLOCK_START,
+        "virtual_clock_base": _VIRTUAL_CLOCK_START,
+        "virtual_clock_started_at": None,
+        "virtual_clock_elapsed_seconds": 0,
+        "raw_clock": bytes((0, 0, 8, 4, 1, 1)),
+        "room_id": 0,
+        "host_managed": 0,
+        "host_mac": "",
+        "host_addr": None,
+        "msg_id": 0,
+        "lock": 0,
+        "gnet_key": b"",
+        "dirty": 0,
+        "pending": 0,
+        "status_save_pending": False,
+        "network_restart_pending": False,
+        "cloud_platform": 0,
+        "reset_requested": False,
+        "ret_count": 0,
+        "heartbeat_acks": 0,
+        "heartbeat_timer_active": False,
+        "heartbeat_timer_ms": 0,
+        "heartbeat_watchdog_due": None,
+        "heartbeat_period_due": None,
+        "heartbeat_period_ms": 0,
+        "heartbeat_miss_count": 0,
         "rssi": 0,
         "source_timer_0x3c_ms": 0,
-        "countdown_next_at": None, "countdown_calls": 0,
+        "countdown_next_at": None,
+        "countdown_calls": 0,
         "virtual_boot_time": None,
-        "countdown_bytes": [0] * 8, "countdown_extra_byte": 0,
+        "countdown_bytes": [0] * 8,
+        "countdown_extra_byte": 0,
         "countdown_halfwords": [0] * 20,
-        "timer_0x08": 0, "source_mode_0x4ac": 0,
+        "timer_0x08": 0,
+        "source_mode_0x4ac": 0,
         "report_timer": 0,
-        "report_ready": 0, "report_type": 0, "report_payload": b"",
-        "report_marker": 0, "report_retry_count": 0,
+        "report_ready": 0,
+        "report_type": 0,
+        "report_payload": b"",
+        "report_marker": 0,
+        "report_retry_count": 0,
         "report_retry_due": None,
         "raw_status_source_flag": 0,
-        "raw_settings_hex6C": b"", "raw_settings_hex6E": b"",
-        "save_count": 0, "time_updates": 0, "scene_save_count": 0,
-        "timer_0x18": 0, "timer_0x1c": 0, "timer_0x06": 0,
-        "metadata_gate": 0, "scene_flag": 0,
-        "controller_id_available": 0, "source_state_7": 0,
-        "ubind_gate_4ed": 0, "ubind_gate_4e5": 0,
-        "ubind_retry_count": 0, "ubind_flag": 0, "ubind_timer": 0,
+        "raw_settings_hex6C": b"",
+        "raw_settings_hex6E": b"",
+        "save_count": 0,
+        "time_updates": 0,
+        "scene_save_count": 0,
+        "timer_0x18": 0,
+        "timer_0x1c": 0,
+        "timer_0x06": 0,
+        "metadata_gate": 0,
+        "scene_flag": 0,
+        "controller_id_available": 0,
+        "source_state_7": 0,
+        "ubind_gate_4ed": 0,
+        "ubind_gate_4e5": 0,
+        "ubind_retry_count": 0,
+        "ubind_flag": 0,
+        "ubind_timer": 0,
     }
 
 
 def _heartbeat_ok(runtime, now):
     runtime["heartbeat_acks"] += 1
-    runtime["msg_id"] = (runtime["msg_id"] + 1) & 0xffffffff
+    runtime["msg_id"] = (runtime["msg_id"] + 1) & 0xFFFFFFFF
     runtime["heartbeat_miss_count"] = 0
     runtime["heartbeat_timer_ms"] = 61000
     if runtime["host_managed"]:
@@ -199,6 +240,7 @@ def _heartbeat_ok(runtime, now):
     else:
         runtime["heartbeat_timer_active"] = False
         runtime["heartbeat_watchdog_due"] = None
+
 
 def _set_timer(runtime, name, value):
     runtime[name] = value
@@ -240,14 +282,10 @@ def _advance_countdowns(runtime, now):
     countdown_bytes[5] = runtime["ubind_flag"]
     countdown_bytes[7] = runtime["source_state_7"]
     for index, value in enumerate(countdown_bytes):
-        _set_countdown_byte(
-            runtime, index, _count_down(value, 0x40, 0x80, steps)
-        )
+        _set_countdown_byte(runtime, index, _count_down(value, 0x40, 0x80, steps))
     slow_steps, calls = divmod(runtime["countdown_calls"] + steps, 10)
     if slow_steps:
-        runtime["countdown_extra_byte"] = _count_down(
-            runtime["countdown_extra_byte"], 0x40, 0x80, slow_steps
-        )
+        runtime["countdown_extra_byte"] = _count_down(runtime["countdown_extra_byte"], 0x40, 0x80, slow_steps)
         halfwords = runtime["countdown_halfwords"]
         for name, index in _TIMER_SLOTS.items():
             halfwords[index] = runtime[name]
@@ -257,18 +295,20 @@ def _advance_countdowns(runtime, now):
             runtime[name] = halfwords[index]
     runtime["countdown_calls"] = calls
     runtime["countdown_next_at"] = deadline + steps / 10
+
+
 def _virtual_tick_ms(runtime, now):
     epoch = runtime["virtual_boot_time"]
     if epoch is None:
         runtime["virtual_boot_time"] = now
         return 0
-    return int(max(0.0, now - epoch) * 1000) & 0xffffffff
+    return int(max(0.0, now - epoch) * 1000) & 0xFFFFFFFF
 
 
 def _source_jitter(runtime, now):
     state = _virtual_tick_ms(runtime, now)
-    state = (state * 0x5851f42d4c957f2d + 1) & 0xffffffffffffffff
-    return (((state >> 32) & 0x7fffffff) % 10) * 0.3
+    state = (state * 0x5851F42D4C957F2D + 1) & 0xFFFFFFFFFFFFFFFF
+    return (((state >> 32) & 0x7FFFFFFF) % 10) * 0.3
 
 
 def _declared(raw, capacity, extra=3):
@@ -285,18 +325,13 @@ def _raw_status_frame(state, address, field):
 
 
 def _aggregate_raw_status(state, runtime):
-    frames = [
-        _raw_status_frame(state, address, field)
-        for _mask, address, field in _RAW_STATUS_ROWS
-    ]
+    frames = [_raw_status_frame(state, address, field) for _mask, address, field in _RAW_STATUS_ROWS]
     raw_hex6a = state["raw_hex6A"]
-    extended = (runtime["raw_status_source_flag"] == 1
-                and len(raw_hex6a) > 3 and raw_hex6a[3] == 0x6a)
-    mask = 0x0bce if extended else 0x03ce
+    extended = runtime["raw_status_source_flag"] == 1 and len(raw_hex6a) > 3 and raw_hex6a[3] == 0x6A
+    mask = 0x0BCE if extended else 0x03CE
     payload = bytearray()
     for (selector, _address, _field), frame in zip(_RAW_STATUS_ROWS, frames):
-        if (not mask & selector or len(frame) < 3 or frame[:2] != b"~~"
-                or frame[2] == 0):
+        if not mask & selector or len(frame) < 3 or frame[:2] != b"~~" or frame[2] == 0:
             continue
         count = (frame[2] + 3) & 255
         if count > len(frame) or len(payload) + count > 512:
@@ -322,7 +357,7 @@ def _status_report_timestamp(runtime):
     clock = datetime.strptime(runtime["time"], "%Y-%m-%d %H:%M:%S")
     epoch = timegm(clock.timetuple()) if clock.year >= 1970 else 0
     value = epoch - 28800
-    return ((value + 0x80000000) & 0xffffffff) - 0x80000000
+    return ((value + 0x80000000) & 0xFFFFFFFF) - 0x80000000
 
 
 _INITIAL_STATE = {
@@ -342,15 +377,13 @@ def _scene_id(record):
 
 
 def _set_scene_id(record, scene_id):
-    return (record[:SCENE_ID_OFFSET] + scene_id.to_bytes(4, "little"))
+    return record[:SCENE_ID_OFFSET] + scene_id.to_bytes(4, "little")
 
 
 def _fixed_write(current, raw, *, clear=False):
     data = bytearray(bytes(len(current)) if clear else current)
-    data[:len(raw)] = raw
+    data[: len(raw)] = raw
     return bytes(data)
-
-
 
 
 def _fragment_records(value):
@@ -361,11 +394,16 @@ def _fragment_records(value):
         if not isinstance(record, list) or not 4 <= len(record) <= 5:
             raise InvalidPacket("WB05C(RT) V3.5.M fragment records require four or five fields")
         command_type, byte_offset, mask, fragment_value = record[:4]
-        initial = (_integer(record[4], -(1 << 31), 0xffffffff)
-                   if len(record) == 5 else None)
-        parsed.append((_integer(command_type, 0, 255), _integer(byte_offset, 0, 255),
-                       _integer(mask, 0, 0xffff),
-                       _integer(fragment_value, -(1 << 31), 0xffffffff), initial))
+        initial = _integer(record[4], -(1 << 31), 0xFFFFFFFF) if len(record) == 5 else None
+        parsed.append(
+            (
+                _integer(command_type, 0, 255),
+                _integer(byte_offset, 0, 255),
+                _integer(mask, 0, 0xFFFF),
+                _integer(fragment_value, -(1 << 31), 0xFFFFFFFF),
+                initial,
+            )
+        )
     return parsed
 
 
@@ -377,11 +415,8 @@ def _remember_fragment(state, command_type, byte_offset, mask, value, initial):
         index = next((i for i, record in enumerate(table) if record == bytes(16)), None)
     if index is not None:
         table[index] = (
-            key + (value & 0xffffffff).to_bytes(4, "little")
-            + (initial & 0xffffffff).to_bytes(4, "little") + bytes(4)
+            key + (value & 0xFFFFFFFF).to_bytes(4, "little") + (initial & 0xFFFFFFFF).to_bytes(4, "little") + bytes(4)
         )
-
-
 
 
 def _apply_fragment(state, runtime, command_type, byte_offset, mask, value):
@@ -407,7 +442,7 @@ def _scene_payloads(inner, record, state, runtime, scene_id):
     for name, offset in SCENE_FRAME_OFFSETS.items():
         if name in inner:
             raw = _base64(inner[name], SCENE_FRAME_BYTES, name)
-            result[offset:offset + SCENE_FRAME_BYTES] = raw + bytes(SCENE_FRAME_BYTES - len(raw))
+            result[offset : offset + SCENE_FRAME_BYTES] = raw + bytes(SCENE_FRAME_BYTES - len(raw))
     if "fragment" in inner:
         for command_type, byte_offset, mask, value, initial in _fragment_records(inner["fragment"]):
             if scene_id == 2:
@@ -423,19 +458,16 @@ def _scene_payloads(inner, record, state, runtime, scene_id):
                 raise InvalidPacket("WB05C(RT) scene fragment exceeds its source frame")
             position = SCENE_FRAME_OFFSETS[name] + offset
             shift = 16 if mask == 0 else (mask & -mask).bit_length() - 1
-            result[position] = ((result[position] & (~mask & 255))
-                                + (mask & ((value << shift) & 255))) & 255
+            result[position] = ((result[position] & (~mask & 255)) + (mask & ((value << shift) & 255))) & 255
             if initial is not None:
                 _remember_fragment(state, command_type, byte_offset, mask, value, initial)
     return bytes(result)
 
 
-
-
 def _scene(state, inner, runtime):
     if "sceneId" not in inner:
         return 0
-    scene_id = _integer(inner["sceneId"], 0, 0xffffffff)
+    scene_id = _integer(inner["sceneId"], 0, 0xFFFFFFFF)
     if runtime["controller_id_available"] == 0:
         return 501
     operation = _integer(inner.get("operType", 0), 0, 255) & 255
@@ -443,8 +475,7 @@ def _scene(state, inner, runtime):
     if operation not in (0, 1, 2):
         return 0
     records = state["raw_scenes"]
-    matches = [index for index, record in enumerate(records)
-               if _scene_id(record) == scene_id]
+    matches = [index for index, record in enumerate(records) if _scene_id(record) == scene_id]
     if operation == 2:
         for index in matches:
             records[index] = bytes(SCENE_BYTES)
@@ -452,16 +483,15 @@ def _scene(state, inner, runtime):
         return 0
     if operation == 0:
         for index in matches:
-            records[index] = _set_scene_id(
-                _scene_payloads(inner, records[index], state, runtime, scene_id), scene_id
-            )
+            records[index] = _set_scene_id(_scene_payloads(inner, records[index], state, runtime, scene_id), scene_id)
             runtime["scene_save_count"] += 1
         return 0
     if scene_id != 1 and enabled != 1:
         return 0
-    slot = matches[0] if matches else next(
-        (index for index, record in enumerate(records)
-         if _scene_id(record) in (0, 0xffffffff)), None
+    slot = (
+        matches[0]
+        if matches
+        else next((index for index, record in enumerate(records) if _scene_id(record) in (0, 0xFFFFFFFF)), None)
     )
     if slot is None:
         return 0 if scene_id == 1 else 501
@@ -469,15 +499,14 @@ def _scene(state, inner, runtime):
     records[slot] = _set_scene_id(payload, scene_id)
     runtime["scene_save_count"] += 1
     if scene_id == 1:
-        second = next((index for index, record in enumerate(records)
-                       if index != slot and _scene_id(record) == 0xffffffff), None)
+        second = next(
+            (index for index, record in enumerate(records) if index != slot and _scene_id(record) == 0xFFFFFFFF), None
+        )
         if second is not None:
             payload = _scene_payloads(inner, records[second], state, runtime, 2)
             records[second] = _set_scene_id(payload, 2)
             runtime["scene_save_count"] += 1
     return 0
-
-
 
 
 class CrtController:
@@ -501,26 +530,35 @@ class CrtController:
             if type(value) is not bytes or len(value) != capacity:
                 raise ValueError(f"{name} must be a {capacity}-byte opaque buffer")
         frames = state.get("raw_status_frames")
-        if (not isinstance(frames, dict)
-                or set(frames) != set(_RAW_STATUS_EMPTY_ADDRESSES)
-                or any(type(frame) is not bytes or len(frame) > 255
-                       for frame in frames.values())):
+        if (
+            not isinstance(frames, dict)
+            or set(frames) != set(_RAW_STATUS_EMPTY_ADDRESSES)
+            or any(type(frame) is not bytes or len(frame) > 255 for frame in frames.values())
+        ):
             raise ValueError("raw_status_frames must preserve the five bounded opaque source buffers")
         scenes = state.get("raw_scenes")
-        if (not isinstance(scenes, list) or len(scenes) != SCENE_SLOTS
-                or any(type(scene) is not bytes or len(scene) != SCENE_BYTES for scene in scenes)):
+        if (
+            not isinstance(scenes, list)
+            or len(scenes) != SCENE_SLOTS
+            or any(type(scene) is not bytes or len(scene) != SCENE_BYTES for scene in scenes)
+        ):
             raise ValueError("raw_scenes must contain twenty 172-byte source records")
         fragments = state.get("raw_fragment_initializers")
-        if (not isinstance(fragments, list) or len(fragments) != 5
-                or any(type(record) is not bytes or len(record) != 16 for record in fragments)):
+        if (
+            not isinstance(fragments, list)
+            or len(fragments) != 5
+            or any(type(record) is not bytes or len(record) != 16 for record in fragments)
+        ):
             raise ValueError("raw_fragment_initializers must contain five 16-byte source records")
         runtime = state.get("_runtime")
         if not isinstance(runtime, dict) or set(runtime) != set(_runtime()):
             raise ValueError("WB05C(RT) runtime state is incomplete")
         if type(runtime.get("gnet_key")) is not bytes or len(runtime["gnet_key"]) > 0x32:
             raise ValueError("gnet_key must preserve its bounded opaque source bytes")
-        if any(type(runtime.get(name)) is not int or not 0 <= runtime[name] <= 255
-               for name in ("room_id", "dirty", "pending", "cloud_platform")):
+        if any(
+            type(runtime.get(name)) is not int or not 0 <= runtime[name] <= 255
+            for name in ("room_id", "dirty", "pending", "cloud_platform")
+        ):
             raise ValueError("WB05C(RT) byte fields must preserve their source uint8 values")
         for name in ("status_save_pending", "network_restart_pending", "reset_requested"):
             if type(runtime.get(name)) is not bool:
@@ -530,16 +568,16 @@ class CrtController:
             datetime.strptime(runtime["virtual_clock_base"], "%Y-%m-%d %H:%M:%S")
         except (TypeError, ValueError) as exc:
             raise ValueError("WB05C(RT) virtual clock must use the source date-time format") from exc
-        if (type(runtime.get("raw_clock")) is not bytes or runtime["raw_clock"] != bytes(
-                (clock.second, clock.minute, clock.hour, (clock.weekday() + 1) % 7,
-                 clock.day, clock.month))):
+        if type(runtime.get("raw_clock")) is not bytes or runtime["raw_clock"] != bytes(
+            (clock.second, clock.minute, clock.hour, (clock.weekday() + 1) % 7, clock.day, clock.month)
+        ):
             raise ValueError("raw_clock must preserve the virtual source-local calendar")
         elapsed = runtime.get("virtual_clock_elapsed_seconds")
         if type(elapsed) is not int or elapsed < 0:
             raise ValueError("virtual_clock_elapsed_seconds must be a nonnegative integer")
         if type(runtime.get("controller_id_available")) is not int or not 0 <= runtime["controller_id_available"] <= 255:
             raise ValueError("controller_id_available must preserve the source uint8 GnetID")
-        if type(runtime.get("rssi")) is not int or not 0 <= runtime["rssi"] <= 0xffffffff:
+        if type(runtime.get("rssi")) is not int or not 0 <= runtime["rssi"] <= 0xFFFFFFFF:
             raise ValueError("rssi must preserve the source uint32 field")
         if type(runtime.get("source_state_7")) is not int or not 0 <= runtime["source_state_7"] <= 255:
             raise ValueError("source_state_7 must preserve the source uint8 field")
@@ -560,20 +598,23 @@ class CrtController:
                 raise ValueError(f"{name} must remain a bounded opaque settings frame")
         byte_timers = runtime.get("countdown_bytes")
         halfword_timers = runtime.get("countdown_halfwords")
-        if (not isinstance(byte_timers, list) or len(byte_timers) != 8
-                or any(type(value) is not int or not 0 <= value <= 255
-                       for value in byte_timers)):
+        if (
+            not isinstance(byte_timers, list)
+            or len(byte_timers) != 8
+            or any(type(value) is not int or not 0 <= value <= 255 for value in byte_timers)
+        ):
             raise ValueError("countdown_bytes must preserve eight source uint8 timers")
-        if (not isinstance(halfword_timers, list) or len(halfword_timers) != 20
-                or any(type(value) is not int or not 0 <= value <= 0xffff
-                       for value in halfword_timers)):
+        if (
+            not isinstance(halfword_timers, list)
+            or len(halfword_timers) != 20
+            or any(type(value) is not int or not 0 <= value <= 0xFFFF for value in halfword_timers)
+        ):
             raise ValueError("countdown_halfwords must preserve twenty source uint16 timers")
         if type(runtime.get("countdown_calls")) is not int or not 0 <= runtime["countdown_calls"] < 10:
             raise ValueError("countdown_calls must be the source 100ms modulo-ten counter")
         if type(runtime.get("countdown_extra_byte")) is not int or not 0 <= runtime["countdown_extra_byte"] <= 255:
             raise ValueError("countdown_extra_byte must preserve the source uint8 timer")
-        for name in ("countdown_next_at", "virtual_boot_time",
-                     "virtual_clock_started_at", "report_retry_due"):
+        for name in ("countdown_next_at", "virtual_boot_time", "virtual_clock_started_at", "report_retry_due"):
             value = runtime.get(name)
             if value is not None and type(value) not in (int, float):
                 raise ValueError(f"{name} must use the monotonic-seconds clock")
@@ -593,49 +634,46 @@ class CrtController:
     def _reply(device, state, inner, selector, uid):
         runtime = state["_runtime"]
         message_id = runtime["msg_id"]
-        if message_id > 0xffff:
+        if message_id > 0xFFFF:
             message_id = 0
         runtime["msg_id"] = message_id + 1
-        return Reply({"t": "pack", "i": selector, "uid": uid,
-                      "cid": device.mac, "tcid": runtime["host_mac"],
-                      "msgId": message_id}, inner,
-                     GENERIC_KEY if selector else device.key, CODEC,
-                     destination_port=5000)
+        return Reply(
+            {"t": "pack", "i": selector, "uid": uid, "cid": device.mac, "tcid": runtime["host_mac"], "msgId": message_id},
+            inner,
+            GENERIC_KEY if selector else device.key,
+            CODEC,
+            destination_port=5000,
+        )
 
     @staticmethod
     def _lifecycle_reply(device, state, inner, selector, *, increment=False):
         runtime = state["_runtime"]
         if increment:
-            runtime["msg_id"] = (runtime["msg_id"] + 1) & 0xffffffff
-        if not increment and runtime["msg_id"] > 0xffff:
+            runtime["msg_id"] = (runtime["msg_id"] + 1) & 0xFFFFFFFF
+        if not increment and runtime["msg_id"] > 0xFFFF:
             runtime["msg_id"] = 0
-        outer = {"t": "pack", "i": selector, "msgId": runtime["msg_id"],
-                 "cid": device.mac, "tcid": runtime["host_mac"]}
-        return Reply(outer, inner, GENERIC_KEY if selector else device.key, CODEC,
-                     destination_port=5000)
+        outer = {"t": "pack", "i": selector, "msgId": runtime["msg_id"], "cid": device.mac, "tcid": runtime["host_mac"]}
+        return Reply(outer, inner, GENERIC_KEY if selector else device.key, CODEC, destination_port=5000)
 
     @staticmethod
     def _heartbeat_reply(device, state):
         runtime = state["_runtime"]
         message_id = runtime["msg_id"]
-        if message_id > 0xffff:
+        if message_id > 0xFFFF:
             message_id = 0
             runtime["msg_id"] = 0
-        outer = {"t": "pack", "i": 1, "uid": 0, "cid": device.mac,
-                 "tcid": runtime["host_mac"], "msgId": message_id}
+        outer = {"t": "pack", "i": 1, "uid": 0, "cid": device.mac, "tcid": runtime["host_mac"], "msgId": message_id}
         inner = {"t": "hb", "cid": device.mac, "RSSI": runtime["rssi"]}
         return Reply(outer, inner, GENERIC_KEY, CODEC, destination_port=5000)
-
 
     @staticmethod
     def _raw_report_reply(device, state, inner):
         runtime = state["_runtime"]
         message_id = runtime["msg_id"]
-        if message_id > 0xffff:
+        if message_id > 0xFFFF:
             message_id = 0
             runtime["msg_id"] = 0
-        outer = {"t": "pack", "i": 0, "msgId": message_id,
-                 "cid": device.mac, "tcid": runtime["host_mac"]}
+        outer = {"t": "pack", "i": 0, "msgId": message_id, "cid": device.mac, "tcid": runtime["host_mac"]}
         return Reply(outer, inner, device.key, CODEC, destination_port=5000)
 
     def queue_source_report(self, device):
@@ -644,20 +682,18 @@ class CrtController:
 
     def _report_tick(self, device, state, host, now):
         runtime = state["_runtime"]
-        if (runtime["report_ready"] != 1 or not runtime["host_managed"]
-                or not isinstance(host, (tuple, list)) or not host):
+        if runtime["report_ready"] != 1 or not runtime["host_managed"] or not isinstance(host, (tuple, list)) or not host:
             return []
         replies = []
         report_type = runtime["report_type"]
         if report_type == 6:
             due = runtime["report_retry_due"]
-            if (runtime["report_marker"] != 0 and due is not None and now >= due):
+            if runtime["report_marker"] != 0 and due is not None and now >= due:
                 runtime["report_marker"] |= 0x80
             if runtime["report_marker"] & 0x80 or runtime["report_retry_count"] == 0:
                 body = build_raw_status(device, runtime["report_payload"])
-                replies.append((self._raw_report_reply(device, state, body),
-                                (host[0], 5000)))
-                runtime["report_marker"] = 0x4a
+                replies.append((self._raw_report_reply(device, state, body), (host[0], 5000)))
+                runtime["report_marker"] = 0x4A
                 runtime["report_retry_count"] += 1
                 runtime["report_retry_due"] = now + 1
             if runtime["report_retry_count"] > 3:
@@ -667,13 +703,12 @@ class CrtController:
             if runtime["report_marker"] != 0:
                 return replies
         elif report_type == 7:
-            body = {"t": "statusCheckRes",
-                    "timestamp": _status_report_timestamp(runtime),
-                    "binStatus": base64.b64encode(
-                        runtime["report_payload"]
-                    ).decode("ascii")}
-            replies.append((self._raw_report_reply(device, state, body),
-                            (host[0], 5000)))
+            body = {
+                "t": "statusCheckRes",
+                "timestamp": _status_report_timestamp(runtime),
+                "binStatus": base64.b64encode(runtime["report_payload"]).decode("ascii"),
+            }
+            replies.append((self._raw_report_reply(device, state, body), (host[0], 5000)))
         else:
             return replies
         runtime["report_ready"] = 0
@@ -686,25 +721,27 @@ class CrtController:
     @staticmethod
     def _ubind_reply(device, state):
         runtime = state["_runtime"]
-        if runtime["msg_id"] > 0xffff:
+        if runtime["msg_id"] > 0xFFFF:
             runtime["msg_id"] = 0
-        inner = {"t": "UBind", "mid": device.mid, "ver": SOURCE_VERSION,
-                 "lock": runtime["lock"], "devkey": device.key.decode("ascii"),
-                 "scene": int(runtime["scene_flag"] == 0), "hid": device.profile.hid}
-        outer = {"t": "pack", "i": 1, "msgId": runtime["msg_id"],
-                 "cid": device.mac, "tcid": ""}
-        return Reply(outer, inner, GENERIC_KEY, CODEC, destination_port=5000,
-                     destination_host="255.255.255.255")
+        inner = {
+            "t": "UBind",
+            "mid": device.mid,
+            "ver": SOURCE_VERSION,
+            "lock": runtime["lock"],
+            "devkey": device.key.decode("ascii"),
+            "scene": int(runtime["scene_flag"] == 0),
+            "hid": device.profile.hid,
+        }
+        outer = {"t": "pack", "i": 1, "msgId": runtime["msg_id"], "cid": device.mac, "tcid": ""}
+        return Reply(outer, inner, GENERIC_KEY, CODEC, destination_port=5000, destination_host="255.255.255.255")
 
     def _bin_cmd(self, device, state, inner, now):
         runtime = state["_runtime"]
         source_mutated = False
         if "roomId" in inner:
-            room_id = _integer(inner["roomId"], 0, 0xffffffff) & 255
+            room_id = _integer(inner["roomId"], 0, 0xFFFFFFFF) & 255
             runtime["room_id"] = room_id
-            if (runtime["controller_id_available"] != 0
-                    and runtime["ubind_gate_4e5"] == 1
-                    and runtime["ubind_gate_4ed"] == 0):
+            if runtime["controller_id_available"] != 0 and runtime["ubind_gate_4e5"] == 1 and runtime["ubind_gate_4ed"] == 0:
                 runtime["ubind_gate_4ed"] = 1
                 runtime["network_restart_pending"] = True
         scene_code = _scene(state, inner, runtime)
@@ -746,16 +783,14 @@ class CrtController:
             if name not in inner:
                 continue
             raw = _base64(inner[name], SCENE_FRAME_BYTES, name)
-            frame_length = _declared(
-                raw, SCENE_FRAME_BYTES, 2 if name in ("hex6C", "hex6D", "hex6E") else 3
-            )
+            frame_length = _declared(raw, SCENE_FRAME_BYTES, 2 if name in ("hex6C", "hex6D", "hex6E") else 3)
             frame = raw + bytes(SCENE_FRAME_BYTES - len(raw))
             if name in ("hex6B", "hex6C", "hex6E"):
                 source_mutated = True
             if name == "hex6B":
                 if frame_length > 31 or 4 + frame_length > len(frame):
                     raise InvalidPacket("WB05C(RT) source clock exceeds its bounded frame")
-                text = frame[4:4 + frame_length].split(b"\0", 1)[0]
+                text = frame[4 : 4 + frame_length].split(b"\0", 1)[0]
                 try:
                     clock_text = text.decode("ascii")
                 except UnicodeDecodeError as exc:
@@ -765,18 +800,18 @@ class CrtController:
             elif name == "hex6C":
                 if frame[4]:
                     runtime["raw_settings_hex6C"] = raw[:frame_length]
-                    if runtime["source_mode_0x4ac"] == 0x3c:
+                    if runtime["source_mode_0x4ac"] == 0x3C:
                         _set_timer(runtime, "timer_0x06", frame[4] + 0x4000)
                         _queue_source_report(state)
                         runtime["status_save_pending"] = True
                         runtime["save_count"] += 1
-                    runtime["source_mode_0x4ac"] = min(frame[4], 0x3c)
-                    _set_timer(runtime, "timer_0x08", 0x405a)
+                    runtime["source_mode_0x4ac"] = min(frame[4], 0x3C)
+                    _set_timer(runtime, "timer_0x08", 0x405A)
             elif name == "hex6D":
                 runtime["gnet_key"] = frame[4:frame_length].split(b"\0", 1)[0][:0x32]
                 _set_timer(runtime, "timer_0x18", 0)
             elif name == "hex6E":
-                if frame[:2] == b"~~" and frame[3] == 0x6e:
+                if frame[:2] == b"~~" and frame[3] == 0x6E:
                     runtime["raw_settings_hex6E"] = raw[:frame_length]
                     if frame[4] == 1 and frame[5] == 1 and frame[6] != 0:
                         _set_timer(runtime, "timer_0x1c", frame[6] + 0x4000)
@@ -793,16 +828,16 @@ class CrtController:
     @staticmethod
     def _ubindok(device, state, inner, addr, now):
         runtime = state["_runtime"]
-        host_managed = int(_integer(inner.get("hostManaged", 1), 0, 0xffffffff) != 0)
+        host_managed = int(_integer(inner.get("hostManaged", 1), 0, 0xFFFFFFFF) != 0)
         if "roomId" in inner:
-            runtime["room_id"] = _integer(inner["roomId"], 0, 0xffffffff) & 255
+            runtime["room_id"] = _integer(inner["roomId"], 0, 0xFFFFFFFF) & 255
         if "host" in inner:
             runtime["host_mac"] = _string(inner["host"], 17)
         runtime["host_managed"] = host_managed
         if host_managed:
             runtime["host_addr"] = addr
             runtime["lock"] = 1
-            _set_countdown_byte(runtime, 7, 0x4f)
+            _set_countdown_byte(runtime, 7, 0x4F)
             runtime["source_timer_0x3c_ms"] = 60000
             runtime["heartbeat_period_due"] = now + 60
             runtime["heartbeat_period_ms"] = 60000
@@ -813,15 +848,13 @@ class CrtController:
     def _reset(device, state, inner):
         # shortcut: ROM0x80c is modeled as bounded comparison from caller ABI; requalify with matching SDK/ROM.
         requested = inner.get("mac")
-        if (not isinstance(requested, str)
-                or not device.mac.startswith(requested.split("\0", 1)[0])):
+        if not isinstance(requested, str) or not device.mac.startswith(requested.split("\0", 1)[0]):
             return None
         state["_runtime"]["reset_requested"] = True
         return {"t": "ret", "r": 200, "mac": device.mac}
 
     def handle_from(self, device, outer, addr):
-        if (not isinstance(addr, (tuple, list)) or len(addr) < 2
-                or type(addr[1]) is not int or addr[1] != self.source_port):
+        if not isinstance(addr, (tuple, list)) or len(addr) < 2 or type(addr[1]) is not int or addr[1] != self.source_port:
             raise InvalidPacket("WB05C(RT) UDP source port must be 5001")
         if not isinstance(outer, dict):
             raise InvalidPacket("WB05C(RT) requires an object envelope")
@@ -835,7 +868,7 @@ class CrtController:
             # Native slot two can parse an object pack, but no source callback has flag two.
             return []
         expected_uid = outer.get("uid", 0)
-        uid = _integer(expected_uid, 0, 0xffffffff)
+        uid = _integer(expected_uid, 0, 0xFFFFFFFF)
         inner = decode_pack(outer, device.key if selector == 0 else GENERIC_KEY, CODEC)
         kind = inner.get("t")
         if not isinstance(kind, str) or kind not in _UDP_FLAGS or _UDP_FLAGS[kind] != selector:
@@ -853,18 +886,21 @@ class CrtController:
             scene = _integer(inner.get("i", 0), 0, 255)
             if runtime["host_managed"] and scene != 1:
                 return []
-            response = {"t": "UBind", "scene": int(runtime["scene_flag"] == 0),
-                        "mid": device.mid, "ver": SOURCE_VERSION, "lock": runtime["lock"],
-                        "devkey": device.key.decode("ascii"), "hid": device.profile.hid}
+            response = {
+                "t": "UBind",
+                "scene": int(runtime["scene_flag"] == 0),
+                "mid": device.mid,
+                "ver": SOURCE_VERSION,
+                "lock": runtime["lock"],
+                "devkey": device.key.decode("ascii"),
+                "hid": device.profile.hid,
+            }
         elif kind == "UBindok":
             self._ubindok(device, state, inner, addr, now)
             if runtime["host_managed"]:
                 replies.append(self._lifecycle_reply(device, state, {"t": "Utm"}, 0))
-                login_info = {"t": "getLoginInfo", "loginInfo": ["GnetID"],
-                              "curGnetID": runtime["controller_id_available"]}
-                replies.append(self._lifecycle_reply(
-                    device, state, login_info, 0, increment=True
-                ))
+                login_info = {"t": "getLoginInfo", "loginInfo": ["GnetID"], "curGnetID": runtime["controller_id_available"]}
+                replies.append(self._lifecycle_reply(device, state, login_info, 0, increment=True))
                 _heartbeat_ok(runtime, now)
                 _queue_source_report(state)
         elif kind == "ret":
@@ -880,21 +916,18 @@ class CrtController:
         elif kind == "loginInfoRes":
             if "r" not in inner:
                 _set_countdown_byte(runtime, 7, 0)
-            result = _integer(inner.get("r", 0), 0, 0xffffffff)
+            result = _integer(inner.get("r", 0), 0, 0xFFFFFFFF)
             restart = False
             if result in (200, 406):
                 nested = inner.get("result")
                 if isinstance(nested, dict) and "platform" in nested:
-                    runtime["cloud_platform"] = _integer(
-                        nested["platform"], 0, 0xffffffff
-                    ) & 255
+                    runtime["cloud_platform"] = _integer(nested["platform"], 0, 0xFFFFFFFF) & 255
                     _set_countdown_byte(runtime, 7, 0)
                     restart = runtime["controller_id_available"] != 0
             elif result == 500:
                 _set_countdown_byte(runtime, 7, 0)
                 restart = True
-            if (restart and runtime["ubind_gate_4e5"] == 1
-                    and runtime["ubind_gate_4ed"] == 0):
+            if restart and runtime["ubind_gate_4e5"] == 1 and runtime["ubind_gate_4ed"] == 0:
                 runtime["ubind_gate_4ed"] = 1
                 runtime["network_restart_pending"] = True
         elif kind == "statusCheck":
@@ -940,22 +973,20 @@ class CrtController:
             runtime["heartbeat_period_due"] = now + 60
             runtime["heartbeat_period_ms"] = 60000
 
-        eligible = (not runtime["host_managed"]
-                    and (runtime["ubind_gate_4ed"] != 0 or runtime["ubind_gate_4e5"] == 1))
+        eligible = not runtime["host_managed"] and (runtime["ubind_gate_4ed"] != 0 or runtime["ubind_gate_4e5"] == 1)
         if not eligible:
             runtime["ubind_retry_count"] = 0
             _set_countdown_byte(runtime, 5, 0)
             _set_timer(runtime, "ubind_timer", 0)
         else:
             if runtime["ubind_flag"] & 0x80 or runtime["ubind_retry_count"] == 0:
-                replies.append((self._ubind_reply(device, state),
-                                ("255.255.255.255", 5000)))
+                replies.append((self._ubind_reply(device, state), ("255.255.255.255", 5000)))
                 _set_countdown_byte(runtime, 5, 0x43)
                 runtime["ubind_retry_count"] += 1
             if runtime["ubind_retry_count"] > 2:
                 runtime["ubind_retry_count"] = -1
                 _set_countdown_byte(runtime, 5, 0)
-                _set_timer(runtime, "ubind_timer", 0x401e)
+                _set_timer(runtime, "ubind_timer", 0x401E)
             if runtime["ubind_timer"] & 0x8000:
                 _set_timer(runtime, "ubind_timer", 0)
                 runtime["ubind_retry_count"] = 0
@@ -963,13 +994,10 @@ class CrtController:
         replies.extend(self._report_tick(device, state, host, now))
 
         if runtime["source_state_7"] & 0x80:
-            _set_countdown_byte(runtime, 7, 0x4f)
+            _set_countdown_byte(runtime, 7, 0x4F)
             if runtime["host_managed"] and isinstance(host, (tuple, list)) and host:
-                login_info = {"t": "getLoginInfo", "loginInfo": ["GnetID"],
-                              "curGnetID": runtime["controller_id_available"]}
-                reply = self._lifecycle_reply(
-                    device, state, login_info, 0, increment=True
-                )
+                login_info = {"t": "getLoginInfo", "loginInfo": ["GnetID"], "curGnetID": runtime["controller_id_available"]}
+                reply = self._lifecycle_reply(device, state, login_info, 0, increment=True)
                 replies.append((reply, (host[0], 5000)))
         return replies
 
@@ -977,9 +1005,12 @@ class CrtController:
 HANDLER = CrtController()
 PROFILES = (
     Profile(
-        id="sim-wb05crt-v2.03-10001", mids=("10001",),
+        id="sim-wb05crt-v2.03-10001",
+        mids=("10001",),
         hid="362001066012+U-WB05C(RT)V2.03.bin",
         source_sha256="f53d5f238b092a1bda4b95ee84d8f1dd5eadfb8ad15f65de1186005f255d0275",
-        initial_state=_INITIAL_STATE, handler=HANDLER, max_request_bytes=1536,
+        initial_state=_INITIAL_STATE,
+        handler=HANDLER,
+        max_request_bytes=1536,
     ),
 )

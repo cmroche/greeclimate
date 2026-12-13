@@ -1,4 +1,5 @@
 """NR compiled SDK coverage must not become a fabricated UDP appliance."""
+
 import json
 from pathlib import Path
 

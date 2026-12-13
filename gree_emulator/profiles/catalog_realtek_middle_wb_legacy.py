@@ -30,15 +30,22 @@ from . import Profile
 
 CODEC = "aes-ecb-pkcs7-lf"
 _SOURCE_DATA = {
-    24: {"sha256": "faa49ed7a0ca7612b9e1ce6024a11f6fada63679d7e16e7970e357545faee6e7",
-         "hid": "362001065867+U-WB01AV2.93.bin", "scene_bytes": 172,
-         "scene_frame_bytes": 55, "scene_id_offset": 168},
-    35: {"sha256": "449974949ee0720813a603c8276049c5ce420dcd854aa96c2e9a94b94b76d571",
-         "hid": "362001067088+U-WB05IRV1.15.bin", "scene_bytes": 200,
-         "scene_frame_bytes": 65, "scene_id_offset": 196},
+    24: {
+        "sha256": "faa49ed7a0ca7612b9e1ce6024a11f6fada63679d7e16e7970e357545faee6e7",
+        "hid": "362001065867+U-WB01AV2.93.bin",
+        "scene_bytes": 172,
+        "scene_frame_bytes": 55,
+        "scene_id_offset": 168,
+    },
+    35: {
+        "sha256": "449974949ee0720813a603c8276049c5ce420dcd854aa96c2e9a94b94b76d571",
+        "hid": "362001067088+U-WB05IRV1.15.bin",
+        "scene_bytes": 200,
+        "scene_frame_bytes": 65,
+        "scene_id_offset": 196,
+    },
 }
-_UDP_FLAGS = {"scan": 1, "ubindok": 0, "ret": 0, "bincmd": 0,
-              "reset": 0, "hbok": 1, "utm": 0}
+_UDP_FLAGS = {"scan": 1, "ubindok": 0, "ret": 0, "bincmd": 0, "reset": 0, "hbok": 1, "utm": 0}
 _MISSING = object()
 _ALPHABET = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 _BASE64_LOOKUP = {byte: index for index, byte in enumerate(_ALPHABET + b"\0")}
@@ -75,9 +82,9 @@ def _field(obj, name, default=_MISSING):
 def _json_object(data):
     def reject_constant(_):
         raise ValueError("nonfinite number")
+
     try:
-        result = json.loads(data.decode("utf-8"), object_pairs_hook=_first_object,
-                            parse_constant=reject_constant)
+        result = json.loads(data.decode("utf-8"), object_pairs_hook=_first_object, parse_constant=reject_constant)
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise InvalidPacket("invalid legacy WB JSON object") from exc
     if not isinstance(result, dict):
@@ -86,7 +93,7 @@ def _json_object(data):
 
 
 def _signed(value):
-    value &= 0xffffffff
+    value &= 0xFFFFFFFF
     return value - 0x100000000 if value & 0x80000000 else value
 
 
@@ -103,7 +110,7 @@ def _valueint(value):
             number = math.inf if value > 0 else -math.inf
         if not math.isfinite(number):
             raise InvalidPacket("legacy WB numeric conversion exceeds finite virtual ABI")
-        return max(-0x80000000, min(0x7fffffff, math.trunc(number)))
+        return max(-0x80000000, min(0x7FFFFFFF, math.trunc(number)))
     return 0
 
 
@@ -126,8 +133,7 @@ def _native_json_text(value):
     if isinstance(value, list):
         return "[" + ",".join(_native_json_text(item) for item in value) + "]"
     pairs = value.pairs if isinstance(value, _Object) else value.items()
-    return "{" + ",".join(_native_json_text(key) + ":" + _native_json_text(item)
-                           for key, item in pairs) + "}"
+    return "{" + ",".join(_native_json_text(key) + ":" + _native_json_text(item) for key, item in pairs) + "}"
 
 
 def _default_copy(buffer, value):
@@ -142,7 +148,7 @@ def _default_copy(buffer, value):
             raise InvalidPacket("legacy WB bounded string requires valid UTF-8") from exc
         if len(raw) > len(buffer):
             raise InvalidPacket("legacy WB unchecked string would overflow its destination")
-        buffer[:len(raw)] = raw
+        buffer[: len(raw)] = raw
     elif type(value) in (int, float, bool):
         buffer[0] = _valueint(value) & 255
     elif isinstance(value, list):
@@ -152,7 +158,7 @@ def _default_copy(buffer, value):
                 raw = str(_valueint(item)).encode("ascii") + b"\0"
                 if cursor + len(raw) > len(buffer):
                     raise InvalidPacket("legacy WB numeric-array sprintf would overflow its destination")
-                buffer[cursor:cursor + len(raw)] = raw
+                buffer[cursor : cursor + len(raw)] = raw
                 cursor += 4
             elif type(item) is str or isinstance(item, dict):
                 raise InvalidPacket("legacy WB string-array heap-pointer bytes are outside the bounded text ABI")
@@ -182,11 +188,11 @@ def _decode_base64_into(text, destination):
         raise InvalidPacket("legacy WB Base64 would write outside its native buffer")
     destination[length] = 0
     for group in range(groups):
-        a, b, c, d = (_BASE64_LOOKUP.get(byte, 0) for byte in text[group * 4:group * 4 + 4])
+        a, b, c, d = (_BASE64_LOOKUP.get(byte, 0) for byte in text[group * 4 : group * 4 + 4])
         start = group * 3
-        destination[start:start + 3] = bytes((((a << 2) | (b >> 4)) & 255,
-                                             ((b << 4) | (c >> 2)) & 255,
-                                             ((c << 6) | d) & 255))
+        destination[start : start + 3] = bytes(
+            (((a << 2) | (b >> 4)) & 255, ((b << 4) | (c >> 2)) & 255, ((c << 6) | d) & 255)
+        )
 
 
 def _bounded_index(index, length):
@@ -201,15 +207,14 @@ def _patch(bank, command):
     value = int.from_bytes(command[4:8], "little")
     shift = (mask & -mask).bit_length() - 1 if mask else 16
     signed_mask = mask - 256 if mask & 128 else mask
-    bank[index] = ((bank[index] & ~signed_mask) +
-                   (((value << shift) & 0xffffffff) & signed_mask)) & 255
+    bank[index] = ((bank[index] & ~signed_mask) + (((value << shift) & 0xFFFFFFFF) & signed_mask)) & 255
 
 
 def _remember(state, arena):
     """Native pointer advancement: compare shifted input, copy ORIGINAL16B."""
     for index, stored in enumerate(state["fragment_initializers"]):
         shifted = index * 16
-        if stored[0] == 0 or stored[:3] == bytes(arena[shifted:shifted + 3]):
+        if stored[0] == 0 or stored[:3] == bytes(arena[shifted : shifted + 3]):
             state["fragment_initializers"][index] = bytes(arena[:16])
             return
 
@@ -223,13 +228,13 @@ def _scan_clock(text):
             if separator == " ":
                 while position < len(text) and text[position] in " \t\r\n\v\f":
                     position += 1
-            elif text[position:position + 1] == separator:
+            elif text[position : position + 1] == separator:
                 position += 1
             else:
                 break
         while position < len(text) and text[position] in " \t\r\n\v\f":
             position += 1
-        match = re.match(r"[+-]?[0-9]+", text[position:position + width])
+        match = re.match(r"[+-]?[0-9]+", text[position : position + width])
         if match is None:
             break
         values[index] = int(match.group())
@@ -243,9 +248,8 @@ def _set_clock(runtime, text, timezone):
     year, month = divmod(year * 12 + month - 1, 12)
     cycles = (year - 1) // 400
     canonical_year = year - cycles * 400
-    days = ((datetime(canonical_year, month + 1, 1) - datetime(1970, 1, 1)).days
-            + cycles * 146097 + day - 1)
-    epoch = (days * 86400 + hour * 3600 + minute * 60 + second - timezone * 3600) & 0xffffffff
+    days = (datetime(canonical_year, month + 1, 1) - datetime(1970, 1, 1)).days + cycles * 146097 + day - 1
+    epoch = (days * 86400 + hour * 3600 + minute * 60 + second - timezone * 3600) & 0xFFFFFFFF
     runtime["clock_fields"] = fields
     runtime["clock_timezone"] = timezone
     runtime["clock_epoch_u32"] = epoch
@@ -256,28 +260,57 @@ def _set_clock(runtime, text, timezone):
 
 def _initial_state(index):
     size = _SOURCE_DATA[index]["scene_bytes"]
-    return {"raw_banks": {name: bytes(65) for name in ("91", "92", "93", "6A")},
-            "scene_flash": [b"\xff" * size for _ in range(20)],
-            "fragment_initializers": [bytes(16) for _ in range(5)],
-            "stack_work_readout": bytes(55), "legacy_reference_readout": bytes(65),
-            "synthetic_readouts": True,
-            "_runtime": {"sdk_version": "V3.5.M", "lock": 0, "online": 0,
-                         "activity": 0, "host_mac": "", "room_id": 0,
-                         "gnet_id": 0, "protocol_mode": 1, "login_flag": 0,
-                         "host_managed": 0, "network_reinitializations": 0,
-                         "reset_flags": 0, "raw91_refresh": 0,
-                         "link_dirty": 0, "report_requests": 0,
-                         "status_check": 0, "pending_words": {}, "status_bytes": [0] * 8,
-                         "raw_pending_bits": 0, "uart_events": [], "reserved82": 0,
-                         "frequency": 60, "frequency_frame": bytes(55),
-                         "city": "", "data_curve_frame": bytes(55), "data_curve": {},
-                         "flash_writes": [], "persist": {},
-                         "time": "2000-01-01 00:00:00", "clock_fields": [2000, 1, 1, 0, 0, 0],
-                         "clock_timezone": 0, "clock_epoch_u32": 946684800,
-                         "clock_updates": 0, "clock_abi": "declared scanf/calendar virtual primitive; not ROM execution",
-                         "heartbeat_byte": 0, "heartbeat_timer": None,
-                         "timer_commands": [], "tick_input": 0,
-                         "heartbeat_period_ms": 0, "sync": 0, "report_builder_requests": 0}}
+    return {
+        "raw_banks": {name: bytes(65) for name in ("91", "92", "93", "6A")},
+        "scene_flash": [b"\xff" * size for _ in range(20)],
+        "fragment_initializers": [bytes(16) for _ in range(5)],
+        "stack_work_readout": bytes(55),
+        "legacy_reference_readout": bytes(65),
+        "synthetic_readouts": True,
+        "_runtime": {
+            "sdk_version": "V3.5.M",
+            "lock": 0,
+            "online": 0,
+            "activity": 0,
+            "host_mac": "",
+            "room_id": 0,
+            "gnet_id": 0,
+            "protocol_mode": 1,
+            "login_flag": 0,
+            "host_managed": 0,
+            "network_reinitializations": 0,
+            "reset_flags": 0,
+            "raw91_refresh": 0,
+            "link_dirty": 0,
+            "report_requests": 0,
+            "status_check": 0,
+            "pending_words": {},
+            "status_bytes": [0] * 8,
+            "raw_pending_bits": 0,
+            "uart_events": [],
+            "reserved82": 0,
+            "frequency": 60,
+            "frequency_frame": bytes(55),
+            "city": "",
+            "data_curve_frame": bytes(55),
+            "data_curve": {},
+            "flash_writes": [],
+            "persist": {},
+            "time": "2000-01-01 00:00:00",
+            "clock_fields": [2000, 1, 1, 0, 0, 0],
+            "clock_timezone": 0,
+            "clock_epoch_u32": 946684800,
+            "clock_updates": 0,
+            "clock_abi": "declared scanf/calendar virtual primitive; not ROM execution",
+            "heartbeat_byte": 0,
+            "heartbeat_timer": None,
+            "timer_commands": [],
+            "tick_input": 0,
+            "heartbeat_period_ms": 0,
+            "sync": 0,
+            "report_builder_requests": 0,
+        },
+    }
 
 
 class LegacyWBController:
@@ -308,10 +341,12 @@ class LegacyWBController:
         for raw in state["raw_banks"].values():
             if type(raw) is not bytes or len(raw) != 65:
                 raise ValueError("legacy WB raw banks must each contain65 bytes")
-        for name, count, size in (("scene_flash", 20, self.source["scene_bytes"]),
-                                  ("fragment_initializers", 5, 16)):
-            if (not isinstance(state.get(name), list) or len(state[name]) != count
-                    or any(type(raw) is not bytes or len(raw) != size for raw in state[name])):
+        for name, count, size in (("scene_flash", 20, self.source["scene_bytes"]), ("fragment_initializers", 5, 16)):
+            if (
+                not isinstance(state.get(name), list)
+                or len(state[name]) != count
+                or any(type(raw) is not bytes or len(raw) != size for raw in state[name])
+            ):
                 raise ValueError("invalid legacy WB " + name)
         for name, size in (("stack_work_readout", 55), ("legacy_reference_readout", 65)):
             if type(state.get(name)) is not bytes or len(state[name]) != size:
@@ -329,8 +364,9 @@ class LegacyWBController:
             return _validate_outer({"t": "pack", "i": 2, "uid": 0, "pack": {}})
         selector = _valueint(_field(outer, "i", 0)) & 255
         uid = _valueint(_field(outer, "uid", 0))
-        return _validate_outer({"t": "pack", "i": selector, "uid": uid,
-                                "cid": "", "tcid": "", "pack": _field(outer, "pack", "")})
+        return _validate_outer(
+            {"t": "pack", "i": selector, "uid": uid, "cid": "", "tcid": "", "pack": _field(outer, "pack", "")}
+        )
 
     def advertise(self, device, outer=None):
         # This table's scan is INSIDE generic-key channel1, not plaintext scan.
@@ -352,11 +388,21 @@ class LegacyWBController:
     def _reply(self, device, runtime, inner, uid, flag):
         if runtime["activity"] >= 65536:
             runtime["activity"] = 0
-        return Reply({"t": "pack", "i": flag, "uid": _signed(uid),
-                      "cid": device.mac, "msgId": _signed(runtime["activity"]),
-                      "pack": "", "tcid": runtime["host_mac"]}, inner,
-                     self.generic_key if flag else device.key, CODEC,
-                     destination_port=5000)
+        return Reply(
+            {
+                "t": "pack",
+                "i": flag,
+                "uid": _signed(uid),
+                "cid": device.mac,
+                "msgId": _signed(runtime["activity"]),
+                "pack": "",
+                "tcid": runtime["host_mac"],
+            },
+            inner,
+            self.generic_key if flag else device.key,
+            CODEC,
+            destination_port=5000,
+        )
 
     def _proactive(self, device, runtime, inner, *, increment=False, reset=False):
         """Immediate UBindok callees, not an authored periodic lifecycle."""
@@ -364,20 +410,23 @@ class LegacyWBController:
             self._activity(runtime)
         if reset and runtime["activity"] >= 65536:
             runtime["activity"] = 0
-        return Reply({"t": "pack", "i": 0, "msgId": _signed(runtime["activity"]),
-                      "cid": device.mac, "tcid": runtime["host_mac"]},
-                     inner, device.key, CODEC, destination_port=5000)
+        return Reply(
+            {"t": "pack", "i": 0, "msgId": _signed(runtime["activity"]), "cid": device.mac, "tcid": runtime["host_mac"]},
+            inner,
+            device.key,
+            CODEC,
+            destination_port=5000,
+        )
 
     @staticmethod
     def _activity(runtime):
-        runtime["activity"] = (runtime["activity"] + 1) & 0xffffffff
+        runtime["activity"] = (runtime["activity"] + 1) & 0xFFFFFFFF
 
     def _heartbeat(self, runtime):
         self._activity(runtime)
         runtime["heartbeat_byte"] = 0
         if runtime["heartbeat_timer"] is None:
-            runtime["heartbeat_timer"] = {"name": "heart_beat_response", "interval": 61000,
-                                           "autoreload": 1, "id": 0}
+            runtime["heartbeat_timer"] = {"name": "heart_beat_response", "interval": 61000, "autoreload": 1, "id": 0}
             runtime["timer_commands"].append((1, runtime["tick_input"]))
         else:
             runtime["timer_commands"].append((2, runtime["tick_input"]))
@@ -391,8 +440,13 @@ class LegacyWBController:
         if self.source_index == 35 or runtime["room_id"] != room:
             runtime["room_id"] = room
             runtime["persist"]["GnetgroupID"] = room
-        if (reinitialize and self.source_index == 24 and runtime["gnet_id"]
-                and runtime["protocol_mode"] == 1 and not runtime["login_flag"]):
+        if (
+            reinitialize
+            and self.source_index == 24
+            and runtime["gnet_id"]
+            and runtime["protocol_mode"] == 1
+            and not runtime["login_flag"]
+        ):
             runtime["login_flag"] = 1
             runtime["persist"]["Gnet"] = 1
             runtime["network_reinitializations"] += 1
@@ -407,22 +461,29 @@ class LegacyWBController:
             if objects:
                 if not isinstance(entry, dict):
                     raise InvalidPacket("legacy WB object fragment would dereference an invalid JSON pointer")
-                for name, offset, width in (("cmd_type", 0, 1), ("byte", 1, 1),
-                                            ("mask", 2, 1), ("value", 4, 4), ("initval", 8, 4)):
+                for name, offset, width in (
+                    ("cmd_type", 0, 1),
+                    ("byte", 1, 1),
+                    ("mask", 2, 1),
+                    ("value", 4, 4),
+                    ("initval", 8, 4),
+                ):
                     value = _field(entry, name)
                     if value is not _MISSING:
-                        arena[offset:offset + width] = (_valueint(value) & ((1 << (8 * width)) - 1)).to_bytes(width, "little")
+                        arena[offset : offset + width] = (_valueint(value) & ((1 << (8 * width)) - 1)).to_bytes(
+                            width, "little"
+                        )
                 remember = _field(entry, "initval") is not _MISSING
             else:
                 if not isinstance(entry, list) or len(entry) < 4:
                     raise InvalidPacket("legacy WB tuple fragment would dereference a missing child")
                 for offset in range(3):
                     arena[offset] = _valueint(entry[offset]) & 255
-                value = _valueint(entry[3]) & 0xffffffff
+                value = _valueint(entry[3]) & 0xFFFFFFFF
                 arena[4:8] = value.to_bytes(4, "little")
                 remember = (len(entry) & 255) == 5
                 if remember:
-                    arena[8:12] = (_valueint(entry[4]) & 0xffffffff).to_bytes(4, "little")
+                    arena[8:12] = (_valueint(entry[4]) & 0xFFFFFFFF).to_bytes(4, "little")
             if scene_id == 2:
                 arena[4:8] = (int(int.from_bytes(arena[4:8], "little") == 0)).to_bytes(4, "little")
             if remember:
@@ -451,7 +512,7 @@ class LegacyWBController:
         for entry in fragments:
             if not isinstance(entry, list):
                 raise InvalidPacket("legacy WB prepass requires tuple arrays")
-            for nested in entry[5:len(entry) & 255] if (len(entry) & 255) > 5 else ():
+            for nested in entry[5 : len(entry) & 255] if (len(entry) & 255) > 5 else ():
                 if not isinstance(nested, list) or len(nested) > 4:
                     raise InvalidPacket("legacy WB nested prepass would overflow four-byte scratch")
                 scratch = bytearray(4)
@@ -459,22 +520,25 @@ class LegacyWBController:
                     scratch[index] = _valueint(value) & 255
                 target = _bounded_index(scratch[0] + 3, 65)
                 source = _bounded_index(scratch[2] + 3, 65)
-                banks["91"][target] = ((banks["91"][target] & ~scratch[1]) +
-                                       (reference[source] & scratch[3])) & 255
+                banks["91"][target] = ((banks["91"][target] & ~scratch[1]) + (reference[source] & scratch[3])) & 255
 
     def _scene_write(self, runtime):
-        runtime["flash_writes"].append({"offset": 0x1f3000 if self.source_index == 24 else 0x201000,
-                                        "erase_bytes": 4096,
-                                        "write_bytes": 20 * self.source["scene_bytes"]})
+        runtime["flash_writes"].append(
+            {
+                "offset": 0x1F3000 if self.source_index == 24 else 0x201000,
+                "erase_bytes": 4096,
+                "write_bytes": 20 * self.source["scene_bytes"],
+            }
+        )
 
     def _populate_scene(self, state, inner, slot, *, fragments=True):
         record = bytearray(state["scene_flash"][slot])
         size, id_offset = self.source["scene_frame_bytes"], self.source["scene_id_offset"]
-        scene_id = int.from_bytes(record[id_offset:id_offset + 4], "little")
+        scene_id = int.from_bytes(record[id_offset : id_offset + 4], "little")
         ascii_buffer = bytearray(128)
         banks = {}
         for index, name in enumerate(("91", "92", "93")):
-            bank = bytearray(record[index * size:(index + 1) * size])
+            bank = bytearray(record[index * size : (index + 1) * size])
             if _default_copy(ascii_buffer, _field(inner, "hex" + name)):
                 bank[:] = bytes(size)
                 _decode_base64_into(ascii_buffer, bank)
@@ -487,7 +551,7 @@ class LegacyWBController:
             arena = bytearray(16) + ascii_buffer
             self._fragments(state, fragment, arena, banks, scene_id=scene_id)
         for index, name in enumerate(("91", "92", "93")):
-            record[index * size:(index + 1) * size] = banks[name]
+            record[index * size : (index + 1) * size] = banks[name]
         state["scene_flash"][slot] = bytes(record)
 
     def _scene(self, state, inner, scene_id):
@@ -495,12 +559,12 @@ class LegacyWBController:
         if self.source_index == 24 and not runtime["gnet_id"]:
             return 501
         id_offset = self.source["scene_id_offset"]
-        ids = [int.from_bytes(raw[id_offset:id_offset + 4], "little") for raw in state["scene_flash"]]
+        ids = [int.from_bytes(raw[id_offset : id_offset + 4], "little") for raw in state["scene_flash"]]
         operation = _valueint(_field(inner, "operType", 0)) & 255
         if self.source_index == 24 and scene_id == 1 and operation == 1:
             if 1 in ids:
                 return None
-            slot = next((i for i, value in enumerate(ids) if value in (0, 0xffffffff)), None)
+            slot = next((i for i, value in enumerate(ids) if value in (0, 0xFFFFFFFF)), None)
             if slot is None:
                 return None
         elif operation == 1:
@@ -508,7 +572,7 @@ class LegacyWBController:
                 return None
             slot = next((i for i, value in enumerate(ids) if value == scene_id), None)
             if slot is None:
-                slot = next((i for i, value in enumerate(ids) if value in (0, 0xffffffff)), None)
+                slot = next((i for i, value in enumerate(ids) if value in (0, 0xFFFFFFFF)), None)
             if slot is None:
                 return 501
         elif operation in (0, 2):
@@ -524,14 +588,14 @@ class LegacyWBController:
             return None
         newly_created = ids[slot] != scene_id
         record = bytearray(state["scene_flash"][slot])
-        record[id_offset:id_offset + 4] = scene_id.to_bytes(4, "little")
+        record[id_offset : id_offset + 4] = scene_id.to_bytes(4, "little")
         state["scene_flash"][slot] = bytes(record)
         self._populate_scene(state, inner, slot)
         if newly_created and scene_id == 1:
-            fallback = next((i for i, value in enumerate(ids) if i != slot and value == 0xffffffff), None)
+            fallback = next((i for i, value in enumerate(ids) if i != slot and value == 0xFFFFFFFF), None)
             if fallback is not None:
                 record = bytearray(state["scene_flash"][fallback])
-                record[id_offset:id_offset + 4] = (2).to_bytes(4, "little")
+                record[id_offset : id_offset + 4] = (2).to_bytes(4, "little")
                 state["scene_flash"][fallback] = bytes(record)
                 self._populate_scene(state, inner, fallback)
         self._scene_write(runtime)
@@ -542,7 +606,7 @@ class LegacyWBController:
         self._room(runtime, inner, reinitialize=True)
         scene = _field(inner, "sceneId")
         if scene is not _MISSING:
-            code = self._scene(state, inner, _valueint(scene) & 0xffffffff)
+            code = self._scene(state, inner, _valueint(scene) & 0xFFFFFFFF)
             response = {"t": "res", "r": 200}
             if code is not None:
                 response["code"] = code
@@ -559,8 +623,7 @@ class LegacyWBController:
         for name in ("91", "92", "93", "6A"):
             if not _default_copy(ascii_buffer, _field(inner, "hex" + name)):
                 continue
-            retain = name == "91" and banks[name][3] == 0x91 and (
-                self.source_index == 35 or runtime["raw91_refresh"] != 1)
+            retain = name == "91" and banks[name][3] == 0x91 and (self.source_index == 35 or runtime["raw91_refresh"] != 1)
             if not retain:
                 if name == "91" and self.source_index == 24:
                     runtime["raw91_refresh"] = 0
@@ -583,7 +646,7 @@ class LegacyWBController:
                 count = low[2] + 3
                 if count > 28:
                     raise InvalidPacket("legacy WB clock frame would overrun32-byte scratch")
-                arena[:count] = low[4:4 + count]
+                arena[:count] = low[4 : 4 + count]
                 _set_clock(runtime, _cstring(arena[:32]).decode("ascii", errors="replace"), 0)
                 ascii_buffer[:] = bytes(128)
                 runtime["report_requests"] += 1
@@ -607,7 +670,7 @@ class LegacyWBController:
                         runtime["frequency_frame"] = bytes(updated)
                         runtime["persist"]["RepotrFreq"] = bytes(updated)
                     runtime["frequency"] = frequency
-                    runtime["pending_words"][8] = 0x405a
+                    runtime["pending_words"][8] = 0x405A
                 dirty = True
             elif name == "6D":
                 low = bytearray(55)
@@ -616,7 +679,7 @@ class LegacyWBController:
                 count = max(0, low[2] - 2)
                 if count > 51:
                     raise InvalidPacket("legacy WB city frame would read beyond55-byte scratch")
-                arena[:count] = low[4:4 + count]
+                arena[:count] = low[4 : 4 + count]
                 city_bytes = _cstring(arena[:55])
                 if len(city_bytes) >= 50:
                     raise InvalidPacket("legacy WB city strcpy would exceed50-byte storage")
@@ -626,7 +689,7 @@ class LegacyWBController:
             else:
                 arena[:55] = bytes(55)
                 _decode_base64_into(ascii_buffer, memoryview(arena)[:55])
-                if arena[:2] == b"~~" and arena[3] == 0x6e:
+                if arena[:2] == b"~~" and arena[3] == 0x6E:
                     length, count = arena[2] + 2, arena[21]
                     if length > 55 or 22 + count * 6 > 55:
                         raise InvalidPacket("legacy WB DataCurve would cross its55-byte source frame")
@@ -638,13 +701,23 @@ class LegacyWBController:
                         runtime["persist"]["DataCurve"] = bytes(updated)
                     records = []
                     for index in range(count):
-                        raw = arena[22 + index * 6:28 + index * 6]
-                        records.append({"byte0": raw[1], "byte1": raw[2], "byte2": raw[3],
-                                        "word4": int.from_bytes(raw[4:6], "big"), "byte6": raw[0]})
-                    runtime["data_curve"] = {"bytes286_289": list(arena[4:8]),
-                                             "bytes28b_28d": list(arena[8:11]),
-                                             "words27c_284": [int.from_bytes(arena[i:i + 2], "big") for i in range(11, 21, 2)],
-                                             "count": count, "records": records}
+                        raw = arena[22 + index * 6 : 28 + index * 6]
+                        records.append(
+                            {
+                                "byte0": raw[1],
+                                "byte1": raw[2],
+                                "byte2": raw[3],
+                                "word4": int.from_bytes(raw[4:6], "big"),
+                                "byte6": raw[0],
+                            }
+                        )
+                    runtime["data_curve"] = {
+                        "bytes286_289": list(arena[4:8]),
+                        "bytes28b_28d": list(arena[8:11]),
+                        "words27c_284": [int.from_bytes(arena[i : i + 2], "big") for i in range(11, 21, 2)],
+                        "count": count,
+                        "records": records,
+                    }
                     if arena[4] == 1 and arena[5] == 1 and arena[6]:
                         runtime["pending_words"][28 if self.source_index == 24 else 20] = 0x4000 + arena[6]
                 dirty = True
@@ -679,9 +752,14 @@ class LegacyWBController:
         if operation == "scan":
             if runtime["online"] and _valueint(_field(inner, "allRange", 0)) != 1:
                 return None
-            result = {"t": "UBind", "mid": self.mid, "ver": runtime["sdk_version"],
-                      "devkey": device.key.split(b"\0", 1)[0].decode("latin1"),
-                      "hid": self.source["hid"], "lock": runtime["lock"]}
+            result = {
+                "t": "UBind",
+                "mid": self.mid,
+                "ver": runtime["sdk_version"],
+                "devkey": device.key.split(b"\0", 1)[0].decode("latin1"),
+                "hid": self.source["hid"],
+                "lock": runtime["lock"],
+            }
             if self.source_index == 24:
                 result["scene"] = int(runtime["online"] == 0)
             self._activity(runtime)
@@ -723,11 +801,16 @@ class LegacyWBController:
             runtime["online"] = 1
             proactive.append(self._proactive(device, runtime, {"t": "Utm"}, reset=True))
             if self.source_index == 24:
-                proactive.append(self._proactive(
-                    device, runtime, {"t": "getLoginInfo", "loginInfo": ["GnetID"],
-                                      "curGnetID": runtime["gnet_id"]}, increment=True))
+                proactive.append(
+                    self._proactive(
+                        device,
+                        runtime,
+                        {"t": "getLoginInfo", "loginInfo": ["GnetID"], "curGnetID": runtime["gnet_id"]},
+                        increment=True,
+                    )
+                )
             runtime["heartbeat_period_ms"] = 60000
-            runtime["status_bytes"][7] = 0x4f
+            runtime["status_bytes"][7] = 0x4F
             self._heartbeat(runtime)
             runtime["report_requests"] += 1
             self._activity(runtime)
@@ -767,8 +850,7 @@ class LegacyWBController:
         return None
 
     def handle_from(self, device, outer, addr):
-        if (not isinstance(addr, (tuple, list)) or len(addr) < 2
-                or type(addr[1]) is not int or addr[1] != 5001):
+        if not isinstance(addr, (tuple, list)) or len(addr) < 2 or type(addr[1]) is not int or addr[1] != 5001:
             raise InvalidPacket("legacy WB UDP request source port must be5001")
         return self.handle(device, outer)
 
@@ -800,19 +882,29 @@ def make_middle_wb_legacy_profile(source_index, mid, *, factory_key):
     """Bind one exact source to explicit MCU MID and8-u16 factory-key readout."""
     if source_index not in _SOURCE_DATA:
         raise ValueError("legacy WB source must be24 or35")
-    if (type(mid) is not str or re.fullmatch(r"[0-9a-f]{1,8}", mid) is None
-            or not int(mid, 16) or format(int(mid, 16), "x") != mid):
+    if (
+        type(mid) is not str
+        or re.fullmatch(r"[0-9a-f]{1,8}", mid) is None
+        or not int(mid, 16)
+        or format(int(mid, 16), "x") != mid
+    ):
         raise ValueError("legacy WB MID must be its nonzero canonical UART0x44 %x output")
     if type(factory_key) is not bytes or len(factory_key) != 16:
         raise ValueError("legacy WB factory-key readout must be exactly16 bytes")
     source = _SOURCE_DATA[source_index]
-    return Profile(id=f"sim-middle-wb-legacy-{source['sha256'][:8]}-{mid}", mids=(mid,),
-                   hid=source["hid"], source_sha256=source["sha256"],
-                   initial_state=_initial_state(source_index),
-                   handler=LegacyWBController(source_index, mid, factory_key),
-                   max_request_bytes=1536)
+    return Profile(
+        id=f"sim-middle-wb-legacy-{source['sha256'][:8]}-{mid}",
+        mids=(mid,),
+        hid=source["hid"],
+        source_sha256=source["sha256"],
+        initial_state=_initial_state(source_index),
+        handler=LegacyWBController(source_index, mid, factory_key),
+        max_request_bytes=1536,
+    )
 
 
 # Chosen virtual UART/factory inputs, NEVER physical or compiled fallback keys.
-PROFILES = (make_middle_wb_legacy_profile(24, "10001", factory_key=b"WB24-key-preset1"),
-            make_middle_wb_legacy_profile(35, "10001", factory_key=b"WB35-key-preset1"))
+PROFILES = (
+    make_middle_wb_legacy_profile(24, "10001", factory_key=b"WB24-key-preset1"),
+    make_middle_wb_legacy_profile(35, "10001", factory_key=b"WB35-key-preset1"),
+)

@@ -13,25 +13,42 @@ from gree_emulator.wire import InvalidPacket, encode_reply
 
 
 def unit():
-    return load_config({"devices": [{"id": "h", "profile": "sim-w04h-v3.55",
-                                    "mid": "10001", "mac": "020000000001",
-                                    "name": "H controller", "room_c": 25}]})[2][0]
+    return load_config(
+        {
+            "devices": [
+                {
+                    "id": "h",
+                    "profile": "sim-w04h-v3.55",
+                    "mid": "10001",
+                    "mac": "020000000001",
+                    "name": "H controller",
+                    "room_c": 25,
+                }
+            ]
+        }
+    )[2][0]
 
 
 def exchange(device, inner):
     payload = AES.new(device.key, AES.MODE_ECB).encrypt(pad(json.dumps(inner).encode(), 16))
-    reply, = device.profile.handler.handle(device, {
-        "t": "pack", "tcid": device.mac, "cid": "app", "uid": 7, "i": 0,
-        "pack": base64.b64encode(payload).decode(),
-    })
+    (reply,) = device.profile.handler.handle(
+        device,
+        {
+            "t": "pack",
+            "tcid": device.mac,
+            "cid": "app",
+            "uid": 7,
+            "i": 0,
+            "pack": base64.b64encode(payload).decode(),
+        },
+    )
     outer = json.loads(encode_reply(reply))
     return json.loads(unpad(AES.new(device.key, AES.MODE_ECB).decrypt(base64.b64decode(outer["pack"])), 16))
 
 
 def test_raw_cache_wraps_instead_of_applying_ac_ranges_and_keeps_duplicates():
     device = unit()
-    ack = exchange(device, {"t": "cmd", "opt": ["ElcP", "ElcP", "NoD", "lock"],
-                            "p": [65537, -1, 65538, 65539]})
+    ack = exchange(device, {"t": "cmd", "opt": ["ElcP", "ElcP", "NoD", "lock"], "p": [65537, -1, 65538, 65539]})
     assert ack["p"] == [1, 65535, 2, 3]
     assert exchange(device, {"t": "status", "cols": ["ElcP", "NoD", "lock", "ElcP"]})["dat"] == [65535, 2, 3, 65535]
 
@@ -62,7 +79,7 @@ def test_invalid_metadata_batch_does_not_apply_raw_prefix_or_advance():
     assert (device.state, device.last_step, device.room_c) == before
 
 
-@pytest.mark.parametrize("value,expected", [(10 ** 400, 65535), (-(10 ** 400), 0)])
+@pytest.mark.parametrize("value,expected", [(10**400, 65535), (-(10**400), 0)])
 def test_large_json_integer_saturates_without_float_overflow(value, expected):
     device = unit()
     assert exchange(device, {"t": "cmd", "opt": ["ElcP"], "p": [value]})["p"] == [expected]

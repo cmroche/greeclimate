@@ -24,13 +24,11 @@ def authenticated(plain, *, key=KEY, nonce=NONCE, aad=AAD):
     cipher = AES.new(key, AES.MODE_GCM, nonce=nonce, mac_len=16)
     cipher.update(aad)
     encrypted, tag = cipher.encrypt_and_digest(plain)
-    return {"pack": base64.b64encode(encrypted).decode("ascii"),
-            "tag": base64.b64encode(tag).decode("ascii")}
+    return {"pack": base64.b64encode(encrypted).decode("ascii"), "tag": base64.b64encode(tag).decode("ascii")}
 
 
 def fixed_packet():
-    return {"pack": base64.b64encode(CIPHERTEXT).decode("ascii"),
-            "tag": base64.b64encode(TAG).decode("ascii")}
+    return {"pack": base64.b64encode(CIPHERTEXT).decode("ascii"), "tag": base64.b64encode(TAG).decode("ascii")}
 
 
 def test_fixed_authenticated_ciphertext_and_reply_vector():
@@ -42,11 +40,14 @@ def test_fixed_authenticated_ciphertext_and_reply_vector():
     assert outer == {"t": "pack", "i": 0}
 
 
-@pytest.mark.parametrize("plain,inner", [
-    (b'{"t":"12345678"}', {"t": "12345678"}),
-    (PLAIN, {"t": "status", "name": "Büro"}),
-    (b'{}', {}),
-])
+@pytest.mark.parametrize(
+    "plain,inner",
+    [
+        (b'{"t":"12345678"}', {"t": "12345678"}),
+        (PLAIN, {"t": "status", "name": "Büro"}),
+        (b"{}", {}),
+    ],
+)
 def test_gcm_has_no_padding_and_preserves_utf8(plain, inner):
     packet = authenticated(plain)
     assert len(base64.b64decode(packet["pack"])) == len(plain)
@@ -124,14 +125,29 @@ def test_truncated_extended_or_plaintext_payload(payload):
         decode_pack(packet, KEY, "aes-gcm")
 
 
-@pytest.mark.parametrize("plain", [
-    b"", b"\xff", b"[]", b"null", b'"status"', b'{"t":',
-    b'{"t":"status"}{}', b'{"t":"status","t":"cmd"}',
-    b'{"nested":{"x":1,"x":2}}', b'{"x":NaN}', b'{"x":Infinity}',
-    b'{"x":-Infinity}', b'{"x":1e999}', b'{"x":"\\ud800"}',
-    b'{"\\udfff":1}', b'{"x":["\\ud800"]}',
-    b'{"t":"status"}\0', pad(b'{"t":"status"}', 16),
-])
+@pytest.mark.parametrize(
+    "plain",
+    [
+        b"",
+        b"\xff",
+        b"[]",
+        b"null",
+        b'"status"',
+        b'{"t":',
+        b'{"t":"status"}{}',
+        b'{"t":"status","t":"cmd"}',
+        b'{"nested":{"x":1,"x":2}}',
+        b'{"x":NaN}',
+        b'{"x":Infinity}',
+        b'{"x":-Infinity}',
+        b'{"x":1e999}',
+        b'{"x":"\\ud800"}',
+        b'{"\\udfff":1}',
+        b'{"x":["\\ud800"]}',
+        b'{"t":"status"}\0',
+        pad(b'{"t":"status"}', 16),
+    ],
+)
 def test_authenticated_json_stays_strict(plain):
     with pytest.raises(InvalidPacket):
         decode_pack(authenticated(plain), KEY, "aes-gcm")

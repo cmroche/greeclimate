@@ -22,8 +22,7 @@ from tests.test_emulator import peer_packet
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("initial", [{}, {"hid": "362001065279+U-WB05RT13V1.20.bin"}],
-                         ids=["no-status", "hid-only"])
+@pytest.mark.parametrize("initial", [{}, {"hid": "362001065279+U-WB05RT13V1.20.bin"}], ids=["no-status", "hid-only"])
 async def test_issue_120_unknown_units_leave_other_commands_intact(initial):
     async with recovery_session(device_type=AirConditionerDevice) as (device, _, queue, _):
         await recovery_receive(queue, device.device_cipher)  # Initial status request.
@@ -44,10 +43,13 @@ async def test_issue_120_unknown_units_leave_other_commands_intact(initial):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("units,target,expected", [
-    (0, 20, {"SetTem": 20, "TemRec": 0, "TemUn": 0}),
-    (1, 72, {"SetTem": 22, "TemRec": 1, "TemUn": 1}),
-])
+@pytest.mark.parametrize(
+    "units,target,expected",
+    [
+        (0, 20, {"SetTem": 20, "TemRec": 0, "TemUn": 0}),
+        (1, 72, {"SetTem": 22, "TemRec": 1, "TemUn": 1}),
+    ],
+)
 async def test_issue_120_explicit_units_allow_setpoint_before_status(units, target, expected):
     async with recovery_session(device_type=AirConditionerDevice) as (device, _, queue, _):
         await recovery_receive(queue, device.device_cipher)
@@ -59,11 +61,37 @@ async def test_issue_120_explicit_units_allow_setpoint_before_status(units, targ
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mid", [
-    "3019", "10001", "10002", "11000", "11001", "11010", "13000", "13806", "828214",
-    "10014", "10015", "10016", "10017", "11f00", "11f01", "11f02", "11f03",
-    "10f05", "10011", "6049", "604a", "604b", "604c", "605c", "608f", "6092",
-])
+@pytest.mark.parametrize(
+    "mid",
+    [
+        "3019",
+        "10001",
+        "10002",
+        "11000",
+        "11001",
+        "11010",
+        "13000",
+        "13806",
+        "828214",
+        "10014",
+        "10015",
+        "10016",
+        "10017",
+        "11f00",
+        "11f01",
+        "11f02",
+        "11f03",
+        "10f05",
+        "10011",
+        "6049",
+        "604a",
+        "604b",
+        "604c",
+        "605c",
+        "608f",
+        "6092",
+    ],
+)
 async def test_mid_swing_state_refreshes_without_commands(mid):
     from tests.test_device import recovery_negotiate
 
@@ -78,12 +106,21 @@ async def test_mid_swing_state_refreshes_without_commands(mid):
                 request, _ = await recovery_receive(queue, device.device_cipher)
                 state = {
                     "hid": "362001065280+U-WB05RT11V1.44.bin",
-                    "SwingLfRig": horizontal, "SwUpDn": vertical,
+                    "SwingLfRig": horizontal,
+                    "SwUpDn": vertical,
                 }
                 reply = {name: state[name] for name in request["cols"] if name in state}
-                peer.sendto(recovery_packet({
-                    "t": "dat", "cols": list(reply), "dat": list(reply.values()),
-                }, device.device_cipher), addr)
+                peer.sendto(
+                    recovery_packet(
+                        {
+                            "t": "dat",
+                            "cols": list(reply),
+                            "dat": list(reply.values()),
+                        },
+                        device.device_cipher,
+                    ),
+                    addr,
+                )
                 await asyncio.wait_for(events.get(), 2)
                 assert device.get_property("SwingLfRig") == horizontal
                 assert device.get_property("SwUpDn") == vertical
@@ -113,24 +150,41 @@ async def test_issue_243_switches_refresh_without_toggling(mid):
     async with udp_peer() as (peer, queue):
         host, port = peer.get_extra_info("sockname")
         device_type = Device if mid == "3027" else AirConditionerDevice
-        device = device_type(DeviceInfo(
-            host, port, "020000000001", "issue243", mid=mid,
-        ))
+        device = device_type(
+            DeviceInfo(
+                host,
+                port,
+                "020000000001",
+                "issue243",
+                mid=mid,
+            )
+        )
         events = asyncio.Queue()
         device.add_handler(Response.DATA, events.put_nowait)
         state = {
             "hid": "362001065280+U-WB05RT11V1.44.bin",
-            "Lig": 1, "Blo": 0, "Quiet": 2,
-            "Air": 0, "Health": 1,
+            "Lig": 1,
+            "Blo": 0,
+            "Quiet": 2,
+            "Air": 0,
+            "Health": 1,
         }
         try:
             addr = await recovery_negotiate(device, peer, queue)
             for light, xfan, quiet, air, health in ((1, 0, 2, 0, 1), (0, 1, 0, 3, 0)):
                 request, _ = await recovery_receive(queue, device.device_cipher)
                 reply = {name: state[name] for name in request["cols"] if name in state}
-                peer.sendto(recovery_packet({
-                    "t": "dat", "cols": list(reply), "dat": list(reply.values()),
-                }, device.device_cipher), addr)
+                peer.sendto(
+                    recovery_packet(
+                        {
+                            "t": "dat",
+                            "cols": list(reply),
+                            "dat": list(reply.values()),
+                        },
+                        device.device_cipher,
+                    ),
+                    addr,
+                )
                 await asyncio.wait_for(events.get(), 2)
                 assert device.get_property("Blo") == xfan
                 assert device.get_property("Lig") == (None if mid == "3018" else light)
@@ -159,10 +213,23 @@ async def test_issue_243_switches_refresh_without_toggling(mid):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mid", [
-    "10014", "10015", "10016", "10017", "11f00", "11f01", "11f02", "11f03",
-    "10f05", "10010", "10011", "11011",
-])
+@pytest.mark.parametrize(
+    "mid",
+    [
+        "10014",
+        "10015",
+        "10016",
+        "10017",
+        "11f00",
+        "11f01",
+        "11f02",
+        "11f03",
+        "10f05",
+        "10010",
+        "10011",
+        "11011",
+    ],
+)
 @pytest.mark.parametrize("cipher_type", [CipherV1, CipherV2])
 async def test_mid_poll_refreshes_temperature_encoding_and_controls(mid, cipher_type):
     from tests.test_device import recovery_negotiate
@@ -174,29 +241,51 @@ async def test_mid_poll_refreshes_temperature_encoding_and_controls(mid, cipher_
         device.add_handler(Response.DATA, events.put_nowait)
         try:
             addr = await recovery_negotiate(device, peer, queue, cipher_type())
-            for step, (raw, bit, units, target, requested, expected) in enumerate((
-                (24, 0, 0, 24, 25, {"SetTem": 25, "TemRec": 0, "TemUn": 0}),
-                (22, 1, 1, 72, 74, {"SetTem": 23, "TemRec": 1, "TemUn": 1}),
-                (26, 0, 0, 26, 25, {"SetTem": 25, "TemRec": 0, "TemUn": 0}),
-            )):
+            for step, (raw, bit, units, target, requested, expected) in enumerate(
+                (
+                    (24, 0, 0, 24, 25, {"SetTem": 25, "TemRec": 0, "TemUn": 0}),
+                    (22, 1, 1, 72, 74, {"SetTem": 23, "TemRec": 1, "TemUn": 1}),
+                    (26, 0, 0, 26, 25, {"SetTem": 25, "TemRec": 0, "TemUn": 0}),
+                )
+            ):
                 enabled = step % 2
                 state = {
                     "hid": "362001064973+U-W04NV19.bin",
-                    "Pow": 1, "Mod": 1, "SetTem": raw, "TemRec": bit, "TemUn": units,
-                    "TemSen": 65, "WdSpd": 1 + enabled,
-                    "Lig": 1 - enabled, "Blo": enabled, "Air": 3 * enabled,
-                    "Health": 1 - enabled, "Quiet": 2 * enabled,
-                    "SwhSlp": enabled, "SlpMod": enabled, "Tur": enabled,
-                    "StHt": enabled, "SvSt": enabled,
-                    "SwingLfRig": 1 + enabled, "SwUpDn": 4 + enabled,
+                    "Pow": 1,
+                    "Mod": 1,
+                    "SetTem": raw,
+                    "TemRec": bit,
+                    "TemUn": units,
+                    "TemSen": 65,
+                    "WdSpd": 1 + enabled,
+                    "Lig": 1 - enabled,
+                    "Blo": enabled,
+                    "Air": 3 * enabled,
+                    "Health": 1 - enabled,
+                    "Quiet": 2 * enabled,
+                    "SwhSlp": enabled,
+                    "SlpMod": enabled,
+                    "Tur": enabled,
+                    "StHt": enabled,
+                    "SvSt": enabled,
+                    "SwingLfRig": 1 + enabled,
+                    "SwUpDn": 4 + enabled,
                 }
                 poll, _ = await recovery_receive(queue, device.device_cipher)
                 assert poll["t"] == "status"
                 assert ("hid" in poll["cols"]) is (step == 0)
                 reply = {name: state[name] for name in poll["cols"] if name in state}
-                peer.sendto(recovery_packet({
-                    "t": "dat", "cols": list(reply), "dat": list(reply.values()),
-                }, device.device_cipher), addr)
+                peer.sendto(
+                    recovery_packet(
+                        {
+                            "t": "dat",
+                            "cols": list(reply),
+                            "dat": list(reply.values()),
+                        },
+                        device.device_cipher,
+                    ),
+                    addr,
+                )
                 await asyncio.wait_for(events.get(), 2)
 
                 assert device.target_temperature == target
@@ -240,10 +329,17 @@ async def test_issue_251_buzzer_commands_follow_reported_firmware_version():
             ("+U-WB05RT11V1.17.bin", {"Buzzer_ON_OFF": 1}, {}),
         ]
         for suffix, muted, audible in transitions:
-            peer.sendto(recovery_packet({
-                "t": "dat", "cols": ["hid"],
-                "dat": ["362001065280" + suffix],
-            }, device.device_cipher), addr)
+            peer.sendto(
+                recovery_packet(
+                    {
+                        "t": "dat",
+                        "cols": ["hid"],
+                        "dat": ["362001065280" + suffix],
+                    },
+                    device.device_cipher,
+                ),
+                addr,
+            )
             await asyncio.wait_for(events.get(), 2)
             assert device.capabilities["buzzer_control"] is (True if muted or audible else None)
             for enabled, expected in ((False, muted), (True, audible)):
@@ -253,7 +349,8 @@ async def test_issue_251_buzzer_commands_follow_reported_firmware_version():
                 request, _ = await recovery_receive(queue, device.device_cipher)
                 assert request["t"] == "cmd"
                 assert dict(zip(request["opt"], request["p"])) == {
-                    "Pow": int(enabled), **expected,
+                    "Pow": int(enabled),
+                    **expected,
                 }
 
 
@@ -289,14 +386,16 @@ async def test_delayed_w04nv7_hid_preserves_temperature(device_type, delayed_hid
     assert device.hid == hid
     assert device.raw_properties["TemSen"] == 28
 
+
 """Tests for issue 72"""
+
 
 @pytest.mark.asyncio
 async def test_issue_87_quiet_should_set_2():
     """Check that quiet mode uses 2 instead of 1"""
     from tests.test_device import generate_device_mock_async
 
-    mock_v3_state = { "Quiet": 2 }
+    mock_v3_state = {"Quiet": 2}
     device = await generate_device_mock_async()
 
     assert device.get_property(Props.QUIET) is None
@@ -313,11 +412,14 @@ async def test_issue_87_quiet_should_set_2():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("response,packet", [
-    (Response.DATA, {"t": "dat", "cols": ["Pow"], "dat": [1]}),
-    (Response.RESULT, {"t": "res", "opt": ["Pow"], "val": [1]}),
-    (Response.RESULT, {"t": "res", "opt": ["Pow"], "p": [1]}),
-])
+@pytest.mark.parametrize(
+    "response,packet",
+    [
+        (Response.DATA, {"t": "dat", "cols": ["Pow"], "dat": [1]}),
+        (Response.RESULT, {"t": "res", "opt": ["Pow"], "val": [1]}),
+        (Response.RESULT, {"t": "res", "opt": ["Pow"], "p": [1]}),
+    ],
+)
 async def test_issue_146_late_report_does_not_replace_pending_command(response, packet):
     async with recovery_session(device_type=AirConditionerDevice) as (device, peer, queue, addr):
         await recovery_receive(queue, device.device_cipher)
@@ -338,7 +440,6 @@ async def test_issue_146_late_report_does_not_replace_pending_command(response, 
         assert dict(zip(command["opt"], command["p"])) == {"Pow": 0}
         await device.push_state_update()
         assert queue.empty()
-
 
 
 @pytest.mark.asyncio
@@ -373,7 +474,6 @@ async def test_issue_146_changes_during_send_reach_next_command(newer):
             if not task.done():
                 task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-
 
 
 @pytest.mark.asyncio
@@ -412,24 +512,24 @@ async def test_issue_146_interrupted_send_retains_intent(cancelled):
             await asyncio.gather(task, return_exceptions=True)
 
 
-
 @pytest.mark.asyncio
-@pytest.mark.parametrize("response,value_key", [
-    (Response.DATA, "dat"),
-    (Response.RESULT, "val"),
-    (Response.RESULT, "p"),
-])
-@pytest.mark.parametrize("initial,target,expected", [
-    ({"SetTem": 24, "TemRec": 0, "TemUn": 0}, 25,
-     {"SetTem": 25, "TemRec": 0, "TemUn": 0}),
-    ({"SetTem": 22, "TemRec": 1, "TemUn": 1}, 74,
-     {"SetTem": 23, "TemRec": 1, "TemUn": 1}),
-    ({"SetTem": 23, "TemRec": 0, "TemUn": 1}, 74,
-     {"SetTem": 23, "TemRec": 1, "TemUn": 1}),
-])
-async def test_issue_146_late_report_preserves_temperature_tuple(
-    response, value_key, initial, target, expected
-):
+@pytest.mark.parametrize(
+    "response,value_key",
+    [
+        (Response.DATA, "dat"),
+        (Response.RESULT, "val"),
+        (Response.RESULT, "p"),
+    ],
+)
+@pytest.mark.parametrize(
+    "initial,target,expected",
+    [
+        ({"SetTem": 24, "TemRec": 0, "TemUn": 0}, 25, {"SetTem": 25, "TemRec": 0, "TemUn": 0}),
+        ({"SetTem": 22, "TemRec": 1, "TemUn": 1}, 74, {"SetTem": 23, "TemRec": 1, "TemUn": 1}),
+        ({"SetTem": 23, "TemRec": 0, "TemUn": 1}, 74, {"SetTem": 23, "TemRec": 1, "TemUn": 1}),
+    ],
+)
+async def test_issue_146_late_report_preserves_temperature_tuple(response, value_key, initial, target, expected):
     async with recovery_session(device_type=AirConditionerDevice) as (device, peer, queue, addr):
         await recovery_receive(queue, device.device_cipher)
         device.handle_state_update(**initial)
@@ -442,11 +542,17 @@ async def test_issue_146_late_report_preserves_temperature_tuple(
             "TemRec": 1 - initial["TemRec"],
             "TemUn": 1 - initial["TemUn"],
         }
-        peer.sendto(recovery_packet({
-            "t": response.value,
-            "cols" if response is Response.DATA else "opt": list(reported),
-            value_key: list(reported.values()),
-        }, device.device_cipher), addr)
+        peer.sendto(
+            recovery_packet(
+                {
+                    "t": response.value,
+                    "cols" if response is Response.DATA else "opt": list(reported),
+                    value_key: list(reported.values()),
+                },
+                device.device_cipher,
+            ),
+            addr,
+        )
         assert await asyncio.wait_for(events.get(), 2) == reported
         assert device.raw_properties == reported
         assert device.get_property(Props.TEMP_SET) == reported["SetTem"]
@@ -460,12 +566,14 @@ async def test_issue_146_late_report_preserves_temperature_tuple(
         assert queue.empty()
 
 
-
 @pytest.mark.asyncio
-@pytest.mark.parametrize("initial,target", [
-    ({"SetTem": 24, "TemRec": 0, "TemUn": 0}, 24),
-    ({"SetTem": 23, "TemRec": 0, "TemUn": 1}, 73),
-])
+@pytest.mark.parametrize(
+    "initial,target",
+    [
+        ({"SetTem": 24, "TemRec": 0, "TemUn": 0}, 24),
+        ({"SetTem": 23, "TemRec": 0, "TemUn": 1}, 73),
+    ],
+)
 async def test_issue_146_temperature_noop_and_standalone_units(initial, target):
     async with recovery_session(device_type=AirConditionerDevice) as (device, peer, queue, addr):
         await recovery_receive(queue, device.device_cipher)
@@ -487,18 +595,16 @@ async def test_issue_146_temperature_noop_and_standalone_units(initial, target):
         assert queue.empty()
 
 
-
 @pytest.mark.asyncio
-@pytest.mark.parametrize("initial,first_target,newer_target,newer_units,expected", [
-    ({"SetTem": 24, "TemRec": 0, "TemUn": 0}, 25, 26, None,
-     {"SetTem": 26, "TemRec": 0, "TemUn": 0}),
-    ({"SetTem": 22, "TemRec": 1, "TemUn": 1}, 73, 74, None,
-     {"SetTem": 23, "TemRec": 1, "TemUn": 1}),
-    ({"SetTem": 23, "TemRec": 0, "TemUn": 1}, 74, 75, None,
-     {"SetTem": 24, "TemRec": 0, "TemUn": 1}),
-    ({"SetTem": 24, "TemRec": 0, "TemUn": 0}, 25, None, 1,
-     {"SetTem": 25, "TemRec": 0, "TemUn": 1}),
-])
+@pytest.mark.parametrize(
+    "initial,first_target,newer_target,newer_units,expected",
+    [
+        ({"SetTem": 24, "TemRec": 0, "TemUn": 0}, 25, 26, None, {"SetTem": 26, "TemRec": 0, "TemUn": 0}),
+        ({"SetTem": 22, "TemRec": 1, "TemUn": 1}, 73, 74, None, {"SetTem": 23, "TemRec": 1, "TemUn": 1}),
+        ({"SetTem": 23, "TemRec": 0, "TemUn": 1}, 74, 75, None, {"SetTem": 24, "TemRec": 0, "TemUn": 1}),
+        ({"SetTem": 24, "TemRec": 0, "TemUn": 0}, 25, None, 1, {"SetTem": 25, "TemRec": 0, "TemUn": 1}),
+    ],
+)
 async def test_issue_146_newer_temperature_tuple_survives_awaiting_send(
     initial, first_target, newer_target, newer_units, expected
 ):
@@ -516,9 +622,17 @@ async def test_issue_146_newer_temperature_tuple_survives_awaiting_send(
             assert dict(zip(command["opt"], command["p"])) == first
             assert not task.done()
             reported = {"SetTem": 20, "TemRec": 1, "TemUn": initial["TemUn"]}
-            peer.sendto(recovery_packet({
-                "t": "dat", "cols": list(reported), "dat": list(reported.values()),
-            }, device.device_cipher), addr)
+            peer.sendto(
+                recovery_packet(
+                    {
+                        "t": "dat",
+                        "cols": list(reported),
+                        "dat": list(reported.values()),
+                    },
+                    device.device_cipher,
+                ),
+                addr,
+            )
             assert await asyncio.wait_for(events.get(), 2) == reported
             assert device.raw_properties == reported
             if newer_units is not None:
@@ -538,7 +652,6 @@ async def test_issue_146_newer_temperature_tuple_survives_awaiting_send(
             if not task.done():
                 task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-
 
 
 @pytest.mark.asyncio
@@ -564,9 +677,17 @@ async def test_issue_146_interrupted_temperature_send_retains_tuple(cancelled):
             with pytest.raises(asyncio.CancelledError if cancelled else DeviceTimeoutError):
                 await task
             reported = {"SetTem": 26, "TemRec": 0, "TemUn": 0}
-            peer.sendto(recovery_packet({
-                "t": "res", "opt": list(reported), "val": list(reported.values()),
-            }, device.device_cipher), addr)
+            peer.sendto(
+                recovery_packet(
+                    {
+                        "t": "res",
+                        "opt": list(reported),
+                        "val": list(reported.values()),
+                    },
+                    device.device_cipher,
+                ),
+                addr,
+            )
             assert await asyncio.wait_for(events.get(), 2) == reported
             device.resume_writing()
             device._timeout = 1
@@ -581,7 +702,6 @@ async def test_issue_146_interrupted_temperature_send_retains_tuple(cancelled):
             if not task.done():
                 task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-
 
 
 @pytest.mark.asyncio
@@ -600,9 +720,7 @@ async def test_issue_214_invalid_bind_and_unknown_reply_preserve_receive_session
     protocol.add_handler(Response.BIND_OK, bindings.put_nowait)
     try:
         async with udp_peer() as (peer, _):
-            await loop.create_datagram_endpoint(
-                lambda: protocol, remote_addr=peer.get_extra_info("sockname")
-            )
+            await loop.create_datagram_endpoint(lambda: protocol, remote_addr=peer.get_extra_info("sockname"))
             endpoint = protocol._transport.get_extra_info("sockname")
             peer.sendto(peer_packet({}, reply, key), endpoint)
             peer.sendto(peer_packet({}, {"t": "dat", "cols": ["Pow"], "dat": [1]}, key), endpoint)
@@ -623,7 +741,7 @@ async def test_issue_214_invalid_bind_and_unknown_reply_preserve_receive_session
 
 @pytest.fixture
 def issue_210_cipher_v2():
-    return CipherV2(b'ThisIsASecretKey')
+    return CipherV2(b"ThisIsASecretKey")
 
 
 @pytest.fixture
@@ -660,14 +778,29 @@ def test_issue_210_v2_rejects_modified_ciphertext_that_remains_valid_json(issue_
         cipher_v2.decrypt(base64.b64encode(modified).decode(), tag)
 
 
-@pytest.mark.parametrize("payload,response,expected", [
-    ({"t": "dat", "cols": ["Pow"], "dat": [1]}, Response.DATA, {"Pow": 1}),
-    ({"t": "bindok", "key": "synthetic-key1"}, Response.BIND_OK, "synthetic-key1"),
-])
-@pytest.mark.parametrize("mutation", [
-    "ciphertext", "tag", "missing", "null", "empty", "malformed",
-    "invalid-alphabet", "short", "number", "list", "object",
-])
+@pytest.mark.parametrize(
+    "payload,response,expected",
+    [
+        ({"t": "dat", "cols": ["Pow"], "dat": [1]}, Response.DATA, {"Pow": 1}),
+        ({"t": "bindok", "key": "synthetic-key1"}, Response.BIND_OK, "synthetic-key1"),
+    ],
+)
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "ciphertext",
+        "tag",
+        "missing",
+        "null",
+        "empty",
+        "malformed",
+        "invalid-alphabet",
+        "short",
+        "number",
+        "list",
+        "object",
+    ],
+)
 def test_issue_210_v2_unauthenticated_packets_never_reach_handlers(payload, response, expected, mutation):
     protocol = DeviceProtocol2()
     protocol.device_cipher = CipherV2(b"0123456789abcdef")
@@ -686,13 +819,17 @@ def test_issue_210_v2_unauthenticated_packets_never_reach_handlers(payload, resp
         del invalid["tag"]
     else:
         invalid["tag"] = {
-            "null": None, "empty": "", "malformed": "%%%",
-            "invalid-alphabet": "!" + tag, "short": "YQ==",
-            "number": 17, "list": [], "object": {},
+            "null": None,
+            "empty": "",
+            "malformed": "%%%",
+            "invalid-alphabet": "!" + tag,
+            "short": "YQ==",
+            "number": 17,
+            "list": [],
+            "object": {},
         }[mutation]
 
-    with patch.object(protocol, "handle_state_update") as state, \
-            patch.object(protocol, "handle_device_bound") as bound:
+    with patch.object(protocol, "handle_state_update") as state, patch.object(protocol, "handle_device_bound") as bound:
         protocol.datagram_received(json.dumps(invalid).encode(), ("192.0.2.1", 7000))
         state.assert_not_called()
         bound.assert_not_called()
@@ -726,10 +863,7 @@ async def test_issue_210_discovery_v2_fallback_rejects_unauthenticated_replies()
         dict(valid, tag=base64.b64encode(modified_tag).decode()),
         {"pack": valid["pack"]},
     ]
-    invalid += [
-        dict(valid, tag=tag)
-        for tag in (None, "", "%%%", "!" + valid["tag"], "YQ==", 17, [], {})
-    ]
+    invalid += [dict(valid, tag=tag) for tag in (None, "", "%%%", "!" + valid["tag"], "YQ==", 17, [], {})]
     try:
         for packet in invalid:
             discovery.datagram_received(json.dumps(packet).encode(), ("192.0.2.1", 7000))

@@ -1,4 +1,5 @@
 """Literal original-instruction expectations; no source-probe dependency at runtime."""
+
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -116,17 +117,27 @@ def test_original_case_insensitive_json_member_lookup():
     assert handle_timer(DEVICE, state, {"t": []}) is None
 
 
-@pytest.mark.parametrize("values", [
-    {"name": "x" * 20}, {"name": "\0"}, {"name": "é" * 10},
-    {"week": [0] * 8}, {"week": [True]}, {"week": [1 << 31]},
-    {"cmd": []}, {"cmd": [{"opt": [], "p": [1]}]},
-    {"cmd": [{"opt": ["Pow"], "mac": ["a"] * 11, "p": [1]}]},
-    {"cmd": [{"opt": ["Pow"], "p": [1] * 31}]},
-    {"cmd": [{"opt": ["Pow"], "p": [True]}]},
-    {"cmd": [{"opt": ["Pow"], "mac": [5], "p": [1]}]},
-    {"cmd": [{"opt": ["Pow"], "p": [1]}] * 11},
-    {"enable": True}, {"hr": 1.5}, {"tz": "0"},
-])
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"name": "x" * 20},
+        {"name": "\0"},
+        {"name": "é" * 10},
+        {"week": [0] * 8},
+        {"week": [True]},
+        {"week": [1 << 31]},
+        {"cmd": []},
+        {"cmd": [{"opt": [], "p": [1]}]},
+        {"cmd": [{"opt": ["Pow"], "mac": ["a"] * 11, "p": [1]}]},
+        {"cmd": [{"opt": ["Pow"], "p": [1] * 31}]},
+        {"cmd": [{"opt": ["Pow"], "p": [True]}]},
+        {"cmd": [{"opt": ["Pow"], "mac": [5], "p": [1]}]},
+        {"cmd": [{"opt": ["Pow"], "p": [1]}] * 11},
+        {"enable": True},
+        {"hr": 1.5},
+        {"tz": "0"},
+    ],
+)
 def test_unsafe_parser_shapes_reject_atomically(values):
     state = {"_clock": CLOCK}
     store(state)
@@ -136,12 +147,15 @@ def test_unsafe_parser_shapes_reject_atomically(values):
     assert state == before
 
 
-@pytest.mark.parametrize("command", [
-    [{"mac": ["a", "b"], "opt": ["Pow"], "p": [1]}],
-    [{"mac": ["longer"], "opt": ["Pow"], "p": [1]}],
-    [{"mac": ["a"], "opt": ["SetTem"], "p": [1]}],
-    [{"mac": ["a"], "opt": ["Pow"], "p": [1]}] * 2,
-])
+@pytest.mark.parametrize(
+    "command",
+    [
+        [{"mac": ["a", "b"], "opt": ["Pow"], "p": [1]}],
+        [{"mac": ["longer"], "opt": ["Pow"], "p": [1]}],
+        [{"mac": ["a"], "opt": ["SetTem"], "p": [1]}],
+        [{"mac": ["a"], "opt": ["Pow"], "p": [1]}] * 2,
+    ],
+)
 def test_native_replacement_allocation_growth_rejects_before_mutation(command):
     state = {}
     store(state, cmd=[{"mac": ["a"], "opt": ["Pow"], "p": [0x12345678]}])
@@ -172,7 +186,7 @@ def test_clock_threshold_and_explicit_time_refresh():
     assert state["_timers"][0]["_remaining"] == 0
     assert advance(DEVICE, state, 0, 1000) == []
     assert state["_timers"][0]["enable"] == 0
-    refresh_clock(state, 0x5b03b45b)
+    refresh_clock(state, 0x5B03B45B)
     assert state["_timers"][0]["_remaining"] == 0
     assert not state["_timer_clock_valid"]
     refresh_clock(state, CLOCK)

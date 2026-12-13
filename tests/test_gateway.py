@@ -1,4 +1,5 @@
 """Public gateway behavior against an independently framed encrypted UDP peer."""
+
 import asyncio
 from contextlib import asynccontextmanager
 
@@ -39,10 +40,8 @@ class GatewayPeer:
         return decoded
 
     def reply(self, inner, outer=None, generic=False):
-        envelope = {"t": "pack", "cid": ROOT, "tcid": "app", "i": 0,
-                    "uid": self.outer.get("uid", 0), **(outer or {})}
-        self.transport.sendto(peer_packet(envelope, inner,
-                              b"a3K8Bx%2r8Y7#xDh" if generic else KEY.encode()), self.addr)
+        envelope = {"t": "pack", "cid": ROOT, "tcid": "app", "i": 0, "uid": self.outer.get("uid", 0), **(outer or {})}
+        self.transport.sendto(peer_packet(envelope, inner, b"a3K8Bx%2r8Y7#xDh" if generic else KEY.encode()), self.addr)
 
     async def assert_inventory_pending(self, task):
         callbacks = asyncio.Queue()
@@ -72,15 +71,23 @@ class GatewayPeer:
         assert inner["t"] == "subDev" and inner["mac"] == ROOT
         assert outer["tcid"] == ROOT and outer["cid"] == "app" and outer["i"] == 0
         self.offsets.append(inner["i"])
-        self.reply({"t": "subList", "mac": ROOT, "r": 200,
-                    "c": len(rows) if count is None else count,
-                    "i": inner["i"] if offset is None else offset, "list": rows, **fields})
+        self.reply(
+            {
+                "t": "subList",
+                "mac": ROOT,
+                "r": 200,
+                "c": len(rows) if count is None else count,
+                "i": inner["i"] if offset is None else offset,
+                "list": rows,
+                **fields,
+            }
+        )
         return request
 
     async def enumerate(self, rows):
         task = asyncio.create_task(self.gateway.get_sub_devices())
         for offset in range(0, max(1, len(rows)), 5):
-            await self.page(rows[offset:offset + 5], len(rows))
+            await self.page(rows[offset : offset + 5], len(rows))
         return await asyncio.wait_for(task, 2)
 
 
@@ -98,8 +105,7 @@ async def gateway_peer(hid=HID, bind=True, bind_timeout=1):
             children = gateway.children
             gateway.close()
             await asyncio.wait_for(gateway._transport_closed.wait(), 2)
-            await asyncio.gather(*gateway.tasks, *(task for child in children for task in child.tasks),
-                                 return_exceptions=True)
+            await asyncio.gather(*gateway.tasks, *(task for child in children for task in child.tasks), return_exceptions=True)
 
 
 @pytest.mark.parametrize("count", [0, 1, 5, 6, 7, 10, 11, 255])
@@ -111,10 +117,11 @@ async def test_public_enumeration_boundaries_and_single_session(count):
         assert 256 not in peer.offsets and len(peer.sources) == 1
         assert gateway.device_key == KEY
         assert gateway.children == tuple(children)
-        assert all(child.gateway is gateway and child.ready.is_set() and not child.has_valid_state
-                   for child in children)
-        assert all(child.device_info.ip == gateway.device_info.ip and
-                   child.device_info.port == gateway.device_info.port for child in children)
+        assert all(child.gateway is gateway and child.ready.is_set() and not child.has_valid_state for child in children)
+        assert all(
+            child.device_info.ip == gateway.device_info.ip and child.device_info.port == gateway.device_info.port
+            for child in children
+        )
         assert all(all(value is None for value in child.capabilities.values()) for child in children)
         again = await peer.enumerate(records(count))
         assert all(left is right for left, right in zip(children, again))
@@ -122,25 +129,38 @@ async def test_public_enumeration_boundaries_and_single_session(count):
 
 
 async def test_raw_slot_offsets_full_ids_optional_fields_and_unknown_mid():
-    rows = [{"mac": "AB123456000001", "mid": "unknown"},
-            {"mac": "ab123456000001", "mid": "unknown"},
-            {"mac": ROOT}, {"mac": "bad"}, {"mac": "ab123456000002", "name": None},
-            {"mac": "ff654321000001", "mid": "608f", "lock": []},
-            {"mac": "ab123456000003", "mid": "605c", "model": None}]
+    rows = [
+        {"mac": "AB123456000001", "mid": "unknown"},
+        {"mac": "ab123456000001", "mid": "unknown"},
+        {"mac": ROOT},
+        {"mac": "bad"},
+        {"mac": "ab123456000002", "name": None},
+        {"mac": "ff654321000001", "mid": "608f", "lock": []},
+        {"mac": "ab123456000003", "mid": "605c", "model": None},
+    ]
     async with gateway_peer() as (gateway, peer):
         children = await peer.enumerate(rows)
         assert peer.offsets == [0, 5]
         assert [child.device_info.mac for child in children] == [
-            "AB123456000001", "ab123456000002", "ff654321000001", "ab123456000003"]
+            "AB123456000001",
+            "ab123456000002",
+            "ff654321000001",
+            "ab123456000003",
+        ]
         assert children[0].device_info.mid == "unknown"
         assert children[0].device_info.name == "AB123456000001"
         assert children[1].device_info.mid is None
 
 
-@pytest.mark.parametrize("second", [
-    {"c": 7, "list": []}, {"c": 6, "list": records(1)},
-    {"c": 7, "list": records(6)}, {"c": 256, "list": records(2)},
-])
+@pytest.mark.parametrize(
+    "second",
+    [
+        {"c": 7, "list": []},
+        {"c": 6, "list": records(1)},
+        {"c": 7, "list": records(6)},
+        {"c": 256, "list": records(2)},
+    ],
+)
 async def test_contradictory_pages_fail_without_losing_prefix(second):
     async with gateway_peer() as (gateway, peer):
         task = asyncio.create_task(gateway.get_sub_devices())
@@ -177,20 +197,26 @@ async def test_missing_page_times_out_and_empty_inventory_preserves_cache():
         assert gateway.children == cached
 
 
-@pytest.mark.parametrize("fields", [
-    {"r": 500}, {"r": True}, {"c": True}, {"i": True}, {"c": "1"},
-    {"list": {}}, {"i": 5},
-])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"r": 500},
+        {"r": True},
+        {"c": True},
+        {"i": True},
+        {"c": "1"},
+        {"list": {}},
+        {"i": 5},
+    ],
+)
 async def test_malformed_or_unrelated_page_does_not_complete_waiter(fields):
     async with gateway_peer() as (gateway, peer):
         task = asyncio.create_task(gateway.get_sub_devices())
         await peer.receive()
-        peer.reply({"t": "subList", "mac": ROOT, "r": 200, "i": 0,
-                    "c": 1, "list": records(1), **fields})
+        peer.reply({"t": "subList", "mac": ROOT, "r": 200, "i": 0, "c": 1, "list": records(1), **fields})
         await peer.assert_inventory_pending(task)
         assert gateway.children == ()
-        peer.reply({"t": "SUBLIST", "mac": ROOT, "r": 200, "i": 0,
-                    "c": 1, "list": records(1)})
+        peer.reply({"t": "SUBLIST", "mac": ROOT, "r": 200, "i": 0, "c": 1, "list": records(1)})
         assert len(await task) == 1
 
 
@@ -201,7 +227,7 @@ async def test_inventory_uid_is_source_echoed_monotonic_and_stale_reply_is_ignor
         task = asyncio.create_task(gateway.get_sub_devices())
         request = await peer.receive()
         uid = request["outer"]["uid"]
-        assert type(uid) is int and 0 < uid <= 0x7fffffff
+        assert type(uid) is int and 0 < uid <= 0x7FFFFFFF
         payload = {"t": "subList", "r": 200, "i": 0, "c": 1, "list": rows}
         peer.reply(payload, {"uid": uid + 1})
         await peer.assert_inventory_pending(task)
@@ -217,10 +243,19 @@ async def test_inventory_uid_is_source_echoed_monotonic_and_stale_reply_is_ignor
         assert (await task)[0] is first
 
 
-@pytest.mark.parametrize("change", [
-    "missing-uid", "negative-uid", "overflow-uid", "bool-uid",
-    "root", "mac", "tcid", "selector",
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "missing-uid",
+        "negative-uid",
+        "overflow-uid",
+        "bool-uid",
+        "root",
+        "mac",
+        "tcid",
+        "selector",
+    ],
+)
 async def test_inventory_rejects_untrusted_transaction_envelopes(change):
     async with gateway_peer() as (gateway, peer):
         task = asyncio.create_task(gateway.get_sub_devices())
@@ -229,10 +264,9 @@ async def test_inventory_rejects_untrusted_transaction_envelopes(change):
         assert request["outer"]["cid"] == "app"
         assert request["outer"]["tcid"] == ROOT and request["outer"]["i"] == 0
         uid = request["outer"]["uid"]
-        assert type(uid) is int and 0 < uid <= 0x7fffffff
+        assert type(uid) is int and 0 < uid <= 0x7FFFFFFF
         outer = {"t": "pack", "cid": ROOT, "tcid": "app", "i": 0, "uid": uid}
-        inner = {"t": "subList", "mac": ROOT, "r": 200, "i": 0,
-                 "c": 1, "list": records(2)[1:]}
+        inner = {"t": "subList", "mac": ROOT, "r": 200, "i": 0, "c": 1, "list": records(2)[1:]}
         if change == "missing-uid":
             outer.pop("uid")
         elif change == "negative-uid":
@@ -257,12 +291,25 @@ async def test_inventory_rejects_untrusted_transaction_envelopes(change):
         assert [child.device_info.mac for child in children] == ["ab123456000000"]
 
 
-@pytest.mark.parametrize("code", [
-    "362001061433", "362001067012", "362001066326", "362001066380", "362001065634",
-])
-@pytest.mark.parametrize("suffix", [
-    "", "+arbitrary-module", "+OTHER(MTK)V999.0.bin", "+U-W06AV30.binextra",
-])
+@pytest.mark.parametrize(
+    "code",
+    [
+        "362001061433",
+        "362001067012",
+        "362001066326",
+        "362001066380",
+        "362001065634",
+    ],
+)
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "",
+        "+arbitrary-module",
+        "+OTHER(MTK)V999.0.bin",
+        "+U-W06AV30.binextra",
+    ],
+)
 async def test_reported_firmware_code_selects_inventory_dialect(code, suffix):
     async with gateway_peer(code + suffix) as (gateway, peer):
         rows = [{"mac": ROOT + "00", "mid": "6400"}] if code == "362001065634" else records(1)
@@ -272,10 +319,15 @@ async def test_reported_firmware_code_selects_inventory_dialect(code, suffix):
         assert gateway.hid == code + suffix
 
 
-@pytest.mark.parametrize("hid", [
-    "999999999999+U-W06AV30.bin", "redacted+U-WB05BRV1.10.bin",
-    "362001065279+U-WB05RT13V1.64.bin", "362001000762+U-CS532AE(LT)V3.33.bin",
-])
+@pytest.mark.parametrize(
+    "hid",
+    [
+        "999999999999+U-W06AV30.bin",
+        "redacted+U-WB05BRV1.10.bin",
+        "362001065279+U-WB05RT13V1.64.bin",
+        "362001000762+U-CS532AE(LT)V3.33.bin",
+    ],
+)
 async def test_unknown_or_non_gateway_firmware_code_rejects_inventory(hid):
     async with gateway_peer(hid) as (gateway, peer):
         with pytest.raises(ValueError, match="unsupported|Unsupported|qualif"):
@@ -305,9 +357,19 @@ async def test_only_validated_root_data_qualifies_hid():
         assert len(await task) == 1
 
 
-@pytest.mark.parametrize("change", [
-    "peer", "root", "mac", "selector", "length", "columns", "values", "column-name",
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "peer",
+        "root",
+        "mac",
+        "selector",
+        "length",
+        "columns",
+        "values",
+        "column-name",
+    ],
+)
 async def test_root_metadata_rejects_untrusted_data_before_qualification(change):
     async with gateway_peer(bind=False) as (gateway, peer):
         await peer.bind(report=False)
@@ -360,8 +422,9 @@ async def test_stable_cache_metadata_refresh_and_mid_replacement():
 async def deliver(peer, child, response="dat", values=None, outer=None, **fields):
     values = {"Pow": 0, "Mod": 1, "SetTem": 24} if values is None else values
     columns, data = ("cols", "dat") if response == "dat" else ("opt", "p")
-    peer.reply({"t": response, "mac": child.device_info.mac,
-                columns: list(values), data: list(values.values()), **fields}, outer)
+    peer.reply(
+        {"t": response, "mac": child.device_info.mac, columns: list(values), data: list(values.values()), **fields}, outer
+    )
     await asyncio.sleep(0.01)
 
 
@@ -386,8 +449,13 @@ async def test_public_child_status_raw_controls_and_independent_result_data():
         assert first.get_property("Pow") == 0 and first.get_property("SetTem") == 24
         await first.push_state_update()
         request = await peer.receive()
-        assert request["inner"] == {"t": "cmd", "mac": ROOT, "sub": first.device_info.mac,
-                                    "opt": ["Mod", "SetTem", "Pow"], "p": [2, 22, 1]}
+        assert request["inner"] == {
+            "t": "cmd",
+            "mac": ROOT,
+            "sub": first.device_info.mac,
+            "opt": ["Mod", "SetTem", "Pow"],
+            "p": [2, 22, 1],
+        }
         await deliver(peer, first, "res", {"Mod": 2, "SetTem": 22, "Pow": 1})
         assert await results.get() == {"Mod": 2, "SetTem": 22, "Pow": 1}
         assert first.get_property("Pow") == 0 and second.raw_properties == {}
@@ -477,8 +545,7 @@ async def test_child_routing_rejects_untrusted_envelopes(change):
 
 
 @pytest.mark.parametrize("response", ["dat", "res"])
-@pytest.mark.parametrize("names,values", [(["Pow", "Mod"], [1]), ("Pow", [1]),
-                                          (["Pow"], "1"), ([None], [1])])
+@pytest.mark.parametrize("names,values", [(["Pow", "Mod"], [1]), ("Pow", [1]), (["Pow"], "1"), ([None], [1])])
 async def test_malformed_arrays_do_not_mutate_child(response, names, values):
     async with gateway_peer() as (gateway, peer):
         child = (await peer.enumerate(records(1)))[0]
@@ -558,8 +625,7 @@ async def test_child_version_and_dirty_intent_are_instance_local():
         assert second_command["sub"] == second.device_info.mac and second_command["p"] == [0]
         assert first.get_property("Pow") == 0 and second.get_property("Pow") == 1
         await first.request_version()
-        assert (await peer.receive())["inner"] == {
-            "t": "status", "mac": first.device_info.mac, "cols": ["hid"]}
+        assert (await peer.receive())["inner"] == {"t": "status", "mac": first.device_info.mac, "cols": ["hid"]}
         await deliver(peer, first, values={"hid": "362001065279+U-WB05RT13V1.64.bin"})
         assert first.hid == "362001065279+U-WB05RT13V1.64.bin"
         assert gateway.hid == HID and gateway.ready.is_set() and first.ready.is_set()

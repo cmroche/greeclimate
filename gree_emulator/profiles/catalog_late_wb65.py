@@ -20,34 +20,114 @@ MAX_DATAGRAM = 1460
 _INT_MIN, _INT_MAX = -(1 << 31), (1 << 31) - 1
 
 # V1.05 retains the original tuple; the two later images replace these four slots.
-V2_NUMERIC = (*VR_NUMERIC[:203], "OutEnvTem", "InEvaTem", "CompressorTem",
-              "CompressorFqy", *VR_NUMERIC[207:])
+V2_NUMERIC = (*VR_NUMERIC[:203], "OutEnvTem", "InEvaTem", "CompressorTem", "CompressorFqy", *VR_NUMERIC[207:])
 V105_NUMERIC = VR_NUMERIC
 
-_GETTERS = frozenset((
-    "name", "lock", "AutoUpdate", "time", "host", "hid", "BtHid", "mid", "MOta",
-    "bc", "DevID", "MafIdf", "AppTimer", "MidType", "BleON", "Mesh", "Meshota",
-    "SubOnline", "Proaddr", "Random", "Unbind", "Subcount", "Meshid", "lat", "lon",
-    "ReportClientID", "Onoff", "ModelType", "vender", "mac", "ver", "rssi",
-))
+_GETTERS = frozenset(
+    (
+        "name",
+        "lock",
+        "AutoUpdate",
+        "time",
+        "host",
+        "hid",
+        "BtHid",
+        "mid",
+        "MOta",
+        "bc",
+        "DevID",
+        "MafIdf",
+        "AppTimer",
+        "MidType",
+        "BleON",
+        "Mesh",
+        "Meshota",
+        "SubOnline",
+        "Proaddr",
+        "Random",
+        "Unbind",
+        "Subcount",
+        "Meshid",
+        "lat",
+        "lon",
+        "ReportClientID",
+        "Onoff",
+        "ModelType",
+        "vender",
+        "mac",
+        "ver",
+        "rssi",
+    )
+)
 _GETTERS_V2 = _GETTERS | {"FaultDisplay"}
-_NO_VALUE = frozenset((
-    "BtHid", "MOta", "DevID", "MafIdf", "MidType", "Meshota", "Subcount",
-    "ReportClientID", "Onoff",
-))
-_SETTERS = frozenset((
-    "time", "BleON", "Mesh", "Unbind", "Meshid", "host", "lat", "lon",
-    "ReportClientID", "Onoff", "ModelType", "AppTimer",
-))
-_COMMAND_STRING_NAMES = frozenset((
-    "time", "name", "lock", "AutoUpdate", "host", "hid", "mid", "bc", "DevID",
-    "MafIdf", "AppTimer", "MidType", "BleON", "Mesh", "Unbind", "Meshid", "lat",
-    "lon", "ReportClientID", "Onoff", "ModelType",
-))
+_NO_VALUE = frozenset(
+    (
+        "BtHid",
+        "MOta",
+        "DevID",
+        "MafIdf",
+        "MidType",
+        "Meshota",
+        "Subcount",
+        "ReportClientID",
+        "Onoff",
+    )
+)
+_SETTERS = frozenset(
+    (
+        "time",
+        "BleON",
+        "Mesh",
+        "Unbind",
+        "Meshid",
+        "host",
+        "lat",
+        "lon",
+        "ReportClientID",
+        "Onoff",
+        "ModelType",
+        "AppTimer",
+    )
+)
+_COMMAND_STRING_NAMES = frozenset(
+    (
+        "time",
+        "name",
+        "lock",
+        "AutoUpdate",
+        "host",
+        "hid",
+        "mid",
+        "bc",
+        "DevID",
+        "MafIdf",
+        "AppTimer",
+        "MidType",
+        "BleON",
+        "Mesh",
+        "Unbind",
+        "Meshid",
+        "lat",
+        "lon",
+        "ReportClientID",
+        "Onoff",
+        "ModelType",
+    )
+)
 
-_OPERATION_TABLE = frozenset((
-    "bind", "status", "cmd", "upgrade", "setT", "queryT", "deleteT", "updateT", "dump",
-))
+_OPERATION_TABLE = frozenset(
+    (
+        "bind",
+        "status",
+        "cmd",
+        "upgrade",
+        "setT",
+        "queryT",
+        "deleteT",
+        "updateT",
+        "dump",
+    )
+)
 _V2_OPERATION_TABLE = _OPERATION_TABLE | {"binCmd"}
 
 
@@ -66,7 +146,7 @@ def _decimal_prefix(token):
     match = re.match(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", token)
     if match is None:
         raise InvalidPacket("WB65 numeric parser found no decimal prefix")
-    prefix = token[:match.end()]
+    prefix = token[: match.end()]
     negative = prefix.startswith("-")
     digits = prefix[1:] if negative else prefix
     whole, _, fraction = digits.partition(".")
@@ -78,8 +158,6 @@ def _decimal_prefix(token):
         value += int(digit) * place
         place *= 0.1
     return (-value if negative else value), match.end()
-
-
 
 
 def _int32(value):
@@ -129,9 +207,8 @@ def _b64(value, capacity, *, text_capacity=1024, trim=True):
     groups, remainder = divmod(len(source), 4)
     for index in range(groups):
         offset = index * 4
-        a, b, c, d = (values.get(byte, 0) for byte in source[offset:offset + 4])
-        output.extend((a << 2 | b >> 4, (b & 15) << 4 | c >> 2,
-                       (c & 3) << 6 | d))
+        a, b, c, d = (values.get(byte, 0) for byte in source[offset : offset + 4])
+        output.extend((a << 2 | b >> 4, (b & 15) << 4 | c >> 2, (c & 3) << 6 | d))
     if remainder == 3:
         offset = groups * 4
         a, b, c = (values.get(byte, 0) for byte in source[offset:])
@@ -155,9 +232,8 @@ def _unpack(device, outer, index):
     runtime = device.state.get("_wb65vr")
     # The native callback leaves this destination uncleared; GCM reads 16 bytes regardless of decode length.
     tag_buffer = bytearray(runtime["tag_buffer"] if runtime is not None else bytes(64))
-    tag_buffer[:len(tag)] = tag
-    cipher = AES.new(device.key if index == 0 else GCM_KEY, AES.MODE_GCM,
-                     nonce=NONCE, mac_len=16)
+    tag_buffer[: len(tag)] = tag
+    cipher = AES.new(device.key if index == 0 else GCM_KEY, AES.MODE_GCM, nonce=NONCE, mac_len=16)
     cipher.update(AAD)
     try:
         plain = cipher.decrypt_and_verify(ciphertext, bytes(tag_buffer[:16]))
@@ -171,9 +247,9 @@ def _reply(device, inner, index, uid, *, discovery=False):
         codec, key, index = "aes-ecb-pkcs7", ECB_KEY, 1
     else:
         codec, key = "aes-gcm", (device.key if index == 0 else GCM_KEY)
-    reply = Reply({"t": "pack", "i": index, "uid": uid,
-                   "cid": device.mac, "tcid": ""}, inner, key, codec,
-                  trailing_newline=False)
+    reply = Reply(
+        {"t": "pack", "i": index, "uid": uid, "cid": device.mac, "tcid": ""}, inner, key, codec, trailing_newline=False
+    )
     if len(encode_reply(reply)) > MAX_DATAGRAM:
         raise InvalidPacket("WB65 reply exceeds UDP receive capacity")
     return reply
@@ -183,34 +259,62 @@ def _runtime(device, state):
     if "_wb65vr" not in state:
         state["_wb65vr"] = {
             # These reproducible metadata and hook-state values are emulator choices, not constructor facts.
-            "clock": (2026, 1, 1, 0, 0, 0), "host": "", "lat": "", "lon": "",
-            "mid": "", "bc": "", "ver": "", "vender": "", "model_type": "",
-            "fault_display": "", "lock": 0, "auto_update": 0, "app_timer": 0,
-            "rssi": 0, "mesh": 0, "ble_address": bytes(6), "unbind_address": bytes(6),
-            "ble_helper_address": bytes(6), "mesh_helper_address": bytes(6),
-            "mesh_id": 0, "pro_address": bytes(2), "random": bytes(4), "children": {},
-            "timers": {}, "heartbeat_seen": False, "heartbeat_cleared": False,
-            "heartbeat_pending": 0, "heartbeat_status": 0, "heartbeat_companion": 0,
-            "tag_buffer": bytes(64), "binary_frames": [], "onoff_calls": [],
-            "report_client_frame": None, "report_client_pending": False,
-            "report_frequency": None, "report_frequency_neighbor": None,
-            "dump_request": None, "upgrade_url": None,
+            "clock": (2026, 1, 1, 0, 0, 0),
+            "host": "",
+            "lat": "",
+            "lon": "",
+            "mid": "",
+            "bc": "",
+            "ver": "",
+            "vender": "",
+            "model_type": "",
+            "fault_display": "",
+            "lock": 0,
+            "auto_update": 0,
+            "app_timer": 0,
+            "rssi": 0,
+            "mesh": 0,
+            "ble_address": bytes(6),
+            "unbind_address": bytes(6),
+            "ble_helper_address": bytes(6),
+            "mesh_helper_address": bytes(6),
+            "mesh_id": 0,
+            "pro_address": bytes(2),
+            "random": bytes(4),
+            "children": {},
+            "timers": {},
+            "heartbeat_seen": False,
+            "heartbeat_cleared": False,
+            "heartbeat_pending": 0,
+            "heartbeat_status": 0,
+            "heartbeat_companion": 0,
+            "tag_buffer": bytes(64),
+            "binary_frames": [],
+            "onoff_calls": [],
+            "report_client_frame": None,
+            "report_client_pending": False,
+            "report_frequency": None,
+            "report_frequency_neighbor": None,
+            "dump_request": None,
+            "upgrade_url": None,
             "network": {"host": "", "ssid": "", "psw": ""},
         }
     return state["_wb65vr"]
 
 
 def _names(value, maximum):
-    if (not isinstance(value, list) or len(value) > maximum
-            or any(not isinstance(name, str) or not name or "\0" in name for name in value)
-            or sum(len(name.encode("utf-8")) + 1 for name in value) > 512):
+    if (
+        not isinstance(value, list)
+        or len(value) > maximum
+        or any(not isinstance(name, str) or not name or "\0" in name for name in value)
+        or sum(len(name.encode("utf-8")) + 1 for name in value) > 512
+    ):
         raise InvalidPacket("WB65 property list exceeds native bounds")
     return value
 
 
 def _text(value, maximum, *, empty=True):
-    if (not isinstance(value, str) or "\0" in value or not empty and not value
-            or len(value.encode("utf-8")) > maximum):
+    if not isinstance(value, str) or "\0" in value or not empty and not value or len(value.encode("utf-8")) > maximum:
         raise InvalidPacket("WB65 string exceeds native destination")
     return value
 
@@ -331,8 +435,7 @@ def _hex_byte(data, cursor):
     if cursor < len(data) and data[cursor] in b"+-":
         cursor += 1
     first_digit = cursor
-    while (cursor < len(data) and cursor - start < 2
-           and data[cursor] in b"0123456789abcdefABCDEF"):
+    while cursor < len(data) and cursor - start < 2 and data[cursor] in b"0123456789abcdefABCDEF":
         cursor += 1
     if cursor == first_digit:
         return 0, cursor, False
@@ -359,11 +462,15 @@ def _onoff_records(value):
                 char -= 256
             converted.append((char - (0x30 if char < ord("A") else 0x57)) & 255)
         # The helper's first four payload bytes are unresolved; retain only qualified sink fields.
-        records.append({
-            "header_byte0": 0, "control_byte": (converted[2] + 2) & 255,
-            "address": first << 8 | second, "payload_length": 6,
-            "payload_suffix": bytes(converted[:2]),
-        })
+        records.append(
+            {
+                "header_byte0": 0,
+                "control_byte": (converted[2] + 2) & 255,
+                "address": first << 8 | second,
+                "payload_length": 6,
+                "payload_suffix": bytes(converted[:2]),
+            }
+        )
     return records
 
 
@@ -392,7 +499,7 @@ def _set(device, runtime, name, value):
         value = _text(value, 26)
         frame = bytearray(30)
         frame[:4] = b"~~\x12\x6a"
-        frame[4:4 + len(value.encode("utf-8"))] = value.encode("utf-8")
+        frame[4 : 4 + len(value.encode("utf-8"))] = value.encode("utf-8")
         runtime["report_client_frame"] = bytes(frame)
         runtime["report_client_pending"] = True
     elif name == "Onoff":
@@ -408,12 +515,18 @@ def _timer(device, runtime, kind, inner):
         start = max(0, index)
         stop = min(len(ordered), start + max(0, count), start + 10)
         for timer_id, timer in ordered[start:stop]:
-            records.append({
-                "id": timer_id, "name": timer["name"], "enable": int(timer["enabled"] == 0),
-                "week": [(timer["week"] >> bit) & 1 for bit in range(7)],
-                "hr": timer["hr"], "min": timer["min"], "sec": timer["sec"],
-                "cmd": [{"mac": device.mac, "opt": ["Pow"], "p": [timer["power"]]}],
-            })
+            records.append(
+                {
+                    "id": timer_id,
+                    "name": timer["name"],
+                    "enable": int(timer["enabled"] == 0),
+                    "week": [(timer["week"] >> bit) & 1 for bit in range(7)],
+                    "hr": timer["hr"],
+                    "min": timer["min"],
+                    "sec": timer["sec"],
+                    "cmd": [{"mac": device.mac, "opt": ["Pow"], "p": [timer["power"]]}],
+                }
+            )
         return {"t": "listT", "total": len(timers), "index": index, "list": records}
     timer_id = _int32(inner.get("id")) & 255
     if kind == "deleteT":
@@ -424,11 +537,15 @@ def _timer(device, runtime, kind, inner):
     name = _text(inner.get("name"), 31)
     week = inner.get("week")
     command = inner.get("cmd")
-    if (not isinstance(week, list) or len(week) != 7 or not isinstance(command, list)
-            or len(command) != 1 or not isinstance(command[0], dict)):
+    if (
+        not isinstance(week, list)
+        or len(week) != 7
+        or not isinstance(command, list)
+        or len(command) != 1
+        or not isinstance(command[0], dict)
+    ):
         raise InvalidPacket("WB65 timer requires bounded week and command arrays")
-    enabled, _, hour, minute, _ = (
-        _int32(inner.get(field)) for field in ("enable", "tz", "hr", "min", "sec"))
+    enabled, _, hour, minute, _ = (_int32(inner.get(field)) for field in ("enable", "tz", "hr", "min", "sec"))
     packed_week = 0
     for bit, day in enumerate(week):
         packed_week |= _int32(day) << bit
@@ -441,8 +558,15 @@ def _timer(device, runtime, kind, inner):
         parsed = _int32(value)
         if option == "Pow":
             power = parsed
-    record = {"name": name, "enabled": int(enabled != 1), "week": packed_week & 127,
-              "hr": hour & 255, "min": minute & 255, "sec": 0, "power": power}
+    record = {
+        "name": name,
+        "enabled": int(enabled != 1),
+        "week": packed_week & 127,
+        "hr": hour & 255,
+        "min": minute & 255,
+        "sec": 0,
+        "power": power,
+    }
     if kind == "setT" or timer_id in timers:
         timers[timer_id] = record
     return {"t": "resT", "r": 200}
@@ -463,22 +587,20 @@ def _bin_command(runtime, inner):
         report_client = _text(report_client, 26)
         report = bytearray(30)
         report[:4] = b"~~\x12\x6a"
-        report[4:4 + len(report_client.encode("utf-8"))] = report_client.encode("utf-8")
+        report[4 : 4 + len(report_client.encode("utf-8"))] = report_client.encode("utf-8")
         runtime["report_client_frame"] = bytes(report)
         runtime["report_client_pending"] = True
     report_frequency = inner.get("ReportFreq")
     frame = bytearray(60)
     frame[:length] = raw[:length]
-    frame[7] = 0 if "ReportClientID" in inner else 0xaf
+    frame[7] = 0 if "ReportClientID" in inner else 0xAF
     frame[43] |= 0x02
     runtime["binary_frames"].append(bytes(frame[:length]))
     if "ReportFreq" in inner:
         frequency = _int32(report_frequency) & 255
         runtime["report_frequency"] = 60 if frequency == 255 else 0x4000 + frequency
-        runtime["report_frequency_neighbor"] = 0x405a
+        runtime["report_frequency_neighbor"] = 0x405A
     return {"t": "res", "r": 200}
-
-
 
 
 class WB65VR:
@@ -497,7 +619,7 @@ class WB65VR:
         for name, value in state.items():
             if name == "_uid" and type(value) is int and _INT_MIN <= value <= _INT_MAX:
                 continue
-            if (name not in self.numeric or type(value) is not int or not 0 <= value <= 65535):
+            if name not in self.numeric or type(value) is not int or not 0 <= value <= 65535:
                 raise ValueError("WB65 state requires named uint16 cache fields")
 
     def thermal_target(self, device):
@@ -510,9 +632,20 @@ class WB65VR:
         if outer.get("t") != "scan":
             return []
         inner = {
-            "t": "dev", "cid": "", "bc": "", "brand": "", "catalog": "",
-            "mac": device.mac, "mid": "10001", "model": "", "name": device.name,
-            "lock": 0, "series": "", "vender": "", "ver": "", "hid": device.profile.hid,
+            "t": "dev",
+            "cid": "",
+            "bc": "",
+            "brand": "",
+            "catalog": "",
+            "mac": device.mac,
+            "mid": "10001",
+            "model": "",
+            "name": device.name,
+            "lock": 0,
+            "series": "",
+            "vender": "",
+            "ver": "",
+            "hid": device.profile.hid,
         }
         if self.v2:
             inner["ModelType"] = ""
@@ -561,8 +694,7 @@ class WB65VR:
         for name, value in numeric:
             selected.append(name)
             applied.append(value)
-        return _reply(device, {"t": "res", "mac": "", "opt": selected,
-                               "p": applied, "r": 200}, index, uid)
+        return _reply(device, {"t": "res", "mac": "", "opt": selected, "p": applied, "r": 200}, index, uid)
 
     def _status(self, device, inner, index, uid):
         names = _names(inner.get("cols"), 64)
@@ -576,16 +708,18 @@ class WB65VR:
         target = inner.get("mac", device.mac)
         if not isinstance(target, str) or "\0" in target:
             raise InvalidPacket("WB65 status target is invalid")
-        return _reply(device, {"t": "dat", "uid": uid, "mac": target,
-                               "cid": device.mac, "dat": data, "cols": selected,
-                               "r": 200}, index, uid)
+        return _reply(
+            device,
+            {"t": "dat", "uid": uid, "mac": target, "cid": device.mac, "dat": data, "cols": selected, "r": 200},
+            index,
+            uid,
+        )
 
     def _plain_target(self, device, outer):
         return outer.get("tcid", device.mac) == device.mac
 
     def handle_plaintext_from(self, device, outer, data, addr):
-        if (not isinstance(data, bytes) or len(data) > MAX_DATAGRAM
-                or not self._plain_target(device, outer)):
+        if not isinstance(data, bytes) or len(data) > MAX_DATAGRAM or not self._plain_target(device, outer):
             return []
         kind = outer.get("t")
         if kind == "wlan":
@@ -636,9 +770,13 @@ class WB65VR:
         if kind != "pack" or outer.get("tcid") != device.mac:
             raise InvalidPacket("wrong WB65 root target")
         index, uid = outer.get("i"), outer.get("uid")
-        if (type(index) is not int or index not in (0, 1)
-                or type(uid) is not int or not _INT_MIN <= uid <= _INT_MAX
-                or not isinstance(outer.get("cid", ""), str)):
+        if (
+            type(index) is not int
+            or index not in (0, 1)
+            or type(uid) is not int
+            or not _INT_MIN <= uid <= _INT_MAX
+            or not isinstance(outer.get("cid", ""), str)
+        ):
             raise InvalidPacket("invalid WB65 session selector")
         inner, tag_buffer = _unpack(device, outer, index)
         kind = inner.get("t")
@@ -648,8 +786,7 @@ class WB65VR:
             return []
         if kind == "bind":
             mac = _text(inner.get("mac"), 31)
-            reply = _reply(device, {"t": "bindok", "r": 200, "mac": mac,
-                                   "key": device.key.decode("ascii")}, index, uid)
+            reply = _reply(device, {"t": "bindok", "r": 200, "mac": mac, "key": device.key.decode("ascii")}, index, uid)
         elif kind == "status":
             reply = self._status(device, inner, index, uid)
         elif kind == "cmd":
@@ -675,19 +812,36 @@ class WB65VR:
         return [reply]
 
 
-
 def _profile(profile_id, hid, source_sha256, *, v2):
     handler = WB65VR(v2=v2)
-    return Profile(profile_id, ("10001",), hid, source_sha256,
-                   {**dict.fromkeys((name for name in handler.numeric_slots if name), 0),
-                    "_uid": 0}, handler, max_request_bytes=MAX_DATAGRAM)
+    return Profile(
+        profile_id,
+        ("10001",),
+        hid,
+        source_sha256,
+        {**dict.fromkeys((name for name in handler.numeric_slots if name), 0), "_uid": 0},
+        handler,
+        max_request_bytes=MAX_DATAGRAM,
+    )
 
 
 PROFILES = (
-    _profile("sim-wb65vr-v2.10-10001", "362001068254+U-4MWB65VRV2.10.bin",
-             "c1dc1448cc0441c4cd8da8262b90c93b3ce181a0de5ca739f41aa07ba0f921df", v2=True),
-    _profile("sim-wb65vr-v2.11-10001", "362001068254+U-4MWB65VRV2.11.bin",
-             "40f85264c8f450acd9e329a25fb9731b89940aa20cc38bd085c764495b5edf27", v2=True),
-    _profile("sim-wb65vr-v1.05-10001", "362001067419+U-WB65VRV1.05.bin",
-             "107efeb2ab0cc8b32ffbe796ef711eb904d8b8c1d25f92b3095e0fca805739ac", v2=False),
+    _profile(
+        "sim-wb65vr-v2.10-10001",
+        "362001068254+U-4MWB65VRV2.10.bin",
+        "c1dc1448cc0441c4cd8da8262b90c93b3ce181a0de5ca739f41aa07ba0f921df",
+        v2=True,
+    ),
+    _profile(
+        "sim-wb65vr-v2.11-10001",
+        "362001068254+U-4MWB65VRV2.11.bin",
+        "40f85264c8f450acd9e329a25fb9731b89940aa20cc38bd085c764495b5edf27",
+        v2=True,
+    ),
+    _profile(
+        "sim-wb65vr-v1.05-10001",
+        "362001067419+U-WB65VRV1.05.bin",
+        "107efeb2ab0cc8b32ffbe796ef711eb904d8b8c1d25f92b3095e0fca805739ac",
+        v2=False,
+    ),
 )

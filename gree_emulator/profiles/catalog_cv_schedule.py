@@ -11,13 +11,25 @@ valid update byte wrapping, query's repeated-ID bug, and due's week carry surviv
 The parent may stage upgrade acceptance before dispatch here; this schedule-only
 helper rejects upgrade. Neither layer may fetch firmware, flash or claim completion.
 """
+
 from ..wire import InvalidPacket
 
 
 OPERATIONS = frozenset(("setT", "updateT", "queryT", "deleteT", "upgrade"))
 SELECTORS = (
-    "Pow", "HeatCoolType", "AcPctCle", "AllErr", "Mod", "ForceMode", "WdSpd",
-    "SetTemInt", "SetTemDec", "EnvTem", "SwUpDn", "SwingLfRig", "TemUn",
+    "Pow",
+    "HeatCoolType",
+    "AcPctCle",
+    "AllErr",
+    "Mod",
+    "ForceMode",
+    "WdSpd",
+    "SetTemInt",
+    "SetTemDec",
+    "EnvTem",
+    "SwUpDn",
+    "SwingLfRig",
+    "TemUn",
 )
 
 
@@ -58,15 +70,14 @@ def _record(request, updating):
     record = {"id": _integer(_member(request, "id"), "id", 0, 9)}
     for name, upper in (("enable", 1), ("hr", 23), ("min", 59), ("sec", 59)):
         value = _member(request, name)
-        record[name] = (_integer(value, name) & 255 if updating
-                        else _integer(value, name, 0, upper))
+        record[name] = _integer(value, name) & 255 if updating else _integer(value, name, 0, upper)
     record["tz"] = _integer(_member(request, "tz"), "tz") & 255
     # Source permits a 40-byte strcpy into a 32-byte field; never copy that defect.
     record["name"] = _string(_member(request, "name"), "name", 31)
     week = _member(request, "week")
     if not isinstance(week, list) or (len(week) & 255) < 7:
         raise InvalidPacket("CV schedule requires seven initialized week slots")
-    record["week"] = [_integer(value, "week") & 0xffffffff for value in week[:7]]
+    record["week"] = [_integer(value, "week") & 0xFFFFFFFF for value in week[:7]]
     command = _singleton(_member(request, "cmd"), "cmd")
     record["_mac"] = _string(_singleton(_member(command, "mac"), "mac"), "mac", 15)
     selector = _string(_singleton(_member(command, "opt"), "opt"), "opt", 32)
@@ -75,7 +86,7 @@ def _record(request, updating):
     record["_selector"] = SELECTORS.index(selector)
     parameters = _member(command, "p")
     value = parameters[0] if isinstance(parameters, list) and len(parameters) == 1 else None
-    record["p"] = _integer(value, "p") & 0xffffffff if type(value) is int else 0
+    record["p"] = _integer(value, "p") & 0xFFFFFFFF if type(value) is int else 0
     return record
 
 
@@ -105,8 +116,7 @@ def handle(schedules, request, root_mac):
             entries.append(entry)
         return {"t": "listT", "total": 10, "index": index, "list": entries}
     identifier = _integer(_member(request, "id"), "id", 0, 9)
-    position = next((index for index, record in enumerate(schedules)
-                     if record["id"] == identifier), None)
+    position = next((index for index, record in enumerate(schedules) if record["id"] == identifier), None)
     if operation == "deleteT":
         if position is None:
             raise InvalidPacket("no such CV schedule")
@@ -141,7 +151,13 @@ def due_queue(schedules, hour, minute, second, queue_byte, *, inhibited=False):
         else:
             # Original carry survives earlier nodes and slot 7 aliases p.
             eligible = not has_week or record["p"] != 0
-        if (eligible and record["hr"] == hour and record["min"] == minute
-                and second == 0 and not inhibited and record["_selector"] in (0, 1)):
-            queue_byte = (queue_byte & 0xfc) | 1 | ((record["p"] & 1) << 1)
+        if (
+            eligible
+            and record["hr"] == hour
+            and record["min"] == minute
+            and second == 0
+            and not inhibited
+            and record["_selector"] in (0, 1)
+        ):
+            queue_byte = (queue_byte & 0xFC) | 1 | ((record["p"] & 1) << 1)
     return queue_byte
