@@ -54,6 +54,9 @@ Never edit `CHANGELOG.md` directly; semantic-release generates it. Describe beha
 
 Open an issue before submitting a pull request for a feature request or bug fix. Pull requests should describe the behavior change, list test commands run, and link related issues. Include device model or packet-capture context when changing discovery, binding, or protocol behavior. Do not commit local virtual environments, caches, coverage output, or generated release artifacts unless the release process explicitly requires them.
 
+- When opening a pull request, use the repository's PR template (`.github/PULL_REQUEST_TEMPLATE.md`). NEVER REMOVE ANYTHING from the template.
+- Do not remove checkboxes that are not checked — leave all unchecked checkboxes in place so reviewers can see which options were not selected.
+
 ## Security & Configuration Tips
 
 Do not publish private network captures, device keys, IP addresses, or credentials. Scrub captures and logs before adding them under `samples/` or attaching them to issues.
