@@ -1,3 +1,11 @@
+## [4.3.6](https://github.com/cmroche/greeclimate/compare/v4.3.5...v4.3.6) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** allow PyCryptodome 4.x ([#296](https://github.com/cmroche/greeclimate/issues/296)) ([e2ed72e](https://github.com/cmroche/greeclimate/commit/e2ed72e4d7b570668cae367c60ba5d54497dec67))
+* **device:** restore status polling for MID 10007 ([#297](https://github.com/cmroche/greeclimate/issues/297)) ([065526e](https://github.com/cmroche/greeclimate/commit/065526efdefa4a57b4e28d8bf7489e98c4c0dbec))
+
 ## [4.3.5](https://github.com/cmroche/greeclimate/compare/v4.3.4...v4.3.5) (2026-12-04)
 
 
