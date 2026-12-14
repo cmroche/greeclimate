@@ -67,6 +67,7 @@ async def test_issue_120_explicit_units_allow_setpoint_before_status(units, targ
         "3019",
         "10001",
         "10002",
+        "10007",
         "11000",
         "11001",
         "11010",
@@ -143,7 +144,7 @@ async def test_mid_swing_state_refreshes_without_commands(mid):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mid", ["10001", "10002", "11001", "13000", "3018", "3019", "4005", "3027"])
+@pytest.mark.parametrize("mid", ["10001", "10002", "10007", "11001", "13000", "3018", "3019", "4005", "3027"])
 async def test_issue_243_switches_refresh_without_toggling(mid):
     from tests.test_device import recovery_negotiate
 
