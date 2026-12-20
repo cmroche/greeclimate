@@ -318,6 +318,46 @@ async def test_mid_poll_refreshes_temperature_encoding_and_controls(mid, cipher_
 
 
 @pytest.mark.asyncio
+async def test_issue_299_portable_ac_refreshes_temperature_fan_and_sleep():
+    from tests.test_device import recovery_negotiate
+
+    async with udp_peer() as (peer, queue):
+        host, port = peer.get_extra_info("sockname")
+        device = AirConditionerDevice(DeviceInfo(host, port, "020000000001", "issue299", mid="13000"))
+        events = asyncio.Queue()
+        device.add_handler(Response.DATA, events.put_nowait)
+        states = (
+            ({"Pow": 0, "TemSen": 60, "WdSpd": 0, "SwhSlp": 0, "SlpMod": 0}, (20, 0, False, 0)),
+            ({"Pow": 1, "TemSen": 61, "WdSpd": 3, "SwhSlp": 1, "SlpMod": 2}, (21, 3, True, 2)),
+        )
+        try:
+            addr = await recovery_negotiate(device, peer, queue, CipherV2())
+            for step, (state, expected) in enumerate(states):
+                if step:
+                    await device.update_state()
+                poll, _ = await recovery_receive(queue, device.device_cipher)
+                assert poll["t"] == "status"
+                state.update(hid="362001065279+U-WB05RT13V1.45.bin", TemUn=0, SetTem=23)
+                reply = {name: state[name] for name in poll["cols"] if name in state}
+                peer.sendto(
+                    recovery_packet({"t": "dat", "cols": list(reply), "dat": list(reply.values())}, device.device_cipher),
+                    addr,
+                )
+                await asyncio.wait_for(events.get(), 2)
+
+                assert device.power is bool(state["Pow"])
+                assert (
+                    device.current_temperature,
+                    device.fan_speed,
+                    device.sleep,
+                    device.get_property("SlpMod"),
+                ) == expected
+        finally:
+            device.close()
+            await asyncio.wait_for(device._transport_closed.wait(), 2)
+
+
+@pytest.mark.asyncio
 async def test_issue_251_buzzer_commands_follow_reported_firmware_version():
     async with recovery_session(device_type=AirConditionerDevice) as (device, peer, queue, addr):
         await recovery_receive(queue, device.device_cipher)
