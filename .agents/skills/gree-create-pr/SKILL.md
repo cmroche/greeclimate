@@ -8,7 +8,7 @@ description: >
 
 # Gree pull requests
 
-Produce a reviewer-facing explanation of the whole change, not a commit log or file inventory. Follow the repository guidelines and reuse its PR template when present.
+Produce a reviewer-facing explanation of the whole change, not a commit log or file inventory. Start from `.github/PULL_REQUEST_TEMPLATE.md` and preserve its sections, comments, and checklist items.
 
 ## 1. Establish scope and permission
 
@@ -61,17 +61,27 @@ docs(protocol): clarify temperature encoding evidence
 
 Lead with the problem and resulting user-visible behavior. Explain the approach only where it saves reviewer reconstruction. Describe what the actual diff does; use conversation and linked reports for motivation, not as proof of implementation.
 
-For small changes, use a concise paragraph plus relevant verification. For non-trivial changes, use this shape, omitting sections that add no information:
+Keep small changes to a concise paragraph under **Proposed changes**. Describe the consumer-visible behavior, non-obvious decisions, and relevant compatibility risks. Use `Closes #N` under **Related issues** only when the PR resolves the issue; otherwise use `Related: #N`. Preserve the template even when a section needs no additional prose.
 
-- **Behavior:** what changes for consumers; include a compact before/after or public API example only when useful and supported by evidence.
-- **Approach:** non-obvious decisions, preserved behavior, and evidence sources. Do not narrate every file, method, or commit.
-- **Verification:** exact commands actually run and their results, actual Python versions exercised, and meaningful regression coverage. Distinguish mocks, emulator, isolated UDP replay, and hardware. Separate tests from runtime smoke evidence. If not run, say so and why; never turn a planned command into a passing result.
-- **Compatibility / risks:** affected callers, unavailable values, migration, remaining uncertainty, and hardware limits when relevant. Include evidence-backed risks even if the user did not raise them.
-- **Issue reference:** use `Closes #N` only for a verified issue the PR resolves; otherwise use `Refs #N`. Omit absent references, unfilled placeholders, and irrelevant checklist items.
+Avoid exhaustive file lists, pasted logs, prompt/process history, unsupported performance claims, and generic reassurance such as “safe to merge”. Never expose device keys, credentials, private addresses, captures, or other sensitive information.
 
-Keep headings proportional to complexity. Avoid exhaustive file lists, pasted logs, prompt/process history, unsupported performance claims, and generic reassurance such as “safe to merge”. Never expose device keys, credentials, private addresses, captures, or other sensitive information.
+### Verification checklist
 
-For library behavior changes, verify through the public path with the existing emulator or an isolated UDP peer when feasible; do not probe unknown properties or control a live device without permission. Run relevant existing tests in an isolated environment when needed. If verification is unavailable, report the precise limit rather than implying completion. Read the declared Python minimum and CI/tox targets; do not assume all supported interpreters were exercised.
+Before opening or updating a PR, run the full test suite on the current Python in the repository-root `venv/`, and run both repository-wide Ruff checks from the repository root:
+
+```sh
+venv/bin/python -m pytest -q tests/
+venv/bin/ruff check .
+venv/bin/ruff format --check .
+```
+
+- Check **All tests pass locally** only after the full local suite passes. Focused tests and CI results do not count. The local requirement is for the current Python version, not the CI/tox matrix.
+- Check the Ruff item only after both exact repository-wide commands pass. Scoped Ruff checks do not count.
+- Check the human review item only when the contributor confirms they reviewed the changes. Leave every unverified item unchecked.
+
+The PR's **Verification** section must match the template verbatim except for checkbox states. Do not add prose, commands, results, links, or checklist items. Compare the section against the template before publishing. Report the actual commands, results, Python version, and verification limits in the handoff instead.
+
+For library behavior changes, verify through the public path with the existing emulator or an isolated UDP peer when feasible; do not probe unknown properties or control a live device without permission.
 
 Never edit `CHANGELOG.md`; semantic-release generates it. Document behavior changes in relevant existing documentation and the PR description. Do not claim existing documentation was changed in this PR unless the diff includes it.
 
@@ -90,7 +100,7 @@ Never edit `CHANGELOG.md`; semantic-release generates it. Document behavior chan
    ```
 
    Use `--draft` unless the user requested ready-for-review status. Resolve CLI limitations for organization-owned fork heads rather than substituting another repository. For an existing PR, update that exact PR with `gh pr edit <number> --repo <base-owner/repo> --title '<title>' --body-file <temporary-body-file>`; do not create a duplicate.
-3. Read back the PR title, body, URL, and head/base metadata. Report its URL and actual verification limits, then remove the temporary body file. Do not merge or enable auto-merge unless separately requested.
+3. Read back the PR title, body, URL, and head/base metadata. Confirm the published **Verification** section differs from the template only in checkbox states. Report the URL and actual check results in the handoff, then remove the temporary body file. Do not merge or enable auto-merge unless separately requested.
 
 ## References
 
