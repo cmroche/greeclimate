@@ -1,3 +1,9 @@
+## [4.3.7](https://github.com/cmroche/greeclimate/compare/v4.3.6...v4.3.7) (2026-12-21)
+
+### Bug Fixes
+
+* **device:** restore status polling for MID 13000 ([#301](https://github.com/cmroche/greeclimate/issues/301)) ([cd069d4](https://github.com/cmroche/greeclimate/commit/cd069d444ee5bd1bd7c244f90ae19d524d6a201e)), closes [#299](https://github.com/cmroche/greeclimate/issues/299)
+
 ## [4.3.6](https://github.com/cmroche/greeclimate/compare/v4.3.5...v4.3.6) (2026-12-14)
 
 
