@@ -12,9 +12,7 @@
 
 ## Verification
 
-- [ ] All tests pass locally.
-- [ ] `ruff check .` and `ruff format --check .` pass.
-- [ ] I reviewed the changes and can explain them.
+[ ] All tests are passing
 
 ## AI use disclosure
 
