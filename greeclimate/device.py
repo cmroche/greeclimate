@@ -154,6 +154,7 @@ def _property_name(name: Union[str, enum.Enum]) -> str:
 
 
 _TEMPERATURE_PROPERTIES = (Props.TEMP_SET.value, Props.TEMP_BIT.value, Props.TEMP_UNIT.value)
+_LEGACY_BUZZER_PROPERTIES = ("Buzzer_ON_OFF", "BuzzerOnOff")
 
 
 class Device(DeviceProtocol2, Taskable):
@@ -492,7 +493,7 @@ class Device(DeviceProtocol2, Taskable):
             if (
                 self._capability_family == "air_conditioner"
                 and profile is not None
-                and any(name in ("Buzzer_ON_OFF", "BuzzerCtrl") for name in profile.buzzer_properties)
+                and any(name in _LEGACY_BUZZER_PROPERTIES or name == "BuzzerCtrl" for name in profile.buzzer_properties)
             ):
                 capabilities["buzzer_control"] = True
             if profile is not None:

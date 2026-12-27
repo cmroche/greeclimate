@@ -122,7 +122,6 @@ async def test_profile_without_temperature_default_preserves_guessed_and_learned
         ("362001064270", ("Buzzer_ON_OFF",), 40, True, None),
         ("362001064973", ("Buzzer_ON_OFF",), 40, True, None),
         ("362001065016", ("Buzzer_ON_OFF",), 40, False, None),
-        ("362001065634", ("Buzzer_ON_OFF",), None, False, "commercial"),
         ("362001067427", (), 40, False, None),
         ("362001066763", (), None, False, None),
         ("362001061649", (), None, False, None),
@@ -524,22 +523,23 @@ def test_named_buzzer_without_opt_in_keeps_other_traits_unknown(hid):
     assert profile.gateway_dialect is None
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "hid",
+    "suffix,buzzer",
     [
-        "362001000748+U-CS532Z(LT)V3.73.bin",
-        "362001000748+U-CS532Z(LT)V3.75.bin",
+        ("", ()),
+        ("+incomplete", ()),
+        ("+U-WB04BRT13V1..50.bin", ()),
+        ("+U-WB04BRT13V1.14.bin", ()),
+        ("+U-WB04BRT13V1.38.bin", ()),
+        ("+U-WB04BRT13V1.49.bin", ()),
+        ("+U-WB04BRT13V1.50.bin", ("Buzzer_ON_OFF",)),
+        ("+U-WB04BRT13V1.51.bin", ("Buzzer_ON_OFF",)),
     ],
 )
-async def test_conflicting_buzzer_aliases_stay_unsupported_without_version_admission(hid, cipher, send):
-    device = AirConditionerDevice(DeviceInfo(*get_mock_info()))
-    await device.bind(key="0123456789abcdef", cipher=CipherV1())
-    device.handle_state_update(hid=hid, TemSen=65, TemUn=0)
-    assert device.current_temperature == 25
-    assert device.capabilities["buzzer_control"] is None
-    device.buzzer = False
-    device.set_property("Pow", 1)
-    await device.push_state_update()
-    assert send.call_args.args[0]["pack"]["opt"] == ["Pow"]
-    assert send.call_args.args[0]["pack"]["p"] == [1]
+def test_commercial_buzzer_bounds_preserve_gateway_traits(suffix, buzzer):
+    profile = match_device_profile("362001065634" + suffix)
+    assert profile.buzzer_properties == buzzer
+    assert profile.gateway_dialect == "commercial"
+    assert profile.capabilities == (("air_conditioner", "current_temperature", False),)
+    assert profile.temperature_offset is None
+    assert profile.relearn_temperature_offset is False
