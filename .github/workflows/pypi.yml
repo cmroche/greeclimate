@@ -14,7 +14,10 @@ concurrency:
 
 jobs:
   validate:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # The release workflow dispatches app-created tags after semantic-release finishes.
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'workflow_dispatch' || github.actor != 'greeclimate-release[bot]')
     runs-on: ubuntu-latest
     outputs:
       commit: ${{ steps.release.outputs.commit }}

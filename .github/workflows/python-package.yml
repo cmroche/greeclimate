@@ -64,6 +64,7 @@ jobs:
       github.ref == 'refs/heads/master' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     name: Prepare GitHub release
+    environment: release
     runs-on: ubuntu-latest
     concurrency:
       group: prepare-release
@@ -77,6 +78,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up Python 3.14
         uses: actions/setup-python@v7
         with:
@@ -95,10 +97,19 @@ jobs:
         run: npm ci
       - name: Test release parsing
         run: npm test
+      - name: Create release app token
+        id: release-app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
       - name: Prepare release
         id: release
         env:
           CI: true
+          # Only Git pushes need the app's branch ruleset bypass.
+          GIT_CREDENTIALS: x-access-token:${{ steps.release-app.outputs.token }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node --input-type=module <<'JS'
@@ -110,7 +121,7 @@ jobs:
             appendFileSync(process.env.GITHUB_OUTPUT, `tag=${result.nextRelease.gitTag}\n`);
           }
           JS
-      # GITHUB_TOKEN-created tags do not trigger push workflows.
+      # Release commits use [skip ci], so dispatch explicitly after publication.
       - name: Dispatch tagged PyPI publication
         if: steps.release.outputs.tag != ''
         env:
