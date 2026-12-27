@@ -11,7 +11,7 @@ from greeclimate._temperature import (
     _convert_to_units,
     generate_temperature_record,
 )
-from greeclimate.device import Device, Props, _TEMPERATURE_PROPERTIES
+from greeclimate.device import Device, Props, _LEGACY_BUZZER_PROPERTIES, _TEMPERATURE_PROPERTIES
 from greeclimate.deviceinfo import DeviceInfo
 
 TEMP_MIN = 8
@@ -64,13 +64,13 @@ class AirConditionerDevice(Device):
             props[Props.TEMP_BIT.value] = self._dirty.get(Props.TEMP_BIT.value, self._properties.get(Props.TEMP_BIT.value))
             props[Props.TEMP_UNIT.value] = self._dirty.get(Props.TEMP_UNIT.value, self._properties.get(Props.TEMP_UNIT.value))
         profile = self._device_profile
-        buzzer_properties = profile.buzzer_properties if profile is not None else ()
-        if not self._buzzer and "Buzzer_ON_OFF" in buzzer_properties:
-            self._logger.debug("Disabling buzzer for command")
-            props["Buzzer_ON_OFF"] = 1
-
-        if "BuzzerCtrl" in buzzer_properties:
-            props["BuzzerCtrl"] = 1 if self._buzzer else 0
+        if profile is not None:
+            for name in profile.buzzer_properties:
+                if name == "BuzzerCtrl":
+                    props[name] = int(self._buzzer)
+                elif name in _LEGACY_BUZZER_PROPERTIES and not self._buzzer:
+                    self._logger.debug("Disabling buzzer for command")
+                    props[name] = 1
         return props
 
     def _handle_properties_updated(self, properties: Dict[str, Any]) -> None:
@@ -257,6 +257,7 @@ class AirConditionerDevice(Device):
 
     @property
     def buzzer(self) -> bool:
+        """Local sound preference for subsequent Wi-Fi commands on supported firmware."""
         return self._buzzer
 
     @buzzer.setter

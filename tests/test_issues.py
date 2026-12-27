@@ -396,6 +396,32 @@ async def test_issue_251_buzzer_commands_follow_reported_firmware_version():
 
 
 @pytest.mark.asyncio
+async def test_issue_291_buzzer_preference_follows_reported_hid_across_updates():
+    async with recovery_session(device_type=AirConditionerDevice) as (device, _, queue, _):
+        await recovery_receive(queue, device.device_cipher)
+        device.buzzer = False
+        await device.push_state_update()
+        assert queue.empty()
+
+        for version, muted in [
+            ("3.73", {"BuzzerOnOff": 1}),
+            ("3.74", {}),
+            ("3.75", {"Buzzer_ON_OFF": 1}),
+            ("3..75", {}),
+        ]:
+            device.handle_state_update(hid=f"362001000748+U-CS532Z(LT)V{version}.bin", TemSen=65, TemUn=0)
+            assert device.current_temperature == 25
+            for enabled, expected in [(False, muted), (True, {})]:
+                device.buzzer = enabled
+                device.handle_state_update(Buzzer_ON_OFF=int(enabled), BuzzerCtrl=None)
+                assert device.buzzer is enabled
+                device.power = enabled
+                await device.push_state_update()
+                command, _ = await recovery_receive(queue, device.device_cipher)
+                assert dict(zip(command["opt"], command["p"])) == {"Pow": int(enabled), **expected}
+
+
+@pytest.mark.asyncio
 async def test_issue_69_encoded_40_is_zero_celsius():
     device = AirConditionerDevice(DeviceInfo("127.0.0.1", 7000, "000000000001", "issue69"))
     device.handle_state_update(TemSen=40, TemUn=0, TemRec=0)
