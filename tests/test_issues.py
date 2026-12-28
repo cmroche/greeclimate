@@ -22,6 +22,61 @@ from tests.test_emulator import peer_packet
 
 
 @pytest.mark.asyncio
+async def test_issue_308_half_degree_changes_and_readback():
+    async with recovery_session(device_type=create_device, mid="10015") as (device, peer, queue, addr):
+        poll, _ = await recovery_receive(queue, device.device_cipher)
+        assert poll["cols"].count("Add0.5") == 1
+        assert isinstance(device, AirConditionerDevice)
+        assert device.capabilities["target_temperature"] is True
+        events = asyncio.Queue()
+        device.add_handler(Response.DATA, events.put_nowait)
+        base = {"SetTem": 25, "TemRec": 1, "TemUn": 0}
+        for half, target in [(0, 25.5), (1, 25)]:
+            state = {**base, "Add0.5": half}
+            peer.sendto(
+                recovery_packet({"t": "dat", "cols": list(state), "dat": list(state.values())}, device.device_cipher),
+                addr,
+            )
+            assert await asyncio.wait_for(events.get(), 2) == state
+            assert device.target_temperature_step == 0.5
+            assert device.target_temperature == 25 + half * 0.5
+            device.target_temperature = device.target_temperature
+            await device.push_state_update()
+            assert queue.empty()
+
+            device.target_temperature = target
+            assert device.target_temperature == target
+            device.handle_state_update(**{"SetTem": 21, "TemRec": 0, "TemUn": 1, "Add0.5": half})
+            await device.push_state_update()
+            command, _ = await recovery_receive(queue, device.device_cipher)
+            assert dict(zip(command["opt"], command["p"])) == {**base, "Add0.5": 1 - half}
+
+
+@pytest.mark.asyncio
+async def test_issue_308_fraction_only_change_during_send_retains_full_target():
+    async with recovery_session(device_type=AirConditionerDevice, mid="10015") as (device, _, queue, _):
+        await recovery_receive(queue, device.device_cipher)
+        base = {"SetTem": 25, "TemRec": 0, "TemUn": 0}
+        device.handle_state_update(**base, **{"Add0.5": 0})
+        device.target_temperature = 25.5
+        device.pause_writing()
+        task = asyncio.create_task(device.push_state_update())
+        try:
+            command, _ = await recovery_receive(queue, device.device_cipher)
+            assert dict(zip(command["opt"], command["p"])) == {**base, "Add0.5": 1}
+            device.target_temperature = 25
+        finally:
+            device.resume_writing()
+            await asyncio.wait_for(task, 2)
+
+        await device.push_state_update()
+        command, _ = await recovery_receive(queue, device.device_cipher)
+        assert dict(zip(command["opt"], command["p"])) == {**base, "Add0.5": 0}
+        await device.push_state_update()
+        assert queue.empty()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("initial", [{}, {"hid": "362001065279+U-WB05RT13V1.20.bin"}], ids=["no-status", "hid-only"])
 async def test_issue_120_unknown_units_leave_other_commands_intact(initial):
     async with recovery_session(device_type=AirConditionerDevice) as (device, _, queue, _):
@@ -309,6 +364,8 @@ async def test_mid_poll_refreshes_temperature_encoding_and_controls(mid, cipher_
                 await device.push_state_update()
                 command, _ = await recovery_receive(queue, device.device_cipher)
                 assert command["t"] == "cmd"
+                if mid == "10015" and units == 0:
+                    expected["Add0.5"] = 0
                 assert dict(zip(command["opt"], command["p"])) == expected
                 if step < 2:
                     await device.update_state()

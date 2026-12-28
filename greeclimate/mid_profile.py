@@ -45,6 +45,8 @@ class MidProfile:
     mid: Optional[str]
     status_columns: Tuple[str, ...]
     family: Optional[str] = None
+    celsius_half_flag: Optional[str] = None
+    min_target_c: Optional[int] = None
 
     @property
     def capabilities(self) -> Dict[str, bool]:
@@ -1742,7 +1744,14 @@ KNOWN_MID_PROFILES: Tuple[MidProfile, ...] = (
     # Unknown device type.
     MidProfile("10014", _AIR_CONDITIONER_COLUMNS),
     # Unknown device type.
-    MidProfile("10015", _AIR_CONDITIONER_COLUMNS),
+    MidProfile(
+        "10015",
+        (*_AIR_CONDITIONER_COLUMNS, "Add0.5"),
+        family="air_conditioner",
+        celsius_half_flag="Add0.5",
+        # SetTem reads back as 16 + (value & 15). Other presets may only poll Add0.5.
+        min_target_c=16,
+    ),
     # Unknown device type.
     MidProfile("10016", _AIR_CONDITIONER_COLUMNS),
     # Unknown device type.

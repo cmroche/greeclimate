@@ -1,6 +1,6 @@
 """Conventional air-conditioner controls and temperature decoding.
 
-Target limits are TEMP_MIN/MAX in Celsius and TEMP_MIN_F/MAX_F in Fahrenheit.
+MID profiles can narrow the default target limits to representable values.
 """
 
 from asyncio import AbstractEventLoop
@@ -11,7 +11,7 @@ from greeclimate._temperature import (
     _convert_to_units,
     generate_temperature_record,
 )
-from greeclimate.device import Device, Props, _LEGACY_BUZZER_PROPERTIES, _TEMPERATURE_PROPERTIES
+from greeclimate.device import Device, Props, TemperatureUnits, _LEGACY_BUZZER_PROPERTIES, _TEMPERATURE_PROPERTIES
 from greeclimate.deviceinfo import DeviceInfo
 
 TEMP_MIN = 8
@@ -49,6 +49,8 @@ class AirConditionerDevice(Device):
 
     def __init__(self, device_info: DeviceInfo, timeout: int = 120, bind_timeout: int = 10, loop: AbstractEventLoop = None):
         super().__init__(device_info, timeout, bind_timeout, loop)
+        if self._mid_profile.celsius_half_flag:
+            self._temperature_properties = (*_TEMPERATURE_PROPERTIES, self._mid_profile.celsius_half_flag)
         self._temperature_sensor = _TemperatureSensor()
         self._buzzer = True
 
@@ -95,43 +97,72 @@ class AirConditionerDevice(Device):
         self.set_property(Props.MODE, int(value))
 
     @property
-    def target_temperature(self) -> Optional[int]:
+    def target_temperature_step(self) -> float:
+        """Smallest target increment in the selected temperature unit."""
+        return 0.5 if self.temperature_units == TemperatureUnits.C and self._mid_profile.celsius_half_flag else 1.0
+
+    @property
+    def target_temperature(self) -> Optional[float]:
         """Target in device units; setting it requires reported or explicitly selected units."""
         temset = self.get_property(Props.TEMP_SET)
+        if temset is None:
+            return None
+        half_flag = self._mid_profile.celsius_half_flag
+        if half_flag and self.temperature_units == TemperatureUnits.C:
+            return temset + 0.5 if self.get_property(half_flag) == 1 else temset
         temrec = self.get_property(Props.TEMP_BIT)
-        if temset is None or temrec is None:
+        if temrec is None:
             return None
         return _convert_to_units(temset, temrec, self.temperature_units)
 
     @target_temperature.setter
-    def target_temperature(self, value: int):
+    def target_temperature(self, value: float):
         def validate(val):
-            if val > TEMP_MAX or val < TEMP_MIN:
+            minimum = self._mid_profile.min_target_c or TEMP_MIN
+            if val > TEMP_MAX or val < minimum:
                 raise ValueError(f"Specified temperature {val} is out of range.")
 
         units = self.temperature_units
-        if units not in (0, 1):
+        if units not in (TemperatureUnits.C, TemperatureUnits.F):
             raise ValueError(
                 "Temperature units are unknown; wait for a TemUn status reply "
                 "or set temperature_units before setting target_temperature."
             )
 
-        if units == 1:
+        half_flag = self._mid_profile.celsius_half_flag
+        if units == TemperatureUnits.C and half_flag and value % self.target_temperature_step:
+            raise ValueError(f"Specified temperature {value} must use steps of {self.target_temperature_step}.")
+
+        target_fields = (Props.TEMP_SET.value, Props.TEMP_BIT.value)
+        if units == TemperatureUnits.F:
             rec = generate_temperature_record(value)
             validate(rec["temSet"])
+            self._discard_pending_half_degree()
             self.set_property(Props.TEMP_SET, rec["temSet"])
             self.set_property(Props.TEMP_BIT, rec["temRec"])
         else:
             validate(value)
-            self.set_property(Props.TEMP_SET, int(value))
+            whole = int(value)
+            self.set_property(Props.TEMP_SET, whole)
+            if half_flag:
+                self.set_property(half_flag, int(value != whole))
+                target_fields += (half_flag,)
             if self.get_property(Props.TEMP_BIT) is None:
                 self.set_property(Props.TEMP_BIT, 0)
 
-        if Props.TEMP_SET.value in self._dirty or Props.TEMP_BIT.value in self._dirty:
+        if any(name in self._dirty for name in target_fields):
             # A target and its encoding must survive reports and sends as one command.
-            for name in _TEMPERATURE_PROPERTIES:
+            for name in target_fields:
                 self._dirty.setdefault(name, self._properties.get(name))
             self._dirty[Props.TEMP_UNIT.value] = units
+
+    def _discard_pending_half_degree(self) -> None:
+        flag = self._mid_profile.celsius_half_flag
+        if flag and flag in self._dirty:
+            # An unsent optimistic value must not suppress a later Celsius write.
+            pending = self._dirty.pop(flag)
+            if self._properties.get(flag) == pending:
+                self._properties.pop(flag, None)
 
     @property
     def temperature_units(self) -> Optional[int]:
@@ -139,7 +170,10 @@ class AirConditionerDevice(Device):
 
     @temperature_units.setter
     def temperature_units(self, value: int):
-        self.set_property(Props.TEMP_UNIT, int(value))
+        units = int(value)
+        if units == TemperatureUnits.F:
+            self._discard_pending_half_degree()
+        self.set_property(Props.TEMP_UNIT, units)
 
     @property
     def current_temperature(self) -> Optional[int]:
