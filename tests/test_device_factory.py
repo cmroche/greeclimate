@@ -65,6 +65,7 @@ def command(unit):
                 "10001",
                 "10002",
                 "10007",
+                "10015",
                 "11001",
                 "11002",
                 "12000",
@@ -197,6 +198,99 @@ async def test_unmatched_mid_remains_raw_only_after_known_hid_and_model(mid, hid
     await unit.push_state_update()
     assert command(unit) == {"SetTem": 23}
     assert type(unit) is Device
+
+
+@pytest.mark.parametrize("units,target", [(0, 25.25), (0, 8.5), (0, 15), (0, 15.5), (0, 30.5), (1, 59), (1, 87)])
+async def test_half_degree_validation_preserves_pending_commands(units, target):
+    unit = await capture(create_device(info("10015")))
+    receive(unit, {"SetTem": 22, "TemRec": 0, "TemUn": units, "Add0.5": 0})
+    unit.power = True
+    before = unit.raw_properties.copy()
+    with pytest.raises(ValueError):
+        unit.target_temperature = target
+    assert unit.raw_properties == before
+    await unit.push_state_update()
+    assert command(unit) == {"Pow": 1}
+
+
+@pytest.mark.parametrize("target,whole,half", [(16, 16, 0), (16.5, 16, 1), (29.5, 29, 1), (30, 30, 0)])
+async def test_half_degree_target_boundaries(target, whole, half):
+    unit = await capture(create_device(info("10015")))
+    unit.temperature_units = TemperatureUnits.C
+    unit.target_temperature = target
+    assert unit.target_temperature == target
+    await unit.push_state_update()
+    assert command(unit) == {"SetTem": whole, "TemRec": 0, "TemUn": 0, "Add0.5": half}
+
+
+async def test_canceled_half_degree_is_sent_when_returning_to_celsius():
+    unit = await capture(create_device(info("10015")))
+    receive(unit, {"SetTem": 25, "TemRec": 0, "TemUn": 0, "Add0.5": 0})
+    unit.target_temperature = 25.5
+    unit.temperature_units = TemperatureUnits.F
+    unit.target_temperature = 77
+    await unit.push_state_update()
+    assert command(unit) == {"SetTem": 25, "TemRec": 0, "TemUn": 1}
+    unit.temperature_units = TemperatureUnits.C
+    unit.target_temperature = 25.5
+    await unit.push_state_update()
+    assert command(unit) == {"SetTem": 25, "TemRec": 0, "TemUn": 0, "Add0.5": 1}
+
+
+async def test_fahrenheit_target_is_unknown_until_temrec_arrives():
+    unit = await capture(create_device(info("10015")))
+    receive(unit, {"SetTem": 22, "TemUn": TemperatureUnits.F, "Add0.5": 1})
+    assert unit.target_temperature is None
+
+    receive(unit, {"TemRec": 1})
+    assert unit.target_temperature == 72
+
+
+async def test_half_degree_profile_uses_whole_fahrenheit_after_unit_change():
+    unit = await capture(create_device(info("10015")))
+    assert unit.target_temperature_step == 1
+    with pytest.raises(ValueError, match="units are unknown"):
+        unit.target_temperature = 25.5
+    receive(unit, {"SetTem": 25, "TemUn": 0, "Add0.5": 1})
+    assert unit.target_temperature == 25.5
+    unit.target_temperature = 22.5
+    unit.temperature_units = TemperatureUnits.F
+    assert unit.target_temperature_step == 1
+    assert unit.target_temperature == 71
+    unit.target_temperature = 72
+    await unit.push_state_update()
+    assert command(unit) == {"SetTem": 22, "TemRec": 1, "TemUn": 1}
+    receive(unit, {"SetTem": 22, "TemRec": 1, "TemUn": 1, "Add0.5": 1})
+    assert unit.target_temperature == 72
+
+
+@pytest.mark.parametrize(
+    "target,whole,bit,readback",
+    [
+        pytest.param(73.4, 23, 1, 74, id="converted-23c"),
+        pytest.param(71.6, 22, 0, 71, id="converted-22c"),
+        pytest.param(71.5, 22, 0, 71, id="half-fahrenheit"),
+    ],
+)
+async def test_half_degree_profile_encodes_fractional_fahrenheit_input(target, whole, bit, readback):
+    unit = await capture(create_device(info("10015")))
+    receive(unit, {"SetTem": 22, "TemRec": 1, "TemUn": 1, "Add0.5": 0})
+    assert unit.target_temperature_step == 1
+    unit.target_temperature = target
+    await unit.push_state_update()
+    assert command(unit) == {"SetTem": whole, "TemRec": bit, "TemUn": 1}
+    assert unit.target_temperature == readback
+
+
+@pytest.mark.parametrize("mid", ["0001", "10014", "10016", None])
+async def test_half_degree_flag_alone_does_not_enable_fractional_targets(mid):
+    unit = await capture(AirConditionerDevice(info(mid)))
+    receive(unit, {"SetTem": 25, "TemRec": 0, "TemUn": 0, "Add0.5": 1})
+    assert unit.target_temperature_step == 1
+    assert unit.target_temperature == 25
+    unit.target_temperature = 26
+    await unit.push_state_update()
+    assert command(unit) == {"SetTem": 26, "TemRec": 0, "TemUn": 0}
 
 
 @pytest.mark.parametrize("mid", [None, "10001", "13805", "9300", "60"])

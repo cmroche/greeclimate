@@ -1566,10 +1566,10 @@ async def recovery_negotiate(device, transport, queue, cipher=None, key=RECOVERY
 
 
 @asynccontextmanager
-async def recovery_session(cipher=None, key=RECOVERY_KEY, device_type=Device):
+async def recovery_session(cipher=None, key=RECOVERY_KEY, device_type=Device, mid=None):
     async with udp_peer() as (transport, queue):
         host, port = transport.get_extra_info("sockname")
-        device = device_type(DeviceInfo(host, port, RECOVERY_MAC, "saved"), bind_timeout=0.05)
+        device = device_type(DeviceInfo(host, port, RECOVERY_MAC, "saved", mid=mid), bind_timeout=0.05)
         try:
             addr = await recovery_negotiate(device, transport, queue, cipher, key)
             yield device, transport, queue, addr

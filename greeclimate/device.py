@@ -162,6 +162,7 @@ class Device(DeviceProtocol2, Taskable):
 
     _capability_family = None
     _capability_names = frozenset()
+    _temperature_properties = _TEMPERATURE_PROPERTIES
 
     def __init__(self, device_info: DeviceInfo, timeout: int = 120, bind_timeout: int = 10, loop: AbstractEventLoop = None):
         """Initialize the device object
@@ -449,9 +450,9 @@ class Device(DeviceProtocol2, Taskable):
         except asyncio.TimeoutError:
             raise DeviceTimeoutError
         else:
-            temperature_changed = any(self._dirty.get(name) != pending.get(name) for name in _TEMPERATURE_PROPERTIES)
+            temperature_changed = any(self._dirty.get(name) != pending.get(name) for name in self._temperature_properties)
             for name, value in pending.items():
-                if temperature_changed and name in _TEMPERATURE_PROPERTIES:
+                if temperature_changed and name in self._temperature_properties:
                     continue
                 if self._dirty.get(name) == value:
                     self._dirty.pop(name, None)
