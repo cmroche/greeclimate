@@ -237,6 +237,15 @@ async def test_canceled_half_degree_is_sent_when_returning_to_celsius():
     assert command(unit) == {"SetTem": 25, "TemRec": 0, "TemUn": 0, "Add0.5": 1}
 
 
+async def test_fahrenheit_target_is_unknown_until_temrec_arrives():
+    unit = await capture(create_device(info("10015")))
+    receive(unit, {"SetTem": 22, "TemUn": TemperatureUnits.F, "Add0.5": 1})
+    assert unit.target_temperature is None
+
+    receive(unit, {"TemRec": 1})
+    assert unit.target_temperature == 72
+
+
 async def test_half_degree_profile_uses_whole_fahrenheit_after_unit_change():
     unit = await capture(create_device(info("10015")))
     assert unit.target_temperature_step == 1
