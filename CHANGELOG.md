@@ -1,3 +1,13 @@
+# [4.4.0](https://github.com/cmroche/greeclimate/compare/v4.3.7...v4.4.0) (2026-12-28)
+
+### Bug Fixes
+
+* select AC buzzer commands by reported firmware version ([#309](https://github.com/cmroche/greeclimate/issues/309)) ([f7c7a92](https://github.com/cmroche/greeclimate/commit/f7c7a92fec857e9b3f52421d4cc8bf486c7c0a92))
+
+### Features
+
+* support half-degree Celsius targets on MID 10015 air conditioners ([#311](https://github.com/cmroche/greeclimate/issues/311)) ([92cbdac](https://github.com/cmroche/greeclimate/commit/92cbdacad249c744070b62b19b8f213c8d79d80a))
+
 ## [4.3.7](https://github.com/cmroche/greeclimate/compare/v4.3.6...v4.3.7) (2026-12-21)
 
 ### Bug Fixes
