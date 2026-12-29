@@ -186,11 +186,10 @@ class Device(DeviceProtocol2, Taskable):
         self._bind_waiter: asyncio.Future | None = None
 
         """ Device properties """
-        self.hid = None
+        self._hid = None
         self._hid_logged = False
         self.version = None  # Full reported HID string, or None until available.
-        self._matched_hid = None
-        self._matched_profile: Optional[DeviceProfile] = None
+        self._device_profile: Optional[DeviceProfile] = None
         self._properties = {}
         self._dirty = {}
 
@@ -420,7 +419,9 @@ class Device(DeviceProtocol2, Taskable):
         # Ex: hid = 362001000762+U-CS532AE(LT)V3.31.bin
         if "hid" in kwargs:
             hid = kwargs.pop("hid")
-            self.hid = hid
+            if hid != self._hid:
+                self._hid = hid
+                self._update_device_profile()
             self.version = hid if isinstance(hid, str) else None
             if self.ready.is_set() and not self._hid_logged:
                 self._logger.info("Device MID %s has HID %s", self.device_info.mid, hid)
@@ -438,6 +439,9 @@ class Device(DeviceProtocol2, Taskable):
             return
 
         await self._ensure_bound()
+        # A firmware report during binding can invalidate the last pending control.
+        if not self._dirty:
+            return
 
         self._logger.debug("Pushing state updates to (%s)", str(self.device_info))
 
@@ -521,11 +525,12 @@ class Device(DeviceProtocol2, Taskable):
         return self._valid_state.is_set()
 
     @property
-    def _device_profile(self) -> Optional[DeviceProfile]:
-        if self.hid != self._matched_hid:
-            self._matched_profile = match_device_profile(self.hid)
-            self._matched_hid = self.hid
-        return self._matched_profile
+    def hid(self) -> Any:
+        """Firmware identifier as reported by the device."""
+        return self._hid
+
+    def _update_device_profile(self) -> None:
+        self._device_profile = match_device_profile(self._hid)
 
     def _status_columns(self) -> List[str]:
         return list(self._mid_profile.status_columns)

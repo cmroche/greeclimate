@@ -1080,10 +1080,19 @@ async def test_invalid_hid_cannot_supply_temperature_trait(device_type, hid, ver
     assert device.raw_properties["TemSen"] == 25
 
 
+@pytest.mark.parametrize("device_type", [Device, AirConditionerDevice, DehumidifierDevice])
+async def test_reported_hid_is_read_only(device_type):
+    device = device_type(DeviceInfo(*get_mock_info()))
+    assert device.hid is None
+    device.handle_state_update(hid="362001065279+U-WB05RT13V1.28.bin")
+    with pytest.raises(AttributeError):
+        device.hid = "362001065279+U-WB05RT13V1.45.bin"
+    assert device.hid == "362001065279+U-WB05RT13V1.28.bin"
+
+
 @pytest.mark.parametrize("device_type", [AirConditionerDevice, DehumidifierDevice])
 @pytest.mark.asyncio
-@pytest.mark.parametrize("direct_assignment", [False, True])
-async def test_temperature_profile_follows_hid_changes(device_type, direct_assignment):
+async def test_temperature_profile_follows_hid_changes(device_type):
     device = device_type(DeviceInfo(*get_mock_info()))
     device.handle_state_update(TemSen=45, TemUn=0)
     for hid, expected in [
@@ -1094,10 +1103,7 @@ async def test_temperature_profile_follows_hid_changes(device_type, direct_assig
         (None, 5),
         ("362001060200+U-CS849AV10.bin", 45),
     ]:
-        if direct_assignment:
-            device.hid = hid
-        else:
-            device.handle_state_update(hid=hid)
+        device.handle_state_update(hid=hid)
         assert device.current_temperature == expected
         device.handle_state_update(Pow=1)
         assert device.current_temperature == expected
@@ -1428,6 +1434,181 @@ def test_device_key_set_get():
     assert device.device_key == "fake_key"
 
 
+BUZZER_ENCODINGS = [
+    pytest.param("362001065279+U-WB05RT13V1.45.bin", "BuzzerCtrl", 0, 1, id="modern"),
+    pytest.param("362001065279+U-WB05RT13V1.28.bin", "Buzzer_ON_OFF", 1, 0, id="legacy"),
+    pytest.param("362001000748+U-CS532Z(LT)V3.73.bin", "BuzzerOnOff", 1, 0, id="legacy-cs532z"),
+]
+
+
+@pytest.mark.parametrize("hid,field,muted,audible", BUZZER_ENCODINGS)
+async def test_buzzer_only_updates(hid, field, muted, audible, send):
+    device = await generate_device_mock_async()
+    device.handle_state_update(hid=hid)
+    for enabled, expected in ((False, muted), (True, audible)):
+        device.buzzer = enabled
+        send.assert_not_awaited()
+        await device.push_state_update()
+        device.buzzer = enabled
+        await device.push_state_update()
+        send.assert_awaited_once()
+        pack = send.call_args.args[0]["pack"]
+        assert pack["opt"] == [field] and pack["p"] == [expected]
+        assert device.buzzer is enabled
+        assert not device.raw_properties
+        send.reset_mock()
+
+
+@pytest.mark.parametrize(
+    "hid",
+    [
+        pytest.param(None, id="missing"),
+        pytest.param("", id="empty"),
+        pytest.param(123, id="non-string"),
+        pytest.param("malformed", id="malformed"),
+        pytest.param("999999999999+U-SYNTHETICV1.bin", id="unknown"),
+        pytest.param("362001066763+U-W06A(P3)V6.04.bin", id="w06a-6.04"),
+        pytest.param("362001000762+U-CS532AE(LT)V3.33.bin", id="cs532ae"),
+        pytest.param("362001066763+U-W06A(P3)V6.05.bin", id="w06a-6.05"),
+        pytest.param("362001066763+U-WB06A(P3)V6.04.bin", id="wb06a"),
+        pytest.param("362001065634+U-WB04BRT13V1.44.bin", id="below-minimum"),
+        pytest.param("362001065634", id="missing-version"),
+        pytest.param("362001065634+incomplete", id="incomplete-version"),
+        pytest.param("362001061649+U-OTHER(MTK)V999.bin", id="other-mtk"),
+        pytest.param("362001061395+U-W05PV1.1.bin", id="w05p"),
+    ],
+)
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_buzzer_requires_confirmed_support(hid, enabled, send):
+    device = await generate_device_mock_async()
+    device.handle_state_update(hid=hid)
+    device.power = True
+    with pytest.raises(ValueError, match="Buzzer control"):
+        device.buzzer = enabled
+    assert device.buzzer is True
+    await device.push_state_update()
+    pack = send.call_args.args[0]["pack"]
+    assert pack["opt"] == ["Pow"] and pack["p"] == [1]
+
+
+@pytest.mark.parametrize("hid,field,muted,audible", BUZZER_ENCODINGS)
+async def test_last_buzzer_write_wins(hid, field, muted, audible, send):
+    device = await generate_device_mock_async()
+    device.handle_state_update(hid=hid)
+    device.set_property(field, muted)
+    device.buzzer = True
+    await device.push_state_update()
+    pack = send.call_args.args[0]["pack"]
+    assert pack["opt"] == [field] and pack["p"] == [audible]
+
+    send.reset_mock()
+    device.set_property(field, muted)
+    await device.push_state_update()
+    send.assert_awaited_once()
+    pack = send.call_args.args[0]["pack"]
+    assert pack["opt"] == [field] and pack["p"] == [muted]
+
+    device.buzzer = False
+    device.set_property(field, audible)
+    device.power = True
+    await device.push_state_update()
+    pack = send.call_args.args[0]["pack"]
+    assert dict(zip(pack["opt"], pack["p"])) == {"Pow": 1, field: audible}
+
+    device.power = False
+    await device.push_state_update()
+    pack = send.call_args.args[0]["pack"]
+    assert dict(zip(pack["opt"], pack["p"])) == {"Pow": 0, field: muted}
+
+
+@pytest.mark.parametrize("hid,field,muted,audible", BUZZER_ENCODINGS)
+async def test_reported_buzzer_value_does_not_suppress_raw_command(hid, field, muted, audible, send):
+    device = await generate_device_mock_async()
+    device.handle_state_update(hid=hid, **{field: audible})
+    device.buzzer = False
+    await device.push_state_update()
+    assert device.get_property(field) == audible
+    device.set_property(field, audible)
+    await device.push_state_update()
+    assert [call.args[0]["pack"]["p"] for call in send.await_args_list] == [[muted], [audible]]
+
+
+@pytest.mark.parametrize(
+    "hid,field,expected",
+    [
+        pytest.param("362001065279+U-WB05RT13V1.44.bin", "Buzzer_ON_OFF", 1, id="same-encoding"),
+        pytest.param("362001000748+U-CS532Z(LT)V3.73.bin", "BuzzerOnOff", 1, id="legacy-rename"),
+        pytest.param("362001065279+U-WB05RT13V1.45.bin", "BuzzerCtrl", 0, id="inverted"),
+    ],
+)
+async def test_pending_raw_buzzer_follows_hid(hid, field, expected, send):
+    device = await generate_device_mock_async()
+    device.handle_state_update(hid="362001065279+U-WB05RT13V1.28.bin")
+    device.set_property("Buzzer_ON_OFF", 1)
+    device.handle_state_update(hid=hid)
+    await device.push_state_update()
+    pack = send.call_args.args[0]["pack"]
+    assert pack["opt"] == [field] and pack["p"] == [expected]
+
+
+async def test_buzzer_only_update_follows_current_profile(send):
+    device = await generate_device_mock_async()
+    device.handle_state_update(hid="362001065279+U-WB05RT13V1.28.bin")
+    device.buzzer = False
+    device.handle_state_update(hid="362001065279+U-WB05RT13V1.45.bin")
+    assert device.capabilities["buzzer_control"] is True
+    await device.push_state_update()
+    pack = send.call_args.args[0]["pack"]
+    assert pack["opt"] == ["BuzzerCtrl"] and pack["p"] == [0]
+
+    device.buzzer = True
+    device.handle_state_update(hid="362001065279+incomplete")
+    await device.push_state_update()
+    with pytest.raises(ValueError, match="Buzzer control"):
+        device.buzzer = False
+    assert device.buzzer is True
+    await device.push_state_update()
+    send.assert_awaited_once()
+    assert not device._dirty
+
+    device.handle_state_update(hid="362001065279+U-WB05RT13V1.45.bin")
+    device.buzzer = False
+    await device.push_state_update()
+    assert send.await_count == 2
+    assert send.call_args.args[0]["pack"]["p"] == [0]
+
+
+async def test_buzzer_update_skips_empty_command_when_support_is_lost_during_bind(send):
+    device = AirConditionerDevice(DeviceInfo(*get_mock_info()))
+    device.handle_state_update(hid="362001065279+U-WB05RT13V1.45.bin")
+    device.buzzer = False
+    device.bind = AsyncMock(side_effect=lambda: device.handle_state_update(hid="362001065279+incomplete"))
+
+    await device.push_state_update()
+
+    device.bind.assert_awaited_once()
+    send.assert_not_awaited()
+
+
+async def test_buzzer_only_update_retries_and_keeps_newer_preference(send):
+    device = await generate_device_mock_async()
+    device.handle_state_update(hid="362001064973+U-W04NV17.bin")
+    device.buzzer = False
+    send.side_effect = asyncio.TimeoutError
+    with pytest.raises(DeviceTimeoutError):
+        await device.push_state_update()
+
+    def reenable_during_send(message):
+        device.buzzer = True
+
+    send.side_effect = reenable_during_send
+    await device.push_state_update()
+    send.side_effect = None
+    await device.push_state_update()
+    await device.push_state_update()
+    assert [call.args[0]["pack"]["p"] for call in send.await_args_list] == [[1], [1], [0]]
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "hid,properties",
@@ -1441,21 +1622,8 @@ def test_device_key_set_get():
         ("362001065279+U-WB05RT13V1.45.0.bin", ("BuzzerCtrl",)),
         ("362001065279+U-WB05RT13V2.00.bin", ("BuzzerCtrl",)),
         ("362001065634+U-WB04BRT13V1.50.bin", ("Buzzer_ON_OFF",)),
-        ("362001066763+U-W06A(P3)V6.04.bin", ()),
-        ("362001000762+U-CS532AE(LT)V3.33.bin", ()),
         ("362001064973+U-W04NV20.bin", ("Buzzer_ON_OFF",)),
-        ("362001066763+U-W06A(P3)V6.05.bin", ()),
-        ("362001066763+U-WB06A(P3)V6.04.bin", ()),
-        ("362001065634+U-WB04BRT13V1.44.bin", ()),
-        ("362001065634", ()),
-        ("362001065634+incomplete", ()),
         ("362001060499+U-OTHER(MTK)V999.bin", ("Buzzer_ON_OFF",)),
-        ("362001061649+U-OTHER(MTK)V999.bin", ()),
-        ("362001061395+U-W05PV1.1.bin", ()),
-        ("999999999999+U-SYNTHETICV1.bin", ()),
-        ("", ()),
-        ("malformed", ()),
-        (None, ()),
     ],
 )
 @pytest.mark.parametrize("enabled", [False, True])
@@ -1481,23 +1649,19 @@ async def test_buzzer_fields_follow_firmware_profile_on_every_command(hid, prope
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("direct_assignment", [False, True])
-async def test_buzzer_profile_cache_follows_hid_not_mid(direct_assignment, cipher, send):
+async def test_buzzer_profile_cache_follows_hid_not_mid(cipher, send):
     device = await generate_device_mock_async()
     device.device_info.mid = "9300"
-    device.buzzer = False
     transitions = [
-        ("362001066763+U-W06A(P3)V6.04.bin", {}),
         ("362001065634+U-WB04BRT13V1.50.bin", {"Buzzer_ON_OFF": 1}),
         ("362001066763+U-W06A(P3)V6.05.bin", {}),
         ("362001064973+U-W04NV17.bin", {"Buzzer_ON_OFF": 1}),
         ("362001066763+U-W06A(P3)V6.04.bin", {}),
     ]
+    device.handle_state_update(hid=transitions[0][0])
+    device.buzzer = False
     for index, (hid, expected) in enumerate(transitions):
-        if direct_assignment:
-            device.hid = hid
-        else:
-            device.handle_state_update(hid=hid)
+        device.handle_state_update(hid=hid)
         device.power = index % 2 == 0
         await device.push_state_update()
         pack = send.call_args.args[0]["pack"]

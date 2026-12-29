@@ -339,11 +339,12 @@ async def test_unknown_or_non_gateway_firmware_code_rejects_inventory(hid):
 async def test_only_validated_root_data_qualifies_hid():
     async with gateway_peer(bind=False, bind_timeout=0.08) as (gateway, peer):
         await peer.bind(report=False)
-        gateway.hid = HID
+        with pytest.raises(AttributeError):
+            gateway.hid = HID
         gateway.handle_state_update(hid=HID)
         peer.reply({"t": "res", "mac": ROOT, "opt": ["hid"], "p": [HID]})
         task = asyncio.create_task(gateway.get_sub_devices())
-        # No accepted DATA means even manually assigned/RESULT HID cannot open inventory.
+        # Only validated root DATA can qualify the gateway for inventory.
         with pytest.raises(DeviceTimeoutError):
             await task
         while not peer.queue.empty():

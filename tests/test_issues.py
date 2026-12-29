@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+from contextlib import nullcontext
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -421,10 +422,10 @@ async def test_issue_251_buzzer_commands_follow_reported_firmware_version():
         events = asyncio.Queue()
         device.add_handler(Response.DATA, events.put_nowait)
         transitions = [
-            ("+U-WB05RT11V1.22.bin", {"Buzzer_ON_OFF": 1}, {}),
+            ("+U-WB05RT11V1.22.bin", {"Buzzer_ON_OFF": 1}, {"Buzzer_ON_OFF": 0}),
             ("+U-WB05RT11V1.44.bin", {"BuzzerCtrl": 0}, {"BuzzerCtrl": 1}),
             ("+U-WB05RT11V1..22.bin", {}, {}),
-            ("+U-WB05RT11V1.17.bin", {"Buzzer_ON_OFF": 1}, {}),
+            ("+U-WB05RT11V1.17.bin", {"Buzzer_ON_OFF": 1}, {"Buzzer_ON_OFF": 0}),
         ]
         for suffix, muted, audible in transitions:
             peer.sendto(
@@ -441,7 +442,8 @@ async def test_issue_251_buzzer_commands_follow_reported_firmware_version():
             await asyncio.wait_for(events.get(), 2)
             assert device.capabilities["buzzer_control"] is (True if muted or audible else None)
             for enabled, expected in ((False, muted), (True, audible)):
-                device.buzzer = enabled
+                with nullcontext() if expected else pytest.raises(ValueError, match="Buzzer control"):
+                    device.buzzer = enabled
                 device.power = enabled
                 await device.push_state_update()
                 request, _ = await recovery_receive(queue, device.device_cipher)
@@ -456,22 +458,25 @@ async def test_issue_251_buzzer_commands_follow_reported_firmware_version():
 async def test_issue_291_buzzer_preference_follows_reported_hid_across_updates():
     async with recovery_session(device_type=AirConditionerDevice) as (device, _, queue, _):
         await recovery_receive(queue, device.device_cipher)
-        device.buzzer = False
+        with pytest.raises(ValueError, match="Buzzer control"):
+            device.buzzer = False
         await device.push_state_update()
         assert queue.empty()
 
-        for version, muted in [
-            ("3.73", {"BuzzerOnOff": 1}),
-            ("3.74", {}),
-            ("3.75", {"Buzzer_ON_OFF": 1}),
-            ("3..75", {}),
+        for version, muted, audible in [
+            ("3.73", {"BuzzerOnOff": 1}, {"BuzzerOnOff": 0}),
+            ("3.74", {}, {}),
+            ("3.75", {"Buzzer_ON_OFF": 1}, {"Buzzer_ON_OFF": 0}),
+            ("3..75", {}, {}),
         ]:
             device.handle_state_update(hid=f"362001000748+U-CS532Z(LT)V{version}.bin", TemSen=65, TemUn=0)
             assert device.current_temperature == 25
-            for enabled, expected in [(False, muted), (True, {})]:
-                device.buzzer = enabled
+            for enabled, expected in [(False, muted), (True, audible)]:
+                previous = device.buzzer
+                with nullcontext() if expected else pytest.raises(ValueError, match="Buzzer control"):
+                    device.buzzer = enabled
                 device.handle_state_update(Buzzer_ON_OFF=int(enabled), BuzzerCtrl=None)
-                assert device.buzzer is enabled
+                assert device.buzzer is (enabled if expected else previous)
                 device.power = enabled
                 await device.push_state_update()
                 command, _ = await recovery_receive(queue, device.device_cipher)

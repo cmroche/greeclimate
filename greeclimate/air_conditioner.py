@@ -4,6 +4,7 @@ MID profiles can narrow the default target limits to representable values.
 """
 
 from asyncio import AbstractEventLoop
+from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from greeclimate._temperature import (
@@ -11,7 +12,14 @@ from greeclimate._temperature import (
     _convert_to_units,
     generate_temperature_record,
 )
-from greeclimate.device import Device, Props, TemperatureUnits, _LEGACY_BUZZER_PROPERTIES, _TEMPERATURE_PROPERTIES
+from greeclimate.device import (
+    Device,
+    Props,
+    TemperatureUnits,
+    _LEGACY_BUZZER_PROPERTIES,
+    _TEMPERATURE_PROPERTIES,
+    _property_name,
+)
 from greeclimate.deviceinfo import DeviceInfo
 
 TEMP_MIN = 8
@@ -60,20 +68,47 @@ class AirConditionerDevice(Device):
             return list(profile.status_columns)
         return ["Pow", "Mod", "SetTem", "TemUn", "TemRec", "TemSen"]
 
+    def set_property(self, name: str | Enum, value: Any) -> None:
+        name = _property_name(name)
+        # Buzzer flags apply to one command, so a cached value cannot suppress a new write.
+        if self._device_profile is not None and name in self._device_profile.buzzer_properties:
+            self._dirty[name] = value
+            return
+        super().set_property(name, value)
+
     def _command_properties(self) -> Dict[str, Any]:
         props = super()._command_properties()
         if Props.TEMP_SET.value in props:
             props[Props.TEMP_BIT.value] = self._dirty.get(Props.TEMP_BIT.value, self._properties.get(Props.TEMP_BIT.value))
             props[Props.TEMP_UNIT.value] = self._dirty.get(Props.TEMP_UNIT.value, self._properties.get(Props.TEMP_UNIT.value))
+        for name, value in self._buzzer_properties().items():
+            if name == "BuzzerCtrl" or not self._buzzer:
+                props.setdefault(name, value)
+        return props
+
+    def _buzzer_properties(self) -> Dict[str, int]:
+        props = {}
         profile = self._device_profile
         if profile is not None:
             for name in profile.buzzer_properties:
                 if name == "BuzzerCtrl":
                     props[name] = int(self._buzzer)
-                elif name in _LEGACY_BUZZER_PROPERTIES and not self._buzzer:
-                    self._logger.debug("Disabling buzzer for command")
-                    props[name] = 1
+                elif name in _LEGACY_BUZZER_PROPERTIES:
+                    props[name] = int(not self._buzzer)
         return props
+
+    def _update_device_profile(self) -> None:
+        previous = self._buzzer_properties()
+        super()._update_device_profile()
+        current = self._buzzer_properties()
+        for old_name in previous.keys() - current.keys():
+            if old_name not in self._dirty:
+                continue
+            pending = self._dirty.pop(old_name)
+            for name in current:
+                # Only BuzzerCtrl uses 1 for audible instead of muted.
+                inverted = "BuzzerCtrl" in (old_name, name)
+                self._dirty.setdefault(name, int(not pending) if inverted else pending)
 
     def _handle_properties_updated(self, properties: Dict[str, Any]) -> None:
         if Props.TEMP_SENSOR.value in properties:
@@ -291,9 +326,16 @@ class AirConditionerDevice(Device):
 
     @property
     def buzzer(self) -> bool:
-        """Local sound preference for subsequent Wi-Fi commands on supported firmware."""
+        """Local sound preference, sent on the next push and subsequent commands on supported firmware."""
         return self._buzzer
 
     @buzzer.setter
     def buzzer(self, value: bool):
-        self._buzzer = bool(value)
+        if self.capabilities["buzzer_control"] is not True:
+            raise ValueError("Buzzer control is unavailable for this device.")
+        enabled = bool(value)
+        changed = enabled != self._buzzer
+        self._buzzer = enabled
+        for name, encoded in self._buzzer_properties().items():
+            if changed or name in self._dirty:
+                self._dirty[name] = encoded

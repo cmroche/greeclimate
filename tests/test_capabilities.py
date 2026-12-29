@@ -1,6 +1,7 @@
 """Capability evidence is separate from cached state and command acceptance."""
 
 import asyncio
+from contextlib import nullcontext
 from unittest.mock import AsyncMock
 
 import pytest
@@ -347,6 +348,11 @@ async def test_buzzer_opt_in_uses_profile_namespaces_not_mid_fields(info, monkey
     assert unit.capabilities["buzzer_control"] is None
     unit.handle_state_update(hid="buzzer-test+build")
     assert unit.capabilities["buzzer_control"] is expected
+    if expected is not True:
+        with pytest.raises(ValueError, match="Buzzer control"):
+            unit.buzzer = False
+        assert unit.buzzer is True
+        assert not unit._dirty
     unit.handle_state_update(hid="malformed")
     assert unit.capabilities["buzzer_control"] is None
 
@@ -824,7 +830,8 @@ async def test_firmware_namespace_only_adds_evidenced_buzzer_command(info, hid, 
     unit.send = AsyncMock()
     try:
         unit.handle_state_update(hid=hid, Pow=0)
-        unit.buzzer = False
+        with nullcontext() if buzzer else pytest.raises(ValueError, match="Buzzer control"):
+            unit.buzzer = False
         unit.power = True
         await unit.push_state_update()
         assert sent_properties(unit) == {"Pow": 1, **(buzzer or {})}
