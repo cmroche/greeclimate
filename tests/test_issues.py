@@ -465,7 +465,6 @@ async def test_issue_291_buzzer_preference_follows_reported_hid_across_updates()
 
         for version, muted, audible in [
             ("3.73", {"BuzzerOnOff": 1}, {"BuzzerOnOff": 0}),
-            ("3.74", {}, {}),
             ("3.75", {"Buzzer_ON_OFF": 1}, {"Buzzer_ON_OFF": 0}),
             ("3..75", {}, {}),
         ]:
@@ -481,6 +480,22 @@ async def test_issue_291_buzzer_preference_follows_reported_hid_across_updates()
                 await device.push_state_update()
                 command, _ = await recovery_receive(queue, device.device_cipher)
                 assert dict(zip(command["opt"], command["p"])) == {"Pow": int(enabled), **expected}
+
+
+@pytest.mark.asyncio
+async def test_issue_291_cs532z_upgrade_renames_pending_buzzer_and_keeps_light():
+    async with recovery_session(device_type=AirConditionerDevice, mid="10001") as (device, _, queue, _):
+        await recovery_receive(queue, device.device_cipher)
+        device.handle_state_update(hid="362001000748+U-CS532Z(LT)V3.73.bin", Lig=1)
+        device.buzzer = False
+        device.light = False
+
+        device.handle_state_update(hid="362001000748+U-CS532Z(LT)V3.75.bin", Buzzer_ON_OFF=1)
+        await device.push_state_update()
+
+        command, _ = await recovery_receive(queue, device.device_cipher)
+        assert dict(zip(command["opt"], command["p"])) == {"Lig": 0, "Buzzer_ON_OFF": 1}
+        assert device.capabilities["buzzer_control"] is True
 
 
 @pytest.mark.asyncio

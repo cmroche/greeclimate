@@ -160,6 +160,20 @@ def test_code_traits_apply_independently_of_module_and_version(code, buzzer, off
     assert profile.gateway_dialect == dialect
 
 
+@pytest.mark.parametrize(
+    "version,field",
+    [
+        pytest.param("3.73", "BuzzerOnOff", id="cs532z-3.73"),
+        pytest.param("3.75", "Buzzer_ON_OFF", id="cs532z-3.75"),
+    ],
+)
+def test_cs532z_buzzer_property_matches_firmware(version, field):
+    profile = match_device_profile(f"362001000748+U-CS532Z(LT)V{version}.bin")
+    assert profile.min_version == version
+    assert profile.max_version is None
+    assert profile.buzzer_properties == (field,)
+
+
 @pytest.mark.parametrize("suffix", ["", "+incomplete", "+U-WB05RT13V1..45.bin"])
 def test_rt13_unknown_version_keeps_temperature_calibration_without_buzzer(suffix):
     profile = match_device_profile("362001065279" + suffix)
