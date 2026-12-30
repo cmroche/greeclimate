@@ -335,6 +335,7 @@ async def test_firmware_entries_require_matching_family_and_public_typed_key(inf
         (("BuzzerCtrl",), None, True),
         (("BuzzerExtra",), None, None),
         (("Buzzer_ON_OFF",), False, False),
+        (("BuzzerCtrl",), False, False),
     ],
 )
 async def test_buzzer_opt_in_uses_profile_namespaces_not_mid_fields(info, monkeypatch, properties, override, expected):
@@ -353,6 +354,8 @@ async def test_buzzer_opt_in_uses_profile_namespaces_not_mid_fields(info, monkey
             unit.buzzer = False
         assert unit.buzzer is True
         assert not unit._dirty
+        unit.power = True
+        assert unit._command_properties() == {"Pow": 1}
     unit.handle_state_update(hid="malformed")
     assert unit.capabilities["buzzer_control"] is None
 

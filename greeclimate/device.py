@@ -154,7 +154,8 @@ def _property_name(name: Union[str, enum.Enum]) -> str:
 
 
 _TEMPERATURE_PROPERTIES = (Props.TEMP_SET.value, Props.TEMP_BIT.value, Props.TEMP_UNIT.value)
-_LEGACY_BUZZER_PROPERTIES = ("Buzzer_ON_OFF", "BuzzerOnOff")
+# Command values indexed by the local preference (muted, audible).
+_BUZZER_VALUES = {"Buzzer_ON_OFF": (1, 0), "BuzzerOnOff": (1, 0), "BuzzerCtrl": (0, 1)}
 
 
 class Device(DeviceProtocol2, Taskable):
@@ -163,6 +164,7 @@ class Device(DeviceProtocol2, Taskable):
     _capability_family = None
     _capability_names = frozenset()
     _temperature_properties = _TEMPERATURE_PROPERTIES
+    _buzzer_field: str | None = None
 
     def __init__(self, device_info: DeviceInfo, timeout: int = 120, bind_timeout: int = 10, loop: AbstractEventLoop = None):
         """Initialize the device object
@@ -477,6 +479,14 @@ class Device(DeviceProtocol2, Taskable):
         return self._properties
 
     @property
+    def _profile_buzzer_field(self) -> str | None:
+        profile = self._device_profile
+        if profile is None or len(profile.buzzer_properties) != 1:
+            return None
+        field = profile.buzzer_properties[0]
+        return field if field in _BUZZER_VALUES else None
+
+    @property
     def capabilities(self) -> Mapping[str, Optional[bool]]:
         """Snapshot typed protocol evidence, not physical features or permission.
 
@@ -495,11 +505,7 @@ class Device(DeviceProtocol2, Taskable):
                     if name in self._capability_names:
                         capabilities[name] = supported
             profile = self._device_profile
-            if (
-                self._capability_family == "air_conditioner"
-                and profile is not None
-                and any(name in _LEGACY_BUZZER_PROPERTIES or name == "BuzzerCtrl" for name in profile.buzzer_properties)
-            ):
+            if self._capability_family == "air_conditioner" and self._profile_buzzer_field:
                 capabilities["buzzer_control"] = True
             if profile is not None:
                 for family, name, supported in profile.capabilities:
@@ -515,6 +521,10 @@ class Device(DeviceProtocol2, Taskable):
     def set_property(self, name: Union[str, enum.Enum], value: Any) -> None:
         """Stage an explicit raw protocol property without appliance validation."""
         name = _property_name(name)
+        # Buzzer flags apply to one command, so a cached value cannot suppress a new write.
+        if name == self._buzzer_field:
+            self._dirty[name] = value
+            return
         if self._properties.get(name) == value and (name not in self._dirty or self._dirty[name] == value):
             return
         self._properties[name] = value

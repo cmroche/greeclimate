@@ -4,7 +4,6 @@ MID profiles can narrow the default target limits to representable values.
 """
 
 from asyncio import AbstractEventLoop
-from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from greeclimate._temperature import (
@@ -12,14 +11,7 @@ from greeclimate._temperature import (
     _convert_to_units,
     generate_temperature_record,
 )
-from greeclimate.device import (
-    Device,
-    Props,
-    TemperatureUnits,
-    _LEGACY_BUZZER_PROPERTIES,
-    _TEMPERATURE_PROPERTIES,
-    _property_name,
-)
+from greeclimate.device import Device, Props, TemperatureUnits, _BUZZER_VALUES, _TEMPERATURE_PROPERTIES
 from greeclimate.deviceinfo import DeviceInfo
 
 TEMP_MIN = 8
@@ -68,47 +60,30 @@ class AirConditionerDevice(Device):
             return list(profile.status_columns)
         return ["Pow", "Mod", "SetTem", "TemUn", "TemRec", "TemSen"]
 
-    def set_property(self, name: str | Enum, value: Any) -> None:
-        name = _property_name(name)
-        # Buzzer flags apply to one command, so a cached value cannot suppress a new write.
-        if self._device_profile is not None and name in self._device_profile.buzzer_properties:
-            self._dirty[name] = value
-            return
-        super().set_property(name, value)
-
     def _command_properties(self) -> Dict[str, Any]:
         props = super()._command_properties()
         if Props.TEMP_SET.value in props:
             props[Props.TEMP_BIT.value] = self._dirty.get(Props.TEMP_BIT.value, self._properties.get(Props.TEMP_BIT.value))
             props[Props.TEMP_UNIT.value] = self._dirty.get(Props.TEMP_UNIT.value, self._properties.get(Props.TEMP_UNIT.value))
-        for name, value in self._buzzer_properties().items():
-            if name == "BuzzerCtrl" or not self._buzzer:
-                props.setdefault(name, value)
-        return props
-
-    def _buzzer_properties(self) -> Dict[str, int]:
-        props = {}
-        profile = self._device_profile
-        if profile is not None:
-            for name in profile.buzzer_properties:
-                if name == "BuzzerCtrl":
-                    props[name] = int(self._buzzer)
-                elif name in _LEGACY_BUZZER_PROPERTIES:
-                    props[name] = int(not self._buzzer)
+        field = self._buzzer_field
+        if field and (field == "BuzzerCtrl" or not self._buzzer):
+            props.setdefault(field, _BUZZER_VALUES[field][self._buzzer])
         return props
 
     def _update_device_profile(self) -> None:
-        previous = self._buzzer_properties()
+        previous = self._buzzer_field
         super()._update_device_profile()
-        current = self._buzzer_properties()
-        for old_name in previous.keys() - current.keys():
-            if old_name not in self._dirty:
-                continue
-            pending = self._dirty.pop(old_name)
-            for name in current:
-                # Only BuzzerCtrl uses 1 for audible instead of muted.
-                inverted = "BuzzerCtrl" in (old_name, name)
-                self._dirty.setdefault(name, int(not pending) if inverted else pending)
+        field = self._profile_buzzer_field if self.capabilities["buzzer_control"] is True else None
+        self._buzzer_field = field
+        if previous is None or previous == field or previous not in self._dirty:
+            return
+        pending = self._dirty.pop(previous)
+        if field is None:
+            return
+        # An explicit raw write can differ from the local preference.
+        if _BUZZER_VALUES[previous] != _BUZZER_VALUES[field]:
+            pending = int(not pending)
+        self._dirty.setdefault(field, pending)
 
     def _handle_properties_updated(self, properties: Dict[str, Any]) -> None:
         if Props.TEMP_SENSOR.value in properties:
@@ -331,11 +306,10 @@ class AirConditionerDevice(Device):
 
     @buzzer.setter
     def buzzer(self, value: bool):
-        if self.capabilities["buzzer_control"] is not True:
+        field = self._buzzer_field
+        if field is None:
             raise ValueError("Buzzer control is unavailable for this device.")
         enabled = bool(value)
-        changed = enabled != self._buzzer
+        if enabled != self._buzzer or field in self._dirty:
+            self._dirty[field] = _BUZZER_VALUES[field][enabled]
         self._buzzer = enabled
-        for name, encoded in self._buzzer_properties().items():
-            if changed or name in self._dirty:
-                self._dirty[name] = encoded
