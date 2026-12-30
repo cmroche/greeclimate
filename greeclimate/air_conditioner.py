@@ -11,7 +11,7 @@ from greeclimate._temperature import (
     _convert_to_units,
     generate_temperature_record,
 )
-from greeclimate.device import Device, Props, TemperatureUnits, _LEGACY_BUZZER_PROPERTIES, _TEMPERATURE_PROPERTIES
+from greeclimate.device import Device, Props, TemperatureUnits, _BUZZER_VALUES, _TEMPERATURE_PROPERTIES
 from greeclimate.deviceinfo import DeviceInfo
 
 TEMP_MIN = 8
@@ -65,15 +65,25 @@ class AirConditionerDevice(Device):
         if Props.TEMP_SET.value in props:
             props[Props.TEMP_BIT.value] = self._dirty.get(Props.TEMP_BIT.value, self._properties.get(Props.TEMP_BIT.value))
             props[Props.TEMP_UNIT.value] = self._dirty.get(Props.TEMP_UNIT.value, self._properties.get(Props.TEMP_UNIT.value))
-        profile = self._device_profile
-        if profile is not None:
-            for name in profile.buzzer_properties:
-                if name == "BuzzerCtrl":
-                    props[name] = int(self._buzzer)
-                elif name in _LEGACY_BUZZER_PROPERTIES and not self._buzzer:
-                    self._logger.debug("Disabling buzzer for command")
-                    props[name] = 1
+        field = self._buzzer_field
+        if field and (field == "BuzzerCtrl" or not self._buzzer):
+            props.setdefault(field, _BUZZER_VALUES[field][self._buzzer])
         return props
+
+    def _update_device_profile(self) -> None:
+        previous = self._buzzer_field
+        super()._update_device_profile()
+        field = self._profile_buzzer_field if self.capabilities["buzzer_control"] is True else None
+        self._buzzer_field = field
+        if previous is None or previous == field or previous not in self._dirty:
+            return
+        pending = self._dirty.pop(previous)
+        if field is None:
+            return
+        # An explicit raw write can differ from the local preference.
+        if _BUZZER_VALUES[previous] != _BUZZER_VALUES[field]:
+            pending = int(not pending)
+        self._dirty.setdefault(field, pending)
 
     def _handle_properties_updated(self, properties: Dict[str, Any]) -> None:
         if Props.TEMP_SENSOR.value in properties:
@@ -291,9 +301,15 @@ class AirConditionerDevice(Device):
 
     @property
     def buzzer(self) -> bool:
-        """Local sound preference for subsequent Wi-Fi commands on supported firmware."""
+        """Local sound preference, sent on the next push and subsequent commands on supported firmware."""
         return self._buzzer
 
     @buzzer.setter
     def buzzer(self, value: bool):
-        self._buzzer = bool(value)
+        field = self._buzzer_field
+        if field is None:
+            raise ValueError("Buzzer control is unavailable for this device.")
+        enabled = bool(value)
+        if enabled != self._buzzer or field in self._dirty:
+            self._dirty[field] = _BUZZER_VALUES[field][enabled]
+        self._buzzer = enabled

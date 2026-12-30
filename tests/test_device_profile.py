@@ -323,7 +323,8 @@ async def test_closed_named_namespaces_never_append_automatic_buzzer(hid, suffix
     device.handle_state_update(hid=hid)
     assert device.capabilities["buzzer_control"] is None
     for enabled, value in [(False, 1), (True, 0)]:
-        device.buzzer = enabled
+        with pytest.raises(ValueError, match="Buzzer control"):
+            device.buzzer = enabled
         device.set_property("Pow", value)
         await device.push_state_update()
         assert send.call_args.args[0]["pack"]["opt"] == ["Pow"]
@@ -456,7 +457,8 @@ async def test_identity_only_profiles_report_buzzer_unsupported_and_out_of_comma
     device.handle_state_update(hid=identity["hid"])
     assert device.capabilities["buzzer_control"] is None
 
-    device.buzzer = False
+    with pytest.raises(ValueError, match="Buzzer control"):
+        device.buzzer = False
     device.set_property("Pow", 1)
     await device.push_state_update()
     assert send.call_args.args[0]["pack"]["opt"] == ["Pow"]

@@ -154,7 +154,8 @@ def _property_name(name: Union[str, enum.Enum]) -> str:
 
 
 _TEMPERATURE_PROPERTIES = (Props.TEMP_SET.value, Props.TEMP_BIT.value, Props.TEMP_UNIT.value)
-_LEGACY_BUZZER_PROPERTIES = ("Buzzer_ON_OFF", "BuzzerOnOff")
+# Command values indexed by the local preference (muted, audible).
+_BUZZER_VALUES = {"Buzzer_ON_OFF": (1, 0), "BuzzerOnOff": (1, 0), "BuzzerCtrl": (0, 1)}
 
 
 class Device(DeviceProtocol2, Taskable):
@@ -163,6 +164,7 @@ class Device(DeviceProtocol2, Taskable):
     _capability_family = None
     _capability_names = frozenset()
     _temperature_properties = _TEMPERATURE_PROPERTIES
+    _buzzer_field: str | None = None
 
     def __init__(self, device_info: DeviceInfo, timeout: int = 120, bind_timeout: int = 10, loop: AbstractEventLoop = None):
         """Initialize the device object
@@ -186,11 +188,10 @@ class Device(DeviceProtocol2, Taskable):
         self._bind_waiter: asyncio.Future | None = None
 
         """ Device properties """
-        self.hid = None
+        self._hid = None
         self._hid_logged = False
         self.version = None  # Full reported HID string, or None until available.
-        self._matched_hid = None
-        self._matched_profile: Optional[DeviceProfile] = None
+        self._device_profile: Optional[DeviceProfile] = None
         self._properties = {}
         self._dirty = {}
 
@@ -420,7 +421,9 @@ class Device(DeviceProtocol2, Taskable):
         # Ex: hid = 362001000762+U-CS532AE(LT)V3.31.bin
         if "hid" in kwargs:
             hid = kwargs.pop("hid")
-            self.hid = hid
+            if hid != self._hid:
+                self._hid = hid
+                self._update_device_profile()
             self.version = hid if isinstance(hid, str) else None
             if self.ready.is_set() and not self._hid_logged:
                 self._logger.info("Device MID %s has HID %s", self.device_info.mid, hid)
@@ -438,6 +441,9 @@ class Device(DeviceProtocol2, Taskable):
             return
 
         await self._ensure_bound()
+        # A firmware report during binding can invalidate the last pending control.
+        if not self._dirty:
+            return
 
         self._logger.debug("Pushing state updates to (%s)", str(self.device_info))
 
@@ -473,6 +479,14 @@ class Device(DeviceProtocol2, Taskable):
         return self._properties
 
     @property
+    def _profile_buzzer_field(self) -> str | None:
+        profile = self._device_profile
+        if profile is None or len(profile.buzzer_properties) != 1:
+            return None
+        field = profile.buzzer_properties[0]
+        return field if field in _BUZZER_VALUES else None
+
+    @property
     def capabilities(self) -> Mapping[str, Optional[bool]]:
         """Snapshot typed protocol evidence, not physical features or permission.
 
@@ -491,11 +505,7 @@ class Device(DeviceProtocol2, Taskable):
                     if name in self._capability_names:
                         capabilities[name] = supported
             profile = self._device_profile
-            if (
-                self._capability_family == "air_conditioner"
-                and profile is not None
-                and any(name in _LEGACY_BUZZER_PROPERTIES or name == "BuzzerCtrl" for name in profile.buzzer_properties)
-            ):
+            if self._capability_family == "air_conditioner" and self._profile_buzzer_field:
                 capabilities["buzzer_control"] = True
             if profile is not None:
                 for family, name, supported in profile.capabilities:
@@ -511,6 +521,10 @@ class Device(DeviceProtocol2, Taskable):
     def set_property(self, name: Union[str, enum.Enum], value: Any) -> None:
         """Stage an explicit raw protocol property without appliance validation."""
         name = _property_name(name)
+        # Buzzer flags apply to one command, so a cached value cannot suppress a new write.
+        if name == self._buzzer_field:
+            self._dirty[name] = value
+            return
         if self._properties.get(name) == value and (name not in self._dirty or self._dirty[name] == value):
             return
         self._properties[name] = value
@@ -521,11 +535,12 @@ class Device(DeviceProtocol2, Taskable):
         return self._valid_state.is_set()
 
     @property
-    def _device_profile(self) -> Optional[DeviceProfile]:
-        if self.hid != self._matched_hid:
-            self._matched_profile = match_device_profile(self.hid)
-            self._matched_hid = self.hid
-        return self._matched_profile
+    def hid(self) -> Any:
+        """Firmware identifier as reported by the device."""
+        return self._hid
+
+    def _update_device_profile(self) -> None:
+        self._device_profile = match_device_profile(self._hid)
 
     def _status_columns(self) -> List[str]:
         return list(self._mid_profile.status_columns)
