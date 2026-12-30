@@ -145,9 +145,3 @@ For a multi-build catalog handoff, enumerate all acquired originals and provenan
 Preserve original source bytes and derive extracted/decompiled artifacts separately. Continue through `gree-firmware-research` for property/quirk qualification, then `gree-emulator-device` for source-qualified simulation and profile integration. Download success proves neither MID, LAN properties, code-wide quirks, calibration, device compatibility nor safe flashing; do not add catalog feature/support claims from acquisition. Analysis can finish with exact source-backed conclusions and concrete missing-byte/schema blockers; physical hardware is not a blanket prerequisite.
 
 Never send an upgrade packet, install firmware, change calibration or flash a device.
-
-## Sources
-
-- [Captured Gree update sequence and FileMd5 header](https://github.com/cmroche/greeclimate/issues/111).
-- [Public archive: regional host list and historical metadata](https://github.com/maxim-smirnov/gree-wifimodule-firmware).
-- [Live global lookup example](https://grih.gree.com/wifiModule/Lastversion?firmwareCode=362001065736). Always query again; regional versions and availability change.

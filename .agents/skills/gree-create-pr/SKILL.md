@@ -8,7 +8,7 @@ description: >
 
 # Gree pull requests
 
-Produce a reviewer-facing explanation of the whole change, not a commit log or file inventory. Start from `.github/PULL_REQUEST_TEMPLATE.md` and preserve its sections, comments, and checklist items.
+Read `.github/PULL_REQUEST_TEMPLATE.md` for every preview, creation, or update. Follow each section's instructions and preserve all headings, comments, and checklist items in order, including unchecked boxes.
 
 ## 1. Establish scope and permission
 
@@ -59,9 +59,12 @@ docs(protocol): clarify temperature encoding evidence
 
 ## 4. Write the description
 
-Lead with the problem and resulting user-visible behavior. Explain the approach only where it saves reviewer reconstruction. Describe what the actual diff does; use conversation and linked reports for motivation, not as proof of implementation.
+**Keep verification details in chat.** The template's checkboxes are the only place to report verification in the PR. Omit test commands, pass counts, coverage, emulator or loopback results, and testing limitations from the entire body, including **Proposed changes**.
 
-Keep small changes to a concise paragraph under **Proposed changes**. Describe the consumer-visible behavior, non-obvious decisions, and relevant compatibility risks. Use `Closes #N` under **Related issues** only when the PR resolves the issue; otherwise use `Related: #N`. Preserve the template even when a section needs no additional prose.
+- **Proposed changes** — Explain the problem, what changes for users, and why. Include compatibility impact and migration steps when relevant. Keep small changes to a concise paragraph. Distinguish a product limitation from a limitation of the tests.
+- **Related issues** — Use `Closes #N` only when the PR resolves the issue. Otherwise use `Related: #N`.
+- **Verification** — Copy the checklist verbatim. Change only checkbox states using the criteria below.
+- **AI use disclosure** — Describe what AI did and what a human directed or reviewed. If no AI was used, say so.
 
 Avoid exhaustive file lists, pasted logs, prompt/process history, unsupported performance claims, and generic reassurance such as “safe to merge”. Never expose device keys, credentials, private addresses, captures, or other sensitive information.
 
@@ -79,15 +82,15 @@ venv/bin/ruff format --check .
 - Check the Ruff item only after both exact repository-wide commands pass. Scoped Ruff checks do not count.
 - Check the human review item only when the contributor confirms they reviewed the changes. Leave every unverified item unchecked.
 
-The PR's **Verification** section must match the template verbatim except for checkbox states. Do not add prose, commands, results, links, or checklist items. Compare the section against the template before publishing. Report the actual commands, results, Python version, and verification limits in the handoff instead.
-
 For library behavior changes, verify through the public path with the existing emulator or an isolated UDP peer when feasible; do not probe unknown properties or control a live device without permission.
 
 Never edit `CHANGELOG.md`; semantic-release generates it. Document behavior changes in relevant existing documentation and the PR description. Do not claim existing documentation was changed in this PR unless the diff includes it.
 
 ## 5. Preview or publish
 
-**Preview:** return the proposed title and complete body, the target/base assumptions, included scope, exclusions, and verification limits. Stop without remote mutations. A preview may expose unresolved publication prerequisites without changing the user's code.
+Before previewing or publishing, compare the **whole body** against the current template, including text carried over from an earlier draft. Check that each addition answers its section's prompt and that **Verification** differs only in checkbox states. Move any verification narrative to the chat handoff.
+
+**Preview** — Show the proposed title and complete body separately from the chat handoff. Put target/base assumptions, exclusions, and unresolved prerequisites outside the proposed body. Stop without remote mutations.
 
 **Create/update, only when authorized:**
 
@@ -100,10 +103,6 @@ Never edit `CHANGELOG.md`; semantic-release generates it. Document behavior chan
    ```
 
    Use `--draft` unless the user requested ready-for-review status. Resolve CLI limitations for organization-owned fork heads rather than substituting another repository. For an existing PR, update that exact PR with `gh pr edit <number> --repo <base-owner/repo> --title '<title>' --body-file <temporary-body-file>`; do not create a duplicate.
-3. Read back the PR title, body, URL, and head/base metadata. Confirm the published **Verification** section differs from the template only in checkbox states. Report the URL and actual check results in the handoff, then remove the temporary body file. Do not merge or enable auto-merge unless separately requested.
+3. Read back the PR title, body, URL, and head/base metadata. Confirm the published body matches the checked draft, then remove the temporary body file. Do not merge or enable auto-merge unless separately requested.
 
-## References
-
-Writing guidance adapted from [Sentry's PR Writer](https://github.com/getsentry/skills/blob/main/skills/pr-writer/SKILL.md), with repository-template and evidence ideas from [Aspire's create-pr](https://github.com/microsoft/aspire/blob/main/.agents/skills/create-pr/SKILL.md).
-
-Title syntax: [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Command semantics: [GitHub CLI PR creation](https://cli.github.com/manual/gh_pr_create).
+**Chat handoff** — Report the PR URL if published, commands run, results, Python version, and verification limits here.
