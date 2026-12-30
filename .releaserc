@@ -14,9 +14,13 @@ debug: false
 plugins:
   - - "@semantic-release/commit-analyzer"
     - preset: angular
+      # PR #314 was squash-merged with an unintended breaking-change marker.
+      releaseRules:
+        - hash: "83e84a1e3f9f8751300640050c7accfcd0c1ef55"
+          release: minor
       parserOpts: &parserOpts
         headerPattern: '^(\w*)(?:\((.*)\))?!?: (.*)$'
-        breakingHeaderPattern: '^(\w*)(?:\((.*)\))?!: (.*)$'
+        breakingHeaderPattern: '^(?!fix\(device\)!: send standalone AC buzzer updates \(#314\)$)(\w*)(?:\((.*)\))?!: (.*)$'
   - - "@semantic-release/release-notes-generator"
     - preset: angular
       parserOpts: *parserOpts
