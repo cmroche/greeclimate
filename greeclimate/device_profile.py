@@ -21,8 +21,8 @@ class DeviceProfile:
 
 
 KNOWN_PROFILES: Tuple[DeviceProfile, ...] = (
-    DeviceProfile("362001000748", 40, buzzer_properties=("BuzzerOnOff",), min_version="3.73", max_version="3.73"),
-    DeviceProfile("362001000748", 40, buzzer_properties=("Buzzer_ON_OFF",), min_version="3.75", max_version="3.75"),
+    DeviceProfile("362001000748", 40, buzzer_properties=("BuzzerOnOff",), min_version="3.73"),
+    DeviceProfile("362001000748", 40, buzzer_properties=("Buzzer_ON_OFF",), min_version="3.75"),
     DeviceProfile("362001000748", 40),
     DeviceProfile("362001000762", 40),
     DeviceProfile(
