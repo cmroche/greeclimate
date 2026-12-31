@@ -1,3 +1,10 @@
+# [4.5.0](https://github.com/cmroche/greeclimate/compare/v4.4.0...v4.5.0) (2026-12-31)
+
+### Bug Fixes
+
+* **device:** select CS532Z buzzer properties by minimum firmware version ([#317](https://github.com/cmroche/greeclimate/issues/317)) ([5e8fbcd](https://github.com/cmroche/greeclimate/commit/5e8fbcdc0d7473f25dec5945c9558d80e5066a8d))
+* **device:** send standalone AC buzzer updates ([#314](https://github.com/cmroche/greeclimate/issues/314)) ([83e84a1](https://github.com/cmroche/greeclimate/commit/83e84a1e3f9f8751300640050c7accfcd0c1ef55))
+
 # [4.4.0](https://github.com/cmroche/greeclimate/compare/v4.3.7...v4.4.0) (2026-12-28)
 
 ### Bug Fixes
